@@ -18,6 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
+import io.github.floatingpointmc.client.nextgen.event.impl.player.PostMotionEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PreMotionEvent;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import net.minecraft.client.Minecraft;
@@ -120,6 +121,7 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayerMixin {
             lastOnGround = event.onGround;
             lastHorizontalCollision = event.horizontalCollision;
             autoJumpEnabled = minecraft.options.autoJump().get();
+            StandaloneEventAPI.getApi().call(new PostMotionEvent());
         }
     }
 }

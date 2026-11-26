@@ -33,6 +33,7 @@ import io.github.floatingpointmc.client.nextgen.module.impl.combat.KillAura;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.Target;
 import io.github.floatingpointmc.client.nextgen.module.impl.movement.StrafeFix;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.*;
+import io.github.floatingpointmc.client.nextgen.module.impl.world.Scaffold;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import it.unimi.dsi.fastutil.objects.*;
@@ -73,6 +74,9 @@ public class ModuleRegistry {
                 new ModuleList(),
                 new NoHurtCam(),
                 new Rotation()
+        );
+        add(implementations, worldImplementations,
+                new Scaffold()
         );
         add(implementations, miscImplementations,
                 new Target()
