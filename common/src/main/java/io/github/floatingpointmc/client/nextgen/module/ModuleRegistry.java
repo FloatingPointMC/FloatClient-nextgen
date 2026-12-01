@@ -36,6 +36,7 @@ import io.github.floatingpointmc.client.nextgen.module.impl.movement.Speed;
 import io.github.floatingpointmc.client.nextgen.module.impl.movement.StrafeFix;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.*;
 import io.github.floatingpointmc.client.nextgen.module.impl.world.Scaffold;
+import io.github.floatingpointmc.client.nextgen.module.impl.world.Timer;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import it.unimi.dsi.fastutil.objects.*;
@@ -80,7 +81,8 @@ public class ModuleRegistry {
                 new Rotation()
         );
         add(implementations, worldImplementations,
-                new Scaffold()
+                new Scaffold(),
+                new Timer()
         );
         add(implementations, miscImplementations,
                 new Target()
