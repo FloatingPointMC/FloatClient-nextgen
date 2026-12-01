@@ -94,6 +94,18 @@ module.nohurtcam=No Hurt Cam
 module.nohurtcam.desc=Disable the bobbing when you get hurt.
 module.rotation=Rotation
 module.rotation.desc=Show your real rotation.
+module.rotation.body=Body
+module.rotation.body.desc=Rotate your body as well.
+module.rotation.pitch=Pitch
+module.rotation.pitch.desc=Rotate your head vertically as well.
+# Player Modules
+module.nofall=No Fall
+module.nofall.desc=Immune fall damages.
+module.nofall.mode=Mode
+module.nofall.mode.desc=The mode of fall damage immunity.
+module.nofall.mode.entry.vanilla=Vanilla
+module.nofall.mode.entry.vulcan=Vulcan
+module.nofall.mode.entry.mlg=MLG Water
 # World Modules
 module.scaffold=Scaffold
 module.scaffold.desc=Automatically place blocks below you.

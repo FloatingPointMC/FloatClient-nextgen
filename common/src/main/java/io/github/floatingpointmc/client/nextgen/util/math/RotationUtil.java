@@ -38,7 +38,8 @@ public class RotationUtil {
     private static final Minecraft mc = Minecraft.getInstance();
     private static @Nullable Rotation currentRotation, prevRotation;
     @Getter
-    private static boolean active;
+    private static int active;
+    public static float headPitch = 0, prevHeadPitch = 0;
 
     static {
         StandaloneEventAPI.getApi().register(RotationUtil.class);
@@ -51,7 +52,7 @@ public class RotationUtil {
     @EventHandler(Long.MAX_VALUE)
     public static void onTick(EntityTickedEvent event) {
         if (mc.player == null) return;
-        active = false;
+        active = 0;
         Rotation current = new Rotation(mc.player.getYRot(), mc.player.getXRot());
         if (prevRotation == null) {
             currentRotation = prevRotation = current;
@@ -59,6 +60,7 @@ public class RotationUtil {
         }
         Rotation offset = current.offsetYaw(prevRotation);
         currentRotation = getRotationWithOffset(offset);
+        headPitch = offset.pitch();
     }
 
     @EventHandler(-1)
@@ -81,9 +83,11 @@ public class RotationUtil {
         return new Rotation(0, 0);
     }
 
-    public static void setCurrentRotation(@NotNull Rotation rotation) {
-        active = true;
-        currentRotation = rotation;
+    public static void setCurrentRotation(@NotNull Rotation rotation, int weight) {
+        if (weight >= active) {
+            active = weight;
+            currentRotation = rotation;
+        }
     }
 
     public static @NotNull Rotation getRotationWithOffset(@NotNull Rotation offset) {

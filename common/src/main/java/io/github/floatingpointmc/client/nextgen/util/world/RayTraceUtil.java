@@ -22,7 +22,11 @@ import io.github.floatingpointmc.client.nextgen.util.container.Rotation;
 import lombok.experimental.UtilityClass;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySelector;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
@@ -36,6 +40,14 @@ public class RayTraceUtil {
         Vec3 from = mc.player.getEyePosition();
         Vec3 viewVector = Entity.calculateViewVector(rotation.pitch(), rotation.yaw());
         Vec3 to = from.add(viewVector.x * range, viewVector.y * range, viewVector.z * range);
-        return mc.level.clip(new ClipContext(from, to, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
+        HitResult blockHitResult = mc.level.clip(new ClipContext(from, to, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
+        if (blockHitResult.getType() != HitResult.Type.MISS) {
+            range = blockHitResult.getLocation().distanceTo(from);
+        }
+        to = from.add(viewVector.x * range, viewVector.y * range, viewVector.z * range);
+        AABB box = mc.player.getBoundingBox().expandTowards(viewVector.scale(range)).inflate(1.0, 1.0, 1.0);
+        range *= range;
+        EntityHitResult entityHitResult = ProjectileUtil.getEntityHitResult(mc.player, from, to, box, EntitySelector.CAN_BE_PICKED, range);
+        return entityHitResult != null && entityHitResult.getLocation().distanceToSqr(from) <= range ? entityHitResult : blockHitResult;
     }
 }

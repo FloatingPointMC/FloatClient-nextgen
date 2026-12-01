@@ -20,9 +20,11 @@ package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
 import io.github.floatingpointmc.client.nextgen.event.impl.entity.EntityTickedEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.entity.JumpEvent;
+import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -43,5 +45,11 @@ public abstract class LivingEntityMixin extends EntityMixin {
     private void onEntityTicked(CallbackInfo ci) {
         if ((Object) this != Minecraft.getInstance().player) return;
         StandaloneEventAPI.getApi().call(new EntityTickedEvent());
+    }
+
+    @Inject(method = "baseTick", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/LivingEntity;yBodyRotO:F", opcode = Opcodes.PUTFIELD, shift = At.Shift.AFTER))
+    private void onBaseTick(CallbackInfo ci) {
+        if ((Object) this != Minecraft.getInstance().player) return;
+        RotationUtil.prevHeadPitch = RotationUtil.headPitch;
     }
 }

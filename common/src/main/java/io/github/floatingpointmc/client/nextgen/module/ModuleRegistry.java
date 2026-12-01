@@ -34,6 +34,7 @@ import io.github.floatingpointmc.client.nextgen.module.impl.misc.Target;
 import io.github.floatingpointmc.client.nextgen.module.impl.movement.Fly;
 import io.github.floatingpointmc.client.nextgen.module.impl.movement.Speed;
 import io.github.floatingpointmc.client.nextgen.module.impl.movement.StrafeFix;
+import io.github.floatingpointmc.client.nextgen.module.impl.player.NoFall;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.*;
 import io.github.floatingpointmc.client.nextgen.module.impl.world.Scaffold;
 import io.github.floatingpointmc.client.nextgen.module.impl.world.Timer;
@@ -43,6 +44,7 @@ import it.unimi.dsi.fastutil.objects.*;
 import lombok.extern.log4j.Log4j2;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayDeque;
 import java.util.Optional;
@@ -79,6 +81,9 @@ public class ModuleRegistry {
                 new ModuleList(),
                 new NoHurtCam(),
                 new Rotation()
+        );
+        add(implementations, playerImplementations,
+                new NoFall()
         );
         add(implementations, worldImplementations,
                 new Scaffold(),
@@ -138,27 +143,33 @@ public class ModuleRegistry {
     }
 
     public static void shutdown() {
+        if (!loaded) return;
         JsonObject json = new JsonObject();
         for (Module module : modules.values()) {
             JsonObject moduleJson = new JsonObject();
             moduleJson.addProperty("enabled", module.isEnabled());
             moduleJson.addProperty("key", module.getKey());
             if (!module.getArguments().isEmpty()) {
-                JsonObject argumentsJson = new JsonObject();
-                for (Argument<?> argument : module.getArguments()) {
-                    if (argument instanceof CheckBox checkBox) {
-                        argumentsJson.addProperty(checkBox.identity, checkBox.getValue());
-                    } else if (argument instanceof Slider slider) {
-                        argumentsJson.addProperty(slider.identity, slider.getValue());
-                    } else if (argument instanceof SelectionList selectionList) {
-                        argumentsJson.addProperty(selectionList.identity, selectionList.getValue());
-                    }
-                }
+                JsonObject argumentsJson = createArgumentsJson(module);
                 moduleJson.add("arguments", argumentsJson);
             }
             json.add(module.getIdentity(), moduleJson);
         }
         ConfigManager.writeConfig("module", json);
+    }
+
+    private static @NonNull JsonObject createArgumentsJson(Module module) {
+        JsonObject argumentsJson = new JsonObject();
+        for (Argument<?> argument : module.getArguments()) {
+            if (argument instanceof CheckBox checkBox) {
+                argumentsJson.addProperty(checkBox.identity, checkBox.getValue());
+            } else if (argument instanceof Slider slider) {
+                argumentsJson.addProperty(slider.identity, slider.getValue());
+            } else if (argument instanceof SelectionList selectionList) {
+                argumentsJson.addProperty(selectionList.identity, selectionList.getValue());
+            }
+        }
+        return argumentsJson;
     }
 
     private static void add(@NotNull Object2ReferenceLinkedOpenHashMap<String, Module> implementations, @NotNull ReferenceLinkedOpenHashSet<Module> implementationsInCategory, @NotNull Module @NotNull ... modules) {

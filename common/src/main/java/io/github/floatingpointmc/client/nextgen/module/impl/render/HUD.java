@@ -60,22 +60,18 @@ public class HUD extends Module {
         if (mc.player == null) return;
         String client = String.format("%s %s%s", FloatClientNextgen.NAME, FloatClientNextgen.EDITION, FloatClientNextgen.VERSION);
         float clientWidth = FontRegistry.SANS.width(client, 8);
-        String fps = "FPS: " + mc.getFps();
-        float fpsWidth = FontRegistry.SANS.width(fps, 8) + 30;
-        if (bloom.getValue()) {
+        RenderUtil.drawRoundedRect(e.graphics, 6, 7, clientWidth + 34, 27, 3, new Color(15, 15, 20, 121).getRGB());if (bloom.getValue()) {
             BlurUtil.bloomKawase(e.graphics, 3, 2,
-                    RenderUtil.roundedRect(e.graphics, 6, 7, clientWidth + fpsWidth + 10, 27, 3, Colors.MAIN_THEME)
+                    RenderUtil.roundedRect(e.graphics, 6, 7, clientWidth + 34, 27, 3, Colors.MAIN_THEME)
             );
         }
-        RenderUtil.drawRoundedRect(e.graphics, 6, 7, fpsWidth + clientWidth + 10, 27, 3, new Color(15, 15, 20, 121).getRGB());
         RenderUtil.drawImage(e.graphics, ICON, 9, 9, 16, 16);
         FontRegistry.SANS.drawString(e.graphics, client, 8, 26, 5, 0xFFFCFCFC, true);
-        FontRegistry.SANS.drawString(e.graphics, "|", 8, 26 + clientWidth + 2, 4, 0xFFFCFCFC, true);
-        FontRegistry.SANS.drawString(e.graphics, fps, 8, 26 + clientWidth + 10, 5, 0xFFFCFCFC, true);
 
         String info = "Block Rate: " + (int) ((totalBlockTicks / 20.0) * 100) + "%";
         int height = mc.getWindow().getGuiScaledHeight();
-        FontRegistry.BALOO.drawString(e.graphics, info, 6f, 4, height - 32, Color.WHITE.getRGB());
+        FontRegistry.BALOO.drawString(e.graphics, info, 6f, 4, height - 32
+                , Color.WHITE.getRGB());
         FontRegistry.BALOO.drawString(e.graphics, "Speed: %sbps".formatted(FORMAT.format(moveSpeed)), 6f, 10 + FontRegistry.BALOO.width(info, 6f), height - 32, Color.WHITE.getRGB());
         Vec3 position = mc.player.getPosition(mc.getDeltaTracker().getRealtimeDeltaTicks());
         FontRegistry.BALOO.drawString(e.graphics, "Position: %d %d %d".formatted((int) position.x, (int) position.y, (int) position.z), 6f, 4, height - 18, Color.WHITE.getRGB());

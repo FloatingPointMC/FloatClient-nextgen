@@ -22,10 +22,12 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.floatingpointmc.client.nextgen.mixin.interfaces.IKeyMapping;
 import io.github.floatingpointmc.client.nextgen.util.io.KeyboardUtil;
 import net.minecraft.client.KeyMapping;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(KeyMapping.class)
@@ -36,6 +38,9 @@ public class KeyMappingMixin implements IKeyMapping {
     @Shadow
     private boolean isDown;
 
+    @Shadow
+    public InputConstants.Key key;
+
     @Inject(method = "click", at = @At("HEAD"))
     private static void onKey(InputConstants.Key key, CallbackInfo ci) {
         KeyboardUtil.KEY_BUFFER.add(key);
@@ -45,5 +50,10 @@ public class KeyMappingMixin implements IKeyMapping {
     public void floatclient_nextgen$clear() {
         clickCount = 0;
         isDown = false;
+    }
+
+    @Redirect(method = "isDown", at = @At(value = "FIELD", target = "Lnet/minecraft/client/KeyMapping;isDown:Z", opcode = Opcodes.GETFIELD))
+    private boolean isDown(KeyMapping instance) {
+        return isDown || KeyboardUtil.consumeTickDown(key.getValue());
     }
 }

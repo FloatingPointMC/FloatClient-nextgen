@@ -11,9 +11,11 @@ import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionLi
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.Target;
 import io.github.floatingpointmc.client.nextgen.util.container.Attackable;
+import io.github.floatingpointmc.client.nextgen.util.container.Rotation;
 import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.floatingpointmc.client.nextgen.util.math.LocationUtil;
 import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
+import io.github.floatingpointmc.client.nextgen.util.world.RayTraceUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -25,6 +27,8 @@ import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -32,7 +36,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedList;
-
 
 public class KillAura extends Module {
     private final SelectionList mode = new SelectionList("mode", "single", "switch", "single", "multi");
@@ -104,7 +107,20 @@ public class KillAura extends Module {
         }
         if (this.targets.isEmpty()) return;
         if (rotation.getValue()) {
-            RotationUtil.setCurrentRotation(RotationUtil.getRotationWithOffset(RotationUtil.wrap(RotationUtil.getRotationOffsetToVec(this.targets.peek().hitVec()), rotationSpeed.getValue().floatValue())));
+            if (RotationUtil.getActive() > 1) return;
+            while (!this.targets.isEmpty()) {
+                Attackable target = this.targets.peek();
+                Entity entity = target.target();
+                Rotation r = RotationUtil.getRotationWithOffset(RotationUtil.wrap(RotationUtil.getRotationOffsetToVec(target.hitVec()), rotationSpeed.getValue().floatValue()));
+                HitResult hitResult = RayTraceUtil.rayTrace(r, range.getValue());
+                this.targets.pop();
+                if (!(hitResult instanceof EntityHitResult result) || result.getEntity().getId() != entity.getId()) {
+                    continue;
+                }
+                this.targets.addFirst(target.reVec(hitResult.getLocation()));
+                RotationUtil.setCurrentRotation(r, 1);
+                break;
+            }
         }
         if (suspendedAttack || (cooldown.getValue() && mc.player.getAttackStrengthScale(0.5f) > 0.9f) || (!cooldown.getValue() && attackTimer.isComplete(aps.getValue().longValue()))) {
             while (!this.targets.isEmpty()) {

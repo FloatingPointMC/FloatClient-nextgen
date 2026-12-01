@@ -40,6 +40,7 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -95,12 +96,34 @@ public class Scaffold extends Module {
     public void onEntityTicked(EntityTickedEvent e) {
         if (mc.player == null || mc.level == null) return;
         if (keepRotation.getValue() && targetRotation != null) {
-            RotationUtil.setCurrentRotation(targetRotation);
+            RotationUtil.setCurrentRotation(targetRotation, 3);
         }
         if (mc.gameMode == null || mc.player.isSpectator()
                 || mc.player.isHandsBusy()) {
             placements.clear();
             return;
+        }
+        int slot = findBlockSlot();
+        if (slot == -1) return;
+        switch (picker.getValue()) {
+            case "off" -> {
+                if (slot != mc.player.getInventory().getSelectedSlot() && slot != 40) return;
+            }
+            case "spoof", "switch" -> {
+                if (slot >= 9 && slot != 40) {
+                    if (pickFromInventory.isCurrent("silent")) {
+                        int freeSlot = findFreeSlot();
+                        mc.player.sendOpenInventory();
+                        mc.gameMode.handleContainerInput(0, slot, freeSlot, ContainerInput.SWAP, mc.player);
+                        mc.player.connection.send(new ServerboundContainerClosePacket(0));
+                        slot = freeSlot;
+                    } else if (pickFromInventory.isCurrent("invonly") && mc.gui.screen() instanceof AbstractContainerScreen<?>) {
+                        int freeSlot = findFreeSlot();
+                        mc.gameMode.handleContainerInput(0, slot, freeSlot, ContainerInput.SWAP, mc.player);
+                        slot = freeSlot;
+                    } else return;
+                }
+            }
         }
         BlockPos under = mc.player.blockPosition().below();
         if (mc.player.onGround() && shouldDown) under = under.below();
@@ -108,8 +131,6 @@ public class Scaffold extends Module {
             placements.clear();
             return;
         }
-        int slot = findBlockSlot();
-        if (slot == -1) return;
         int oldSlot = mc.player.getInventory().getSelectedSlot();
         ItemStack heldItem = mc.player.getInventory().getItem(slot);
         buildPath(under, heldItem.getCount());
@@ -124,33 +145,16 @@ public class Scaffold extends Module {
                     targetRotation = RotationUtil.wrap(new Rotation(mc.player.getYRot() - 180 - RotationUtil.getCurrentRotation().yaw(), targetRotation.pitch()), 180);
         }
         if (!rotation.isCurrent("off")) {
-            RotationUtil.setCurrentRotation(targetRotation);
+            RotationUtil.setCurrentRotation(targetRotation, 2);
         }
         InteractionHand hand = slot == 40 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
         switch (picker.getValue()) {
-            case "off" -> {
-                if (slot != mc.player.getInventory().getSelectedSlot() && slot != 40) return;
-            }
-            case "spoof", "switch" -> {
-                if (slot > 9 && slot != 40) {
-                    if (pickFromInventory.isCurrent("silent")) {
-                        int freeSlot = findFreeSlot();
-                        mc.player.sendOpenInventory();
-                        mc.gameMode.handleContainerInput(0, slot, freeSlot, ContainerInput.SWAP, mc.player);
-                        mc.player.connection.send(new ServerboundContainerClosePacket(0));
-                        slot = freeSlot;
-                    } else if (pickFromInventory.isCurrent("invonly") && mc.gui.screen() instanceof AbstractContainerScreen<?>) {
-                        int freeSlot = findFreeSlot();
-                        mc.gameMode.handleContainerInput(0, slot, freeSlot, ContainerInput.SWAP, mc.player);
-                        slot = freeSlot;
-                    } else return;
+            case "spoof" -> {
+                if (slot != oldSlot && slot != 40) {
+                    mc.player.connection.send(new ServerboundSetCarriedItemPacket(slot));
                 }
-                if (picker.isCurrent("spoof")) {
-                    if (slot != oldSlot && slot != 40) {
-                        mc.player.connection.send(new ServerboundSetCarriedItemPacket(slot));
-                    }
-                } else mc.player.getInventory().setSelectedSlot(slot);
             }
+            case "switch" -> mc.player.getInventory().setSelectedSlot(slot);
         }
         for (Target target : placements) {
             if (!rotation.isCurrent("off")) {
@@ -164,15 +168,31 @@ public class Scaffold extends Module {
                 target = target.reVec(blockHit.getLocation());
             }
             int oldCount = heldItem.getCount();
-            InteractionResult result = mc.gameMode.useItemOn(mc.player, hand, target.generateBlockHitResult());
-            if (result instanceof InteractionResult.Success success) {
-                if (success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
-                    mc.player.swing(InteractionHand.MAIN_HAND, heldItem.getInteractAnimation(), false);
-                    if (!heldItem.isEmpty() && (heldItem.getCount() != oldCount || mc.player.hasInfiniteMaterials())) {
-                        mc.player.itemUsed(hand);
+            mc.gameMode.useItemOn(mc.player, hand, target.generateBlockHitResult());
+            if (!heldItem.isEmpty() && !mc.player.getCooldowns().isOnCooldown(heldItem)) {
+                UseOnContext context = new UseOnContext(mc.player, hand, target.generateBlockHitResult());
+                InteractionResult result;
+                if (mc.player.hasInfiniteMaterials()) {
+                    int count = heldItem.getCount();
+                    heldItem.useOn(context);
+                    heldItem.setCount(count);
+                } else {
+                    result = heldItem.useOn(context);
+                    if (result instanceof InteractionResult.Success success) {
+                        ItemStack resultItemStack = Objects.requireNonNullElseGet(success.heldItemTransformedTo(), () -> {
+                            assert mc.player != null;
+                            return mc.player.getItemInHand(hand);
+                        });
+                        if (resultItemStack != heldItem) {
+                            mc.player.setItemInHand(hand, resultItemStack);
+                        }
                     }
                 }
-            } else break;
+            }
+            mc.player.swing(InteractionHand.MAIN_HAND, heldItem.getInteractAnimation(), false);
+            if (!heldItem.isEmpty() && (heldItem.getCount() != oldCount || mc.player.hasInfiniteMaterials())) {
+                mc.player.itemUsed(hand);
+            }
         }
         if (picker.isCurrent("spoof")) {
             if (slot != oldSlot && slot != 40) {

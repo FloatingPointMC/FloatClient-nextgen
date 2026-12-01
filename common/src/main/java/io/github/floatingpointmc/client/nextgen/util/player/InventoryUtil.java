@@ -19,6 +19,7 @@
 package io.github.floatingpointmc.client.nextgen.util.player;
 
 import lombok.experimental.UtilityClass;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -26,6 +27,8 @@ import org.jetbrains.annotations.NotNull;
 
 @UtilityClass
 public class InventoryUtil {
+    private static final Minecraft mc = Minecraft.getInstance();
+
     public static boolean isSword(@NotNull ItemStack stack) {
         if (stack.isEmpty()) return false;
         Item item = stack.getItem();
@@ -36,5 +39,13 @@ public class InventoryUtil {
                 || item.equals(Items.GOLDEN_SWORD)
                 || item.equals(Items.DIAMOND_SWORD)
                 || item.equals(Items.NETHERITE_SWORD);
+    }
+
+    public static int findInHotbar(@NotNull Item item) {
+        assert mc.player != null;
+        for (int i = 0; i < 9; i++) {
+            if (item.equals(mc.player.getInventory().getItem(i).getItem())) return i;
+        }
+        return item.equals(mc.player.getInventory().getItem(40).getItem()) ? 40 : -1;
     }
 }

@@ -2,22 +2,23 @@
  * FloatClient-nextgen - A free auxiliary mod for Minecraft Java Edition.
  * Copyright (C) 2026  FloatingPoint-MC
  *
- * This program is free software: you can redistribute it and/or modify
+ * mc.gameMode program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Affero General Public License as
  * published by the Free Software Foundation, either version 3 of the
  * License, or (at your option) any later version.
  *
- * This program is distributed in the hope that it will be useful,
+ * mc.gameMode program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU Affero General Public License for more details.
  *
  * You should have received a copy of the GNU Affero General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ * along with mc.gameMode program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 package io.github.floatingpointmc.client.nextgen.util.player;
 
+import io.github.floatingpointmc.client.nextgen.util.container.Rotation;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import lombok.experimental.UtilityClass;
@@ -25,11 +26,16 @@ import lombok.extern.log4j.Log4j2;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec2;
-import net.minecraft.world.phys.Vec3;
+import org.apache.commons.lang3.mutable.MutableObject;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
@@ -75,5 +81,43 @@ public class PlayerUtil {
 
     public static boolean isUsingItemServerSide() {
         return true;
+    }
+
+    public static InteractionResult interact(@NotNull Rotation rotation, @NotNull InteractionHand hand) {
+        assert mc.gameMode != null && mc.level != null && mc.player != null;
+        if (mc.gameMode.getPlayerMode() == GameType.SPECTATOR) {
+            return InteractionResult.PASS;
+        }
+
+        mc.gameMode.ensureHasSentCarriedItem();
+        MutableObject<InteractionResult> interactionResult = new MutableObject<>();
+        mc.gameMode.startPrediction(mc.level, sequence -> {
+            assert mc.gameMode != null && mc.level != null && mc.player != null;
+            ServerboundUseItemPacket packet = new ServerboundUseItemPacket(hand, sequence, rotation.yaw(), rotation.pitch());
+            ItemStack itemStack = mc.player.getItemInHand(hand);
+            if (mc.player.getCooldowns().isOnCooldown(itemStack)) {
+                interactionResult.setValue(InteractionResult.PASS);
+                return packet;
+            }
+
+            InteractionResult resultHolder = itemStack.use(mc.level, mc.player, hand);
+            ItemStack result;
+            if (resultHolder instanceof InteractionResult.Success success) {
+                result = Objects.requireNonNullElseGet(success.heldItemTransformedTo(), () -> {
+                    assert mc.player != null;
+                    return mc.player.getItemInHand(hand);
+                });
+            } else {
+                result = mc.player.getItemInHand(hand);
+            }
+
+            if (result != itemStack) {
+                mc.player.setItemInHand(hand, result);
+            }
+
+            interactionResult.setValue(resultHolder);
+            return packet;
+        });
+        return interactionResult.get();
     }
 }

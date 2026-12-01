@@ -19,9 +19,7 @@
 package io.github.floatingpointmc.client.nextgen.util.io;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.*;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMaps;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
@@ -32,6 +30,7 @@ import java.util.ArrayDeque;
 @UtilityClass
 public class KeyboardUtil {
     public static final ArrayDeque<InputConstants.Key> KEY_BUFFER = new ArrayDeque<>();
+    public static final Int2IntMap KEY_TICK_DOWN = new Int2IntOpenHashMap();
     public static final Object2IntMap<String> NAME_TO_KEY;
     public static final Int2ObjectMap<String> KEY_TO_NAME;
 
@@ -268,5 +267,16 @@ public class KeyboardUtil {
         keyToName.put(70, "PRINTSCREEN");
         NAME_TO_KEY = Object2IntMaps.unmodifiable(nameToKey);
         KEY_TO_NAME = Int2ObjectMaps.unmodifiable(keyToName);
+    }
+
+    public static boolean consumeTickDown(int keyCode) {
+        int oldVal = KEY_TICK_DOWN.getOrDefault(keyCode, 0);
+        if (oldVal == 0) return false;
+        KEY_TICK_DOWN.put(keyCode, oldVal - 1);
+        return true;
+    }
+
+    public static void tickDown(int keyCode) {
+        KEY_TICK_DOWN.compute(keyCode, (_, v) -> v == null ? 1 : v + 1);
     }
 }

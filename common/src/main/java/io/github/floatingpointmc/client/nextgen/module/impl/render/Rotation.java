@@ -21,20 +21,26 @@ package io.github.floatingpointmc.client.nextgen.module.impl.render;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PreMotionEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import org.jetbrains.annotations.NotNull;
 
 public class Rotation extends Module {
+    private final CheckBox body = new CheckBox("body", true);
+    private final CheckBox pitch = new CheckBox("pitch", true);
+
     public Rotation() {
         super("rotation", Category.RENDER);
+        addArguments(body, pitch);
     }
 
     @EventHandler(-2)
     public void onPreMotion(@NotNull PreMotionEvent e) {
-        if (!RotationUtil.isActive()) return;
+        if (RotationUtil.getActive() == 0) return;
         assert mc.player != null;
         mc.player.setYHeadRot(e.yaw);
-        mc.player.setYBodyRot(e.yaw);
+        if (body.getValue()) mc.player.setYBodyRot(e.yaw);
+        if (pitch.getValue()) RotationUtil.headPitch = e.pitch;
     }
 }
