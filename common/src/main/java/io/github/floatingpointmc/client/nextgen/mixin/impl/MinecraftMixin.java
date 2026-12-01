@@ -74,4 +74,9 @@ public class MinecraftMixin {
     private void onClose(CallbackInfo ci) {
         FloatClientNextgen.shutdown();
     }
+
+    @Inject(method = "emergencySave", at = @At("HEAD"))
+    private void onEmergencySave(CallbackInfo ci) {
+        FloatClientNextgen.shutdown();
+    }
 }

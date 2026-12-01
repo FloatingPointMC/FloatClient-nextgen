@@ -45,7 +45,7 @@ public class ESP extends Module {
                 for (Entity entity : mc.level.entitiesForRendering()) {
                     if (Target.notQualified(entity)) continue;
                     AABB box = entity.getBoundingBox();
-                    float partialTick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+                    float partialTick = mc.getDeltaTracker().getRealtimeDeltaTicks();
                     Vec3 interpolatedPosition = entity.getPosition(partialTick);
                     Vec3 currentPosition = entity.position();
                     double centerX = interpolatedPosition.x - currentPosition.x;

@@ -31,6 +31,8 @@ import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
 import io.github.floatingpointmc.client.nextgen.module.impl.combat.AntiBot;
 import io.github.floatingpointmc.client.nextgen.module.impl.combat.KillAura;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.Target;
+import io.github.floatingpointmc.client.nextgen.module.impl.movement.Fly;
+import io.github.floatingpointmc.client.nextgen.module.impl.movement.Speed;
 import io.github.floatingpointmc.client.nextgen.module.impl.movement.StrafeFix;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.*;
 import io.github.floatingpointmc.client.nextgen.module.impl.world.Scaffold;
@@ -65,6 +67,8 @@ public class ModuleRegistry {
                 new KillAura()
         );
         add(implementations, movementImplementations,
+                new Fly(),
+                new Speed(),
                 new StrafeFix()
          );
         add(implementations, renderImplementations,

@@ -66,7 +66,6 @@ public class StrafeFix extends Module {
         float cameraRadians = mc.player.getYRot() * Mth.DEG_TO_RAD;
         float aimRadians = yaw * Mth.DEG_TO_RAD;
 
-
         Vec2 desired = e.moveVector.rotate(cameraRadians);
         int originalForward = MathUtil.impulse(e.keyPresses.forward(), e.keyPresses.backward());
         int originalStrafe = MathUtil.impulse(e.keyPresses.left(), e.keyPresses.right());

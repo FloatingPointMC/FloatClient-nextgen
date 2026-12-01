@@ -26,6 +26,10 @@ configurations {
     }
 }
 
+loom {
+    accessWidenerPath = project(":common").loom.accessWidenerPath
+}
+
 dependencies {
     implementation("net.fabricmc:fabric-loader:${rootProject.property("fabric_loader_version")}")
 

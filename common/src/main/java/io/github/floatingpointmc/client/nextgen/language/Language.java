@@ -44,6 +44,7 @@ public final class Language {
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(Objects.requireNonNull(Language.class.getResourceAsStream("/assets/floatclient_nextgen/lang/" + identity + ".lang"))))) {
             String line;
             while ((line = reader.readLine()) != null) {
+                if (line.startsWith("#")) continue;
                 int idx = line.indexOf('=');
                 if (idx != -1) {
                     res.put(line.substring(0, idx), line.substring(idx + 1));

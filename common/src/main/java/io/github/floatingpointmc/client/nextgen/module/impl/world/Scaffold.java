@@ -18,302 +18,582 @@
 
 package io.github.floatingpointmc.client.nextgen.module.impl.world;
 
+import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyboardInputEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.entity.EntityTickedEvent;
-import io.github.floatingpointmc.client.nextgen.event.impl.player.PostMotionEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
 import io.github.floatingpointmc.client.nextgen.util.container.Rotation;
 import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
+import io.github.floatingpointmc.client.nextgen.util.world.RayTraceUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayDeque;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 public class Scaffold extends Module {
-    private static final Direction[] SEARCH_DIRECTIONS = {
-            Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP
-    };
-    private final CheckBox down = new CheckBox("down", false);
-    private final CheckBox rotation = new CheckBox("rotation", true);
-    private final ArrayDeque<Target> placements = new ArrayDeque<>();
-    private @Nullable BlockPos pathStart;
-    private @Nullable BlockState pathBlock;
-    private @Nullable InteractionHand pathHand;
-    private @Nullable Rotation sentRotation;
-    private boolean pathRotation;
+    private static final double[] FACE_OFFSETS = {0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9};
+    private static final int[] SEARCH_OFFSETS = {0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5};
+    private static final int[] SEARCH_Y_OFFSETS = {0, -1, -2, -3, -4, -5};
+    private static final int MAX_RAY_TRACES_PER_BUILD = 100;
+    private final SelectionList rotation = new SelectionList("rotation", "direct", "off", "direct", "rounded"/*, "reversed"*/);
+    private final CheckBox keepRotation = new CheckBox("keeprotation", false, () -> !rotation.isCurrent("off"));
+    private final CheckBox down = new CheckBox("down", false, () -> rotation.isCurrent("off"));
+    private final SelectionList picker = new SelectionList("picker", "spoof", "off", "spoof", "switch");
+    private final SelectionList pickFromInventory = new SelectionList("pickfrominventory", "silent", () -> !picker.isCurrent("off"), "off", "silent", "invonly");
+    private final ArrayList<Target> placements = new ArrayList<>();
+    private int oldSlot;
+    private Rotation targetRotation;
+    private boolean shouldDown;
 
     public Scaffold() {
         super("scaffold", Category.WORLD);
-        addArguments(down, rotation);
+        addArguments(rotation, keepRotation, down, picker, pickFromInventory);
+    }
+
+    @Override
+    protected void onEnable() {
+        assert mc.player != null;
+        targetRotation = null;
+        oldSlot = mc.player.getInventory().getSelectedSlot();
+    }
+
+
+    @Override
+    protected void onDisable() {
+        assert mc.player != null;
+        placements.clear();
+        mc.player.getInventory().setSelectedSlot(oldSlot);
+    }
+
+    @EventHandler
+    public void onKeyboardInput(KeyboardInputEvent e) {
+        if (down.getValue()) {
+            shouldDown = e.keyPresses.shift();
+            e.keyPresses = new Input(e.keyPresses.forward(), e.keyPresses.backward(), e.keyPresses.left(), e.keyPresses.right(), e.keyPresses.jump(), false, e.keyPresses.sprint());
+        } else shouldDown = false;
     }
 
     @EventHandler
     public void onEntityTicked(EntityTickedEvent e) {
-        sentRotation = null;
-        if (mc.player == null || mc.level == null || mc.gameMode == null || mc.player.isSpectator()
+        if (mc.player == null || mc.level == null) return;
+        if (keepRotation.getValue() && targetRotation != null) {
+            RotationUtil.setCurrentRotation(targetRotation);
+        }
+        if (mc.gameMode == null || mc.player.isSpectator()
                 || mc.player.isHandsBusy()) {
-            clearPath();
+            placements.clear();
             return;
         }
         BlockPos under = mc.player.blockPosition().below();
-        if (mc.player.onGround() && down.getValue() && mc.options.keyShift.isDown()) under = under.below();
+        if (mc.player.onGround() && shouldDown) under = under.below();
         if (!BlockUtil.isBlockReplaceable(under)) {
-            clearPath();
+            placements.clear();
             return;
         }
-        InteractionHand hand = findBlockHand();
-        if (hand == null) {
-            clearPath();
-            return;
-        }
-        BlockState block = ((BlockItem) mc.player.getItemInHand(hand).getItem()).getBlock().defaultBlockState();
-        if (!Objects.equals(under, pathStart) || block != pathBlock || hand != pathHand || pathRotation != rotation.getValue()) {
-            clearPath();
-        }
+        int slot = findBlockSlot();
+        if (slot == -1) return;
+        int oldSlot = mc.player.getInventory().getSelectedSlot();
+        ItemStack heldItem = mc.player.getInventory().getItem(slot);
+        buildPath(under, heldItem.getCount());
         if (placements.isEmpty()) {
-            pathStart = under;
-            pathBlock = block;
-            pathHand = hand;
-            pathRotation = rotation.getValue();
-            buildPath(under);
+            return;
         }
-        Target target = placements.peekFirst();
-        if (target != null && rotation.getValue()
-                && missesTarget(target, RotationUtil.getCurrentRotation())) {
-            if (missesTarget(target, target.rotation())) {
-                clearPath();
-                return;
+        targetRotation = RotationUtil.getRotationWithOffset(RotationUtil.wrap(RotationUtil.getRotationOffsetToVec(placements.getLast().hitVec), 180));
+        switch (rotation.getValue()) {
+            case "rounded" ->
+                    targetRotation = new Rotation(Math.round(targetRotation.yaw() / 45) * 45, targetRotation.pitch());
+            case "reversed" ->
+                    targetRotation = RotationUtil.wrap(new Rotation(mc.player.getYRot() - 180 - RotationUtil.getCurrentRotation().yaw(), targetRotation.pitch()), 180);
+        }
+        if (!rotation.isCurrent("off")) {
+            RotationUtil.setCurrentRotation(targetRotation);
+        }
+        InteractionHand hand = slot == 40 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        switch (picker.getValue()) {
+            case "off" -> {
+                if (slot != mc.player.getInventory().getSelectedSlot() && slot != 40) return;
             }
-            RotationUtil.setCurrentRotation(target.rotation());
+            case "spoof", "switch" -> {
+                if (slot > 9 && slot != 40) {
+                    if (pickFromInventory.isCurrent("silent")) {
+                        int freeSlot = findFreeSlot();
+                        mc.player.sendOpenInventory();
+                        mc.gameMode.handleContainerInput(0, slot, freeSlot, ContainerInput.SWAP, mc.player);
+                        mc.player.connection.send(new ServerboundContainerClosePacket(0));
+                        slot = freeSlot;
+                    } else if (pickFromInventory.isCurrent("invonly") && mc.gui.screen() instanceof AbstractContainerScreen<?>) {
+                        int freeSlot = findFreeSlot();
+                        mc.gameMode.handleContainerInput(0, slot, freeSlot, ContainerInput.SWAP, mc.player);
+                        slot = freeSlot;
+                    } else return;
+                }
+                if (picker.isCurrent("spoof")) {
+                    if (slot != oldSlot && slot != 40) {
+                        mc.player.connection.send(new ServerboundSetCarriedItemPacket(slot));
+                    }
+                } else mc.player.getInventory().setSelectedSlot(slot);
+            }
+        }
+        for (Target target : placements) {
+            if (!rotation.isCurrent("off")) {
+                HitResult result = RayTraceUtil.rayTrace(targetRotation, 4.5);
+                if (!(result instanceof BlockHitResult blockHit)) {
+                    break;
+                }
+                if (!blockHit.getBlockPos().equals(target.pos) || !blockHit.getDirection().equals(target.direction)) {
+                    break;
+                }
+                target = target.reVec(blockHit.getLocation());
+            }
+            int oldCount = heldItem.getCount();
+            InteractionResult result = mc.gameMode.useItemOn(mc.player, hand, target.generateBlockHitResult());
+            if (result instanceof InteractionResult.Success success) {
+                if (success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
+                    mc.player.swing(InteractionHand.MAIN_HAND, heldItem.getInteractAnimation(), false);
+                    if (!heldItem.isEmpty() && (heldItem.getCount() != oldCount || mc.player.hasInfiniteMaterials())) {
+                        mc.player.itemUsed(hand);
+                    }
+                }
+            } else break;
+        }
+        if (picker.isCurrent("spoof")) {
+            if (slot != oldSlot && slot != 40) {
+                mc.player.connection.send(new ServerboundSetCarriedItemPacket(oldSlot));
+            }
         }
     }
 
-    private void buildPath(BlockPos start) {
+    private int findFreeSlot() {
+        assert mc.player != null;
+        for (int i = 0; i < 9; i++) {
+            if (!mc.player.getInventory().getItem(i).isEmpty()) continue;
+            return i;
+        }
+        if (mc.player.getInventory().getItem(40).isEmpty()) return 40;
+        for (int i = 0; i < 9; i++) {
+            if (i == mc.player.getInventory().getSelectedSlot()) continue;
+            return i;
+        }
+        return -1; // Never achieve
+    }
+
+    private int findBlockSlot() {
+        assert mc.player != null && mc.level != null;
+        ItemStack stack;
+        for (int i = 0; i < 9; i++) {
+            stack = mc.player.getInventory().getItem(i);
+            if (isStackInvalid(stack)) continue;
+            return i;
+        }
+        stack = mc.player.getInventory().getItem(40);
+        if (!isStackInvalid(stack)) return 40;
+        for (int i = 9; i < 36; i++) {
+            stack = mc.player.getInventory().getItem(i);
+            if (isStackInvalid(stack)) continue;
+            return i;
+        }
+        return -1;
+    }
+
+    private boolean isStackInvalid(ItemStack stack) {
+        return stack.isEmpty() || !(stack.getItem() instanceof BlockItem block) || BlockUtil.PROHIBITED.contains(block.getBlock());
+    }
+
+    private void buildPath(BlockPos start, int consecutive) {
+        assert mc.player != null;
         placements.clear();
-        Rotation view = RotationUtil.getCurrentRotation();
-        ArrayDeque<SearchNode> deque = new ArrayDeque<>();
-        HashMap<BlockPos, SearchNode> best = new HashMap<>();
-        SearchNode root = new SearchNode(start, null, null, 0, 0, "");
-        best.put(start, root);
-        deque.add(root);
-        SearchNode endpoint = null;
-        while (!deque.isEmpty()) {
-            SearchNode node = deque.removeFirst();
-            if (best.get(node.pos()) != node) continue;
-            if (endpoint != null && node.cost() > endpoint.cost()) continue;
-            if (!BlockUtil.isBlockReplaceable(node.pos())) {
-                if ((endpoint == null || compareEndpoints(node, endpoint, start) < 0) && isPathLegal(node)) endpoint = node;
+        SearchContext ctx = new SearchContext(Integer.MAX_VALUE);
+
+        ArrayList<Direction> searchDirections = new ArrayList<>(List.of(
+                Direction.NORTH, Direction.EAST, Direction.SOUTH,
+                Direction.WEST, Direction.UP
+        ));
+        if (down.getValue()) {
+            searchDirections.add(Direction.DOWN);
+        }
+
+        int[] yRange = down.getValue() ? SEARCH_OFFSETS : SEARCH_Y_OFFSETS;
+        for (int y : yRange) {
+            for (int x : SEARCH_OFFSETS) {
+                for (int z : SEARCH_OFFSETS) {
+                    if (ctx.bestWeight == 0 || ctx.rayTraceCount >= MAX_RAY_TRACES_PER_BUILD) {
+                        break;
+                    }
+                    BlockPos pos = new BlockPos(start.getX() + x, start.getY() + y, start.getZ() + z);
+                    if (!BlockUtil.isBlockReplaceable(pos)) {
+                        List<List<PlacementStep>> chains = new ArrayList<>();
+                        Set<BlockPos> pathVisited = new HashSet<>();
+                        pathVisited.add(pos);
+                        collectChainsToStart(pos, start, searchDirections, 5, pathVisited, new ArrayList<>(), chains);
+
+                        for (List<PlacementStep> chain : chains) {
+                            if (ctx.bestWeight == 0 || ctx.rayTraceCount >= MAX_RAY_TRACES_PER_BUILD) {
+                                break;
+                            }
+                            evaluateChain(chain, consecutive, ctx);
+                        }
+                    }
+                }
+            }
+        }
+
+        if (ctx.bestTargets != null) {
+            placements.addAll(ctx.bestTargets);
+        }
+    }
+
+    private void collectChainsToStart(
+            BlockPos currentPos,
+            BlockPos start,
+            List<Direction> dirs,
+            int maxDepth,
+            Set<BlockPos> pathVisited,
+            List<PlacementStep> currentChain,
+            List<List<PlacementStep>> outChains
+    ) {
+        if (currentChain.size() >= maxDepth || outChains.size() >= 5) {
+            return;
+        }
+
+        for (Direction dir : dirs) {
+            BlockPos nextPos = currentPos.relative(dir);
+            if (pathVisited.contains(nextPos) || !BlockUtil.isBlockReplaceable(nextPos)) {
                 continue;
             }
-            for (int i = 0; i < SEARCH_DIRECTIONS.length; i++) {
-                Direction direction = SEARCH_DIRECTIONS[i];
-                BlockPos support = node.pos().relative(direction);
-                // The attachment face follows directly from the adjacent support.
-                Target target = createTarget(node.pos(), support, direction.getOpposite(), view);
-                if (target == null) continue;
-                int weight = rotation.getValue() && target.rotation().equals(view) ? 0 : 1;
-                SearchNode next = new SearchNode(support, node, target, node.cost() + weight,
-                        node.steps() + 1, node.order() + i);
-                SearchNode previous = best.get(support);
-                if (previous != null && comparePaths(next, previous) >= 0) continue;
-                best.put(support, next);
-                if (weight == 0) deque.addFirst(next);
-                else deque.addLast(next);
+
+            currentChain.add(new PlacementStep(nextPos, currentPos, dir));
+            pathVisited.add(nextPos);
+
+            if (nextPos.equals(start)) {
+                outChains.add(new ArrayList<>(currentChain));
+            } else {
+                collectChainsToStart(nextPos, start, dirs, maxDepth, pathVisited, currentChain, outChains);
             }
-        }
-        // Search starts at the missing floor. Placement starts at the existing support;
-        // each parent target then attaches to the block placed immediately before it.
-        for (SearchNode node = endpoint; node != null && node.parent() != null; node = node.parent()) {
-            assert node.target() != null;
-            placements.addLast(node.target());
+
+            pathVisited.remove(nextPos);
+            currentChain.removeLast();
         }
     }
 
-    private boolean isPathLegal(SearchNode endpoint) {
-        assert mc.level != null && pathBlock != null;
-        HashMap<BlockPos, BlockState> blocks = new HashMap<>();
-        BlockGetter level = new SearchLevel(mc.level, blocks);
-        for (SearchNode node = endpoint; node.parent() != null; node = node.parent()) {
-            Target target = node.target();
-            assert target != null;
-            if (!matches(raycast(level, target.rotation()),
-                    target.pos().relative(target.direction().getOpposite()), target.direction())) return false;
-            blocks.put(target.pos(), pathBlock);
+    private void evaluateChain(List<PlacementStep> chain, int consecutive, SearchContext ctx) {
+        if (chain.isEmpty() || mc.player == null) {
+            return;
         }
-        return true;
+
+        Vec3 eyePos = mc.player.getEyePosition();
+        dfsTraceToStart(
+                chain,
+                0,
+                consecutive,
+                eyePos,
+                null,
+                0,
+                0,
+                new HashSet<>(),
+                new ArrayList<>(chain.size()),
+                ctx
+        );
     }
 
-    private static int comparePaths(SearchNode first, SearchNode second) {
-        int cost = Integer.compare(first.cost(), second.cost());
-        if (cost != 0) return cost;
-        // A shorter equal-cost parent chain prevents cycles made of zero-weight edges.
-        int steps = Integer.compare(first.steps(), second.steps());
-        return steps != 0 ? steps : first.order().compareTo(second.order());
-    }
-
-    private static int compareEndpoints(SearchNode first, SearchNode second, BlockPos start) {
-        int cost = Integer.compare(first.cost(), second.cost());
-        if (cost != 0) return cost;
-        int distance = Integer.compare(first.pos().distManhattan(start), second.pos().distManhattan(start));
-        return distance != 0 ? distance : first.order().compareTo(second.order());
-    }
-
-    private @Nullable Target createTarget(BlockPos pos, BlockPos support, Direction face, Rotation view) {
-        assert mc.level != null && mc.player != null && pathBlock != null;
-        if (mc.level.isOutsideBuildHeight(pos) || mc.level.isOutsideBuildHeight(support)
-                || !mc.level.getWorldBorder().isWithinBounds(pos)
-                || !mc.level.getChunkSource().hasChunk(support.getX() >> 4, support.getZ() >> 4)
-                || !mc.level.isUnobstructed(pathBlock, pos, CollisionContext.of(mc.player))) return null;
-        boolean planned = BlockUtil.isBlockReplaceable(support);
-        BlockGetter level = planned ? new SearchLevel(mc.level, Map.of(support, pathBlock)) : mc.level;
-        var shape = level.getBlockState(support).getShape(level, support);
-        if (shape.isEmpty()) return null;
-        AABB bounds = shape.bounds();
-        Vec3 center = bounds.getCenter();
-        Vec3 hitVec = new Vec3(
-                face.getStepX() == 0 ? center.x : face.getStepX() > 0 ? bounds.maxX : bounds.minX,
-                face.getStepY() == 0 ? center.y : face.getStepY() > 0 ? bounds.maxY : bounds.minY,
-                face.getStepZ() == 0 ? center.z : face.getStepZ() > 0 ? bounds.maxZ : bounds.minZ
-        ).add(support.getX(), support.getY(), support.getZ());
-        if (rotation.getValue()) {
-            BlockHitResult direct = raycast(level, view);
-            if (matches(direct, support, face)) {
-                return new Target(pos, face, direct.getLocation(), view);
-            }
+    private HitResult cachedRayTrace(Rotation rot, SearchContext ctx) {
+        long key = (((long) Float.floatToIntBits(rot.yaw())) << 32) ^ (Float.floatToIntBits(rot.pitch()) & 0xffffffffL);
+        HitResult cached = ctx.rayCache.get(key);
+        if (cached != null) {
+            return cached;
         }
-        if (!isDistanceLegal(hitVec)) return null;
-        Rotation aim = RotationUtil.getRotationWithOffset(RotationUtil.getRotationOffsetToVec(hitVec));
-        BlockHitResult aimed = raycast(level, aim);
-        if (!matches(aimed, support, face)) return null;
-        return new Target(pos, face, aimed.getLocation(), aim);
+        if (ctx.rayTraceCount >= MAX_RAY_TRACES_PER_BUILD) {
+            return null;
+        }
+        ctx.rayTraceCount++;
+        HitResult res = RayTraceUtil.rayTrace(rot, 4.5);
+        ctx.rayCache.put(key, res);
+        return res;
     }
 
-    private BlockHitResult raycast(BlockGetter level, Rotation view) {
-        assert mc.player != null;
-        Vec3 eye = mc.player.getEyePosition();
-        return level.clip(new ClipContext(eye, eye.add(Vec3.directionFromRotation(view.pitch(), view.yaw()).scale(6)),
-                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
+    private Vec3 checkRayPassesTarget(
+            Rotation rot,
+            BlockPos supportPos,
+            Direction face,
+            BlockPos expectedAirPos,
+            Vec3 eyePos,
+            SearchContext ctx
+    ) {
+        if (!supportPos.relative(face).equals(expectedAirPos)) {
+            return null;
+        }
+
+        Vec3 center = Vec3.atCenterOf(supportPos);
+        if (eyePos.distanceToSqr(center) > 25.0) {
+            return null;
+        }
+        Rotation approxRot = calcRotation(eyePos, center);
+        float dyaw = Math.abs(((approxRot.yaw() - rot.yaw() + 540f) % 360f) - 180f);
+        float dpitch = Math.abs(approxRot.pitch() - rot.pitch());
+        if (dyaw > 35f || dpitch > 35f) {
+            return null;
+        }
+
+        HitResult hitResult = cachedRayTrace(rot, ctx);
+        if (!(hitResult instanceof BlockHitResult blockHit)) {
+            return null;
+        }
+        if (!blockHit.getBlockPos().equals(supportPos) || blockHit.getDirection() != face) {
+            return null;
+        }
+
+        Vec3 hitVec = blockHit.getLocation();
+        if (eyePos.distanceToSqr(hitVec) > 25.0 || isFaceNotFacingEye(hitVec, face, eyePos)) {
+            return null;
+        }
+        return hitVec;
     }
 
-    private boolean matches(BlockHitResult hit, BlockPos support, Direction face) {
-        return hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(support)
-                && hit.getDirection() == face && !hit.isInside() && isDistanceLegal(hit.getLocation());
+    private Vec3 getFaceCenter(BlockPos supportPos, Direction dir) {
+        double bx = supportPos.getX();
+        double by = supportPos.getY();
+        double bz = supportPos.getZ();
+
+        return switch (dir) {
+            case UP -> new Vec3(bx + 0.5, by + 1.0, bz + 0.5);
+            case DOWN -> new Vec3(bx + 0.5, by, bz + 0.5);
+            case NORTH -> new Vec3(bx + 0.5, by + 0.5, bz);
+            case SOUTH -> new Vec3(bx + 0.5, by + 0.5, bz + 1.0);
+            case WEST -> new Vec3(bx, by + 0.5, bz + 0.5);
+            case EAST -> new Vec3(bx + 1.0, by + 0.5, bz + 0.5);
+        };
     }
 
-    private boolean missesTarget(Target target, Rotation view) {
-        assert mc.level != null;
-        return !matches(raycast(mc.level, view), target.pos().relative(target.direction().getOpposite()), target.direction());
-    }
+    private void dfsTraceToStart(
+            List<PlacementStep> chain,
+            int stepIndex,
+            int consecutive,
+            Vec3 eyePos,
+            Rotation currentRot,
+            int currentWeight,
+            int placedCount,
+            Set<BlockPos> virtualPlaced,
+            List<Target> currentTargets,
+            SearchContext ctx
+    ) {
+        boolean rotationOff = rotation.isCurrent("off");
+        int nextPlacedCount = placedCount + 1;
 
-    @EventHandler
-    public void onPostMotion(PostMotionEvent e) {
-        if (mc.player == null || mc.level == null || mc.gameMode == null || sentRotation == null || pathHand == null) return;
-        while (!placements.isEmpty()) {
-            Target target = placements.peekFirst();
-            BlockPos support = target.pos().relative(target.direction().getOpposite());
-            if (!isDistanceLegal(target.hitVec()) || BlockUtil.isBlockReplaceable(support)
-                    || !BlockUtil.isBlockReplaceable(target.pos()) || pathHand != findBlockHand()
-                    || !(mc.player.getItemInHand(pathHand).getItem() instanceof BlockItem item)
-                    || item.getBlock().defaultBlockState() != pathBlock) {
-                clearPath();
+        if (rotationOff) {
+            if (nextPlacedCount >= ctx.bestPlace) {
                 return;
             }
-            if (rotation.getValue() && missesTarget(target, sentRotation)) return;
-            // All placement data is retained from the search. Raycasts here only validate it.
-            BlockHitResult hit = new BlockHitResult(target.hitVec(), target.direction(), support, false);
-            var result = mc.gameMode.useItemOn(mc.player, pathHand, hit);
-            if (!result.consumesAction() || BlockUtil.isBlockReplaceable(target.pos())) {
-                clearPath();
+        } else {
+            if (currentWeight > ctx.bestWeight || ctx.rayTraceCount >= MAX_RAY_TRACES_PER_BUILD) {
                 return;
             }
-            mc.player.swing(pathHand, mc.player.getItemInHand(pathHand).getAttackAnimation(), false);
-            placements.removeFirst();
+        }
+
+        if (stepIndex == chain.size()) {
+            if (placedCount < ctx.bestPlace) {
+                ctx.bestWeight = currentWeight;
+                ctx.bestTargets = new ArrayList<>(currentTargets);
+                ctx.bestPlace = placedCount;
+            }
+            return;
+        }
+
+        PlacementStep step = chain.get(stepIndex);
+
+        if (rotationOff) {
+            Vec3 center = getFaceCenter(step.supportPos, step.dir);
+            if (eyePos.distanceToSqr(center) > 25.0) {
+                return;
+            }
+
+            currentTargets.add(new Target(step.supportPos, center, step.dir));
+            virtualPlaced.add(step.airPos);
+
+            dfsTraceToStart(
+                    chain,
+                    stepIndex + 1,
+                    consecutive,
+                    eyePos,
+                    null,
+                    currentWeight + 1,
+                    nextPlacedCount,
+                    virtualPlaced,
+                    currentTargets,
+                    ctx
+            );
+
+            virtualPlaced.remove(step.airPos);
+            currentTargets.removeLast();
+            return;
+        }
+
+        if (stepIndex > 0 && currentRot != null && placedCount < consecutive) {
+            Vec3 directHit = checkRayPassesTarget(
+                    currentRot,
+                    step.supportPos,
+                    step.dir,
+                    step.airPos,
+                    eyePos,
+                    ctx
+            );
+            if (directHit != null) {
+                currentTargets.add(new Target(step.supportPos, directHit, step.dir));
+                virtualPlaced.add(step.airPos);
+
+                dfsTraceToStart(
+                        chain,
+                        stepIndex + 1,
+                        consecutive,
+                        eyePos,
+                        currentRot,
+                        currentWeight,
+                        nextPlacedCount,
+                        virtualPlaced,
+                        currentTargets,
+                        ctx
+                );
+
+                virtualPlaced.remove(step.airPos);
+                currentTargets.removeLast();
+
+                if (ctx.bestWeight == 0) {
+                    return;
+                }
+            }
+        }
+
+        int nextWeight = stepIndex == 0 ? currentWeight : currentWeight + 1;
+
+        if (nextWeight >= ctx.bestWeight) {
+            return;
+        }
+
+        for (Vec3 pt : enumerateFacePoints(step.supportPos, step.dir)) {
+            if (ctx.rayTraceCount >= MAX_RAY_TRACES_PER_BUILD) {
+                return;
+            }
+            if (eyePos.distanceToSqr(pt) > 25.0) {
+                continue;
+            }
+            if (isFaceNotFacingEye(pt, step.dir, eyePos)) {
+                continue;
+            }
+
+            Rotation nextRot = calcRotation(eyePos, pt);
+            currentTargets.add(new Target(step.supportPos, pt, step.dir));
+            virtualPlaced.add(step.airPos);
+
+            dfsTraceToStart(
+                    chain,
+                    stepIndex + 1,
+                    consecutive,
+                    eyePos,
+                    nextRot,
+                    nextWeight,
+                    nextPlacedCount,
+                    virtualPlaced,
+                    currentTargets,
+                    ctx
+            );
+
+            virtualPlaced.remove(step.airPos);
+            currentTargets.removeLast();
+
+            if (ctx.bestWeight == 0) {
+                return;
+            }
         }
     }
 
-    private @Nullable InteractionHand findBlockHand() {
-        assert mc.player != null && mc.level != null;
-        for (InteractionHand hand : InteractionHand.values()) {
-            var stack = mc.player.getItemInHand(hand);
-            if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem item) || BlockUtil.PROHIBITED.contains(item.getBlock())) continue;
-            // Full blocks give future supports the same shape during search and execution.
-            if (item.getBlock().defaultBlockState().isCollisionShapeFullBlock(mc.level, mc.player.blockPosition())) return hand;
+    private List<Vec3> enumerateFacePoints(BlockPos supportPos, Direction dir) {
+        List<Vec3> points = new ArrayList<>(FACE_OFFSETS.length * FACE_OFFSETS.length);
+        double bx = supportPos.getX();
+        double by = supportPos.getY();
+        double bz = supportPos.getZ();
+
+        switch (dir) {
+            case UP, DOWN -> {
+                double y = (dir == Direction.UP) ? by + 1.0 : by;
+                for (double ox : FACE_OFFSETS) {
+                    for (double oz : FACE_OFFSETS) {
+                        points.add(new Vec3(bx + ox, y, bz + oz));
+                    }
+                }
+            }
+            case NORTH, SOUTH -> {
+                double z = (dir == Direction.SOUTH) ? bz + 1.0 : bz;
+                for (double ox : FACE_OFFSETS) {
+                    for (double oy : FACE_OFFSETS) {
+                        points.add(new Vec3(bx + ox, by + oy, z));
+                    }
+                }
+            }
+            case WEST, EAST -> {
+                double x = (dir == Direction.EAST) ? bx + 1.0 : bx;
+                for (double oy : FACE_OFFSETS) {
+                    for (double oz : FACE_OFFSETS) {
+                        points.add(new Vec3(x, by + oy, bz + oz));
+                    }
+                }
+            }
         }
-        return null;
+        return points;
     }
 
-    @Override
-    protected void onDisable() {
-        clearPath();
+    private boolean isFaceNotFacingEye(Vec3 hitVec, Direction face, Vec3 eyePos) {
+        Vec3 normal = Vec3.atLowerCornerOf(face.getStep());
+        return normal.dot(eyePos.subtract(hitVec)) <= 0.0;
     }
 
-    private void clearPath() {
-        placements.clear();
-        pathStart = null;
-        pathBlock = null;
-        pathHand = null;
-        sentRotation = null;
+    private Rotation calcRotation(Vec3 eyePos, Vec3 target) {
+        double dx = target.x - eyePos.x;
+        double dy = target.y - eyePos.y;
+        double dz = target.z - eyePos.z;
+        double horiz = Math.sqrt(dx * dx + dz * dz);
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, horiz));
+        return new Rotation(yaw, pitch);
     }
 
-    private record SearchNode(BlockPos pos, @Nullable SearchNode parent, @Nullable Target target,
-                              int cost, int steps, String order) {
-    }
+    private static class SearchContext {
+        private int bestWeight, bestPlace;
+        private @Nullable List<Target> bestTargets;
+        private int rayTraceCount;
+        private final @NotNull Map<Long, HitResult> rayCache = new HashMap<>();
 
-    // A read-only hypothetical support: vanilla clipping is reused without mutating the world.
-    private record SearchLevel(BlockGetter delegate, Map<BlockPos, BlockState> blocks) implements BlockGetter {
-        @Override
-        public @Nullable BlockEntity getBlockEntity(@NotNull BlockPos pos) {
-            return blocks.containsKey(pos) ? null : delegate.getBlockEntity(pos);
-        }
-
-        @Override
-        public @NotNull BlockState getBlockState(@NotNull BlockPos pos) {
-            BlockState block = blocks.get(pos);
-            return block != null ? block : delegate.getBlockState(pos);
-        }
-
-        @Override
-        public @NotNull FluidState getFluidState(@NotNull BlockPos pos) {
-            return getBlockState(pos).getFluidState();
-        }
-
-        @Override
-        public int getHeight() {
-            return delegate.getHeight();
-        }
-
-        @Override
-        public int getMinY() {
-            return delegate.getMinY();
+        private SearchContext(int bestWeight) {
+            this.bestWeight = bestWeight;
+            this.bestPlace = Integer.MAX_VALUE;
         }
     }
 
-    private boolean isDistanceLegal(Vec3 vec) {
-        assert mc.player != null;
-        return mc.player.getEyePosition().distanceToSqr(vec) <= 36;
+    private record PlacementStep(@NotNull BlockPos airPos, @NotNull BlockPos supportPos, @NotNull Direction dir) {
     }
 
-    private record Target(@NotNull BlockPos pos, @NotNull Direction direction, @NotNull Vec3 hitVec,
-                          @NotNull Rotation rotation) {
+    private record Target(@NotNull BlockPos pos, @NotNull Vec3 hitVec, @NotNull Direction direction) {
+        private BlockHitResult generateBlockHitResult() {
+            return new BlockHitResult(hitVec, direction, pos, false);
+        }
+
+        private @NotNull Target reVec(@NotNull Vec3 hitVec) {
+            return new Target(pos, hitVec, direction);
+        }
     }
 }

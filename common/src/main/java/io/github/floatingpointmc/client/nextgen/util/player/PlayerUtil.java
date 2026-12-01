@@ -18,18 +18,62 @@
 
 package io.github.floatingpointmc.client.nextgen.util.player;
 
+import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
+import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
+import lombok.experimental.UtilityClass;
+import lombok.extern.log4j.Log4j2;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 
-public final class PlayerUtil {
+import java.util.Objects;
+
+@Log4j2
+@UtilityClass
+public class PlayerUtil {
     private static final Minecraft mc = Minecraft.getInstance();
+
+    static {
+        StandaloneEventAPI.getApi().register(PlayerUtil.class);
+    }
+
+    public static void init() {
+        log.info("Loaded player utilities.");
+    }
 
     public static void addMessage(@NotNull Component component) {
         mc.gui.hud.getChat().addClientSystemMessage(Component.literal("[Float] ")
                 .withColor(TextColor.LIGHT_PURPLE)
                 .append(component)
         );
+    }
+
+    public static Vec2 getPlayerInput() {
+        assert mc.player != null;
+        int forward = MathUtil.impulse(mc.player.input.keyPresses.forward(), mc.player.input.keyPresses.backward());
+        int strafe = MathUtil.impulse(mc.player.input.keyPresses.left(), mc.player.input.keyPresses.right());
+        return new Vec2(strafe, forward).normalized().rotate(mc.player.getYRot() * Mth.DEG_TO_RAD);
+    }
+
+    public static boolean isMoving() {
+        return getPlayerInput().length() >= 1e-4;
+    }
+
+    public static double getJumpPower(double scale) {
+        assert mc.player != null;
+        return (float) (mc.player.getAttributeValue(Attributes.JUMP_STRENGTH)
+                * mc.player.getBlockJumpFactor())
+                + (mc.player.hasEffect(MobEffects.JUMP_BOOST) ? 0.1F * (Objects.requireNonNull(mc.player.getEffect(MobEffects.JUMP_BOOST)).getAmplifier() + 1.0F) : 0.0F)
+                * scale;
+    }
+
+    public static boolean isUsingItemServerSide() {
+        return true;
     }
 }

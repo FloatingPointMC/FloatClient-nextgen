@@ -120,7 +120,7 @@ public class ModuleList extends Module {
             if (suffix != null) {
                 switch (suffix) {
                     case SelectionList selectionList ->
-                            this.suffix = LanguageManager.get("module.%s.%s.%s".formatted(module.getIdentity(), selectionList.identity, selectionList.getValue()));
+                            this.suffix = LanguageManager.get("module.%s.%s.entry.%s".formatted(module.getIdentity(), selectionList.identity, selectionList.getValue()));
                     case CheckBox checkBox -> this.suffix = checkBox.getValue() ? "Enabled" : "Disabled";
                     case Slider slider -> this.suffix = formatter.format(slider.getValue());
                     case RangeSlider rangeSlider -> this.suffix = formatter.format(rangeSlider.getMinValue()) + "-" + formatter.format(rangeSlider.getMaxValue());

@@ -25,20 +25,21 @@ import org.jetbrains.annotations.NotNull;
 
 @Log4j2
 public final class FontRegistry {
+    public static final Font BALOO;
     public static final Font GEIST;
     public static final Font GEIST_BOLD;
     public static final Font SANS;
 
     static {
-        GEIST = font("geist");
-        GEIST_BOLD = font("geist-bold");
-        SANS = font("sans");
+        BALOO = getFont("baloo");
+        GEIST = getFont("geist");
+        GEIST_BOLD = getFont("geist-bold");
+        SANS = getFont("sans");
     }
 
-    private static @NotNull Font font(@NotNull String path) {
+    private static @NotNull Font getFont(@NotNull String path) {
         return new Font(Identifier.fromNamespaceAndPath(FloatClientNextgen.MOD_ID, "fonts/%s.ttf".formatted(path)));
     }
-
 
     public static void init() {
         log.info("Loaded {} fonts.", 2);

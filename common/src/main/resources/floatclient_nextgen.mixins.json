@@ -15,7 +15,8 @@
     "KeyMappingMixin",
     "LevelRendererMixin",
     "LocalPlayerMixin",
-    "MinecraftMixin"
+    "MinecraftMixin",
+    "TimerMixin"
   ],
   "mixins": [
     "AvatarMixin",

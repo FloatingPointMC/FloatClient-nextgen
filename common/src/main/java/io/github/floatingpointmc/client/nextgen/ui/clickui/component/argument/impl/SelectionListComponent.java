@@ -157,6 +157,6 @@ public class SelectionListComponent extends ArgumentComponent<SelectionList> {
     }
 
     private String getValue(@NotNull String value) {
-        return LanguageManager.get("module." + parent.getIdentity() + "." + argument.identity + "." + value);
+        return LanguageManager.get("module." + parent.getIdentity() + "." + argument.identity + ".entry." + value);
     }
 }
