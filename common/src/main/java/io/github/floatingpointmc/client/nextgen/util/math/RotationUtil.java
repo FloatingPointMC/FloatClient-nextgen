@@ -18,7 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.util.math;
 
-import io.github.floatingpointmc.client.nextgen.event.impl.entity.EntityTickedEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PreMotionEvent;
 import io.github.floatingpointmc.client.nextgen.util.container.Rotation;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
@@ -50,7 +50,7 @@ public class RotationUtil {
     }
 
     @EventHandler(Long.MAX_VALUE)
-    public static void onTick(EntityTickedEvent event) {
+    public static void onTick(PlayerTickedEvent event) {
         if (mc.player == null) return;
         active = 0;
         Rotation current = new Rotation(mc.player.getYRot(), mc.player.getXRot());

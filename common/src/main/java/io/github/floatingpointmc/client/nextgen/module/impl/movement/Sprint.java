@@ -16,12 +16,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.github.floatingpointmc.client.nextgen.event.impl.entity;
+package io.github.floatingpointmc.client.nextgen.module.impl.movement;
 
-import io.github.vlouboos.standaloneevent.api.Event;
-import lombok.AllArgsConstructor;
+import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyboardInputEvent;
+import io.github.floatingpointmc.client.nextgen.module.Category;
+import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.vlouboos.standaloneevent.api.EventHandler;
+import net.minecraft.world.entity.player.Input;
 
-@AllArgsConstructor
-public class MoveEvent extends Event {
-    public float yaw;
+public class Sprint extends Module {
+    public Sprint() {
+        super("sprint", Category.MOVEMENT);
+    }
+
+    @EventHandler
+    public void onKeyboardInput(KeyboardInputEvent e) {
+        e.keyPresses = new Input(e.keyPresses.forward(), e.keyPresses.backward(), e.keyPresses.left(), e.keyPresses.right(), e.keyPresses.jump(), e.keyPresses.shift(), true);
+    }
 }

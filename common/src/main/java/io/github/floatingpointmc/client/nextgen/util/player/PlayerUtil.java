@@ -74,13 +74,22 @@ public class PlayerUtil {
     public static double getJumpPower(double scale) {
         assert mc.player != null;
         return (float) (mc.player.getAttributeValue(Attributes.JUMP_STRENGTH)
-                * mc.player.getBlockJumpFactor())
-                + (mc.player.hasEffect(MobEffects.JUMP_BOOST) ? 0.1F * (Objects.requireNonNull(mc.player.getEffect(MobEffects.JUMP_BOOST)).getAmplifier() + 1.0F) : 0.0F)
+                * mc.player.getBlockJumpFactor()
+                + (mc.player.hasEffect(MobEffects.JUMP_BOOST) ? 0.1F * (Objects.requireNonNull(mc.player.getEffect(MobEffects.JUMP_BOOST)).getAmplifier() + 1.0F) : 0.0F))
                 * scale;
     }
 
     public static boolean isUsingItemServerSide() {
         return true;
+    }
+
+    public static double getBaseMovementSpeed() {
+        assert mc.player != null;
+        double base = mc.player.isSprinting() ? 0.2873 : 0.215859;
+        if (mc.player.hasEffect(MobEffects.SPEED)) {
+            base += 0.2 * (Objects.requireNonNull(mc.player.getEffect(MobEffects.SPEED)).getAmplifier() + 1);
+        }
+        return base;
     }
 
     public static InteractionResult interact(@NotNull Rotation rotation, @NotNull InteractionHand hand) {

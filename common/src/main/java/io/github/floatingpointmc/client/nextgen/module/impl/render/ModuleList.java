@@ -1,6 +1,6 @@
 package io.github.floatingpointmc.client.nextgen.module.impl.render;
 
-import io.github.floatingpointmc.client.nextgen.event.impl.entity.EntityTickedEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.render.Render2DEvent;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.Category;
@@ -47,7 +47,7 @@ public class ModuleList extends Module {
     }
 
     @EventHandler
-    public void onUpdate(@NotNull EntityTickedEvent e) {
+    public void onUpdate(@NotNull PlayerTickedEvent e) {
         for (RenderEntry renderEntry : renderModules) {
             renderEntry.update();
         }

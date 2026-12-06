@@ -16,12 +16,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.github.floatingpointmc.client.nextgen.event.impl.entity;
+package io.github.floatingpointmc.client.nextgen.event.impl.client;
 
 import io.github.vlouboos.standaloneevent.api.Event;
 import lombok.AllArgsConstructor;
+import net.minecraft.network.PacketListener;
+import net.minecraft.network.protocol.Packet;
 
 @AllArgsConstructor
-public final class JumpEvent extends Event {
-    public float yaw;
+public class PacketReceiveEvent extends Event {
+    public Packet<? extends PacketListener> packet;
 }

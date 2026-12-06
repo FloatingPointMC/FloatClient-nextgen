@@ -20,11 +20,16 @@ package io.github.floatingpointmc.client.nextgen.module.impl.combat;
 
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
 
 import java.util.List;
 
 public class AntiBot extends Module {
+    // Yes, 2k27 still watchdog!
+    private static final SelectionList mode = new SelectionList("mode", "watchdog", "watchdog", "matrix");
+
     public AntiBot() {
         super("antibot", Category.COMBAT);
+        addArguments(mode);
     }
 }

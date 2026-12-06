@@ -1,6 +1,6 @@
 package io.github.floatingpointmc.client.nextgen.module.impl.combat;
 
-import io.github.floatingpointmc.client.nextgen.event.impl.entity.EntityTickedEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PreMotionEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
@@ -63,7 +63,7 @@ public class KillAura extends Module {
     }
 
     @EventHandler
-    public void onTick(EntityTickedEvent e) {
+    public void onTick(PlayerTickedEvent e) {
         if (mc.level == null || mc.player == null || mc.player.isSpectator() || mc.player.isHandsBusy() || mc.gameMode == null)
             return;
         Vec3 selfEye = mc.player.getEyePosition();

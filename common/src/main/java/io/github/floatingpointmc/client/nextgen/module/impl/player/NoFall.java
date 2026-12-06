@@ -18,7 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.module.impl.player;
 
-import io.github.floatingpointmc.client.nextgen.event.impl.entity.EntityTickedEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PreMotionEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
@@ -73,7 +73,7 @@ public class NoFall extends Module {
     }
 
     @EventHandler
-    public void onEntityTicked(EntityTickedEvent e) {
+    public void onEntityTicked(PlayerTickedEvent e) {
         assert mc.player != null && mc.gameMode != null;
         if (mode.isCurrent("mlg")) {
             if (mc.player.onGround()) warned = false;

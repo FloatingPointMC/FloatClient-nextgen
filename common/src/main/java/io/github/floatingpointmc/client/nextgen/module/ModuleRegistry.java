@@ -30,10 +30,10 @@ import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionLi
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
 import io.github.floatingpointmc.client.nextgen.module.impl.combat.AntiBot;
 import io.github.floatingpointmc.client.nextgen.module.impl.combat.KillAura;
+import io.github.floatingpointmc.client.nextgen.module.impl.combat.Velocity;
+import io.github.floatingpointmc.client.nextgen.module.impl.misc.PingSpoof;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.Target;
-import io.github.floatingpointmc.client.nextgen.module.impl.movement.Fly;
-import io.github.floatingpointmc.client.nextgen.module.impl.movement.Speed;
-import io.github.floatingpointmc.client.nextgen.module.impl.movement.StrafeFix;
+import io.github.floatingpointmc.client.nextgen.module.impl.movement.*;
 import io.github.floatingpointmc.client.nextgen.module.impl.player.NoFall;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.*;
 import io.github.floatingpointmc.client.nextgen.module.impl.world.Scaffold;
@@ -67,11 +67,15 @@ public class ModuleRegistry {
         var miscImplementations = new ReferenceLinkedOpenHashSet<Module>();
         add(implementations, combatImplementations,
                 new AntiBot(),
-                new KillAura()
+                new KillAura(),
+                new Velocity()
         );
         add(implementations, movementImplementations,
                 new Fly(),
+                new NoSlow(),
                 new Speed(),
+                new Sprint(),
+                new Step(),
                 new StrafeFix()
          );
         add(implementations, renderImplementations,
@@ -90,6 +94,7 @@ public class ModuleRegistry {
                 new Timer()
         );
         add(implementations, miscImplementations,
+                new PingSpoof(),
                 new Target()
         );
         implementationsByCategory.put(Category.COMBAT, ReferenceSets.unmodifiable(combatImplementations));

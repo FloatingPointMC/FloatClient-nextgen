@@ -16,9 +16,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.github.floatingpointmc.client.nextgen.event.impl.entity;
+package io.github.floatingpointmc.client.nextgen.event.impl.player;
 
 import io.github.vlouboos.standaloneevent.api.Event;
+import lombok.AllArgsConstructor;
 
-public final class EntityTickedEvent extends Event {
+@AllArgsConstructor
+public final class JumpEvent extends Event {
+    public float yaw;
 }

@@ -18,9 +18,11 @@
 
 package io.github.floatingpointmc.client.nextgen.module.impl.movement;
 
-import io.github.floatingpointmc.client.nextgen.event.impl.entity.EntityTickedEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.MoveEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
 import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
@@ -28,20 +30,20 @@ import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public class Fly extends Module {
     private final SelectionList mode = new SelectionList("mode", "vanilla", "vanilla", "motion", "zoom");
+    private final SelectionList damageMode = new SelectionList("damagemode", "vanilla", () -> mode.isCurrent("zoom"), "vanilla", "watchdog");
     private final Slider amplifier = new Slider("Amplifier", 1, () -> mode.isCurrent("motion"), 0.1, 10, 0.1);
     private int stage;
     private double moveSpeed;
-    private boolean isFlying;
 
     public Fly() {
         super("fly", Category.MOVEMENT);
-        addArguments(mode, amplifier);
+        addArguments(mode, damageMode, amplifier);
     }
 
     @Override
@@ -52,53 +54,90 @@ public class Fly extends Module {
     @Override
     protected void onDisable() {
         assert mc.player != null;
-        if (mc.player.isFallFlying() && !isFlying) mc.player.stopFallFlying();
+        mc.player.getAbilities().flying = false;
+    }
+
+    @Override
+    public @Nullable Argument<?> getSuffix() {
+        return mode;
     }
 
     @EventHandler
-    public void onPreMotion(@NotNull EntityTickedEvent e) {
+    public void onTicked(@NotNull PlayerTickedEvent e) {
         assert mc.player != null;
         switch (mode.getValue()) {
+            case "vanilla" -> mc.player.getAbilities().flying = true;
             case "motion" -> {
+                float y = 0;
                 if (mc.player.input.keyPresses.jump()) {
-                    mc.player.yya = (float) (0.42F * amplifier.getValue());
-                } else if (mc.player.input.keyPresses.shift()) {
-                    mc.player.yya = (float) (-0.42F * amplifier.getValue());
-                } else mc.player.yya = 0;
+                    y = (float) (0.42F * amplifier.getValue());
+                }
+                if (mc.player.input.keyPresses.shift()) {
+                    y -= (float) (-0.42F * amplifier.getValue());
+                }
+                Vec3 deltaMove = mc.player.getDeltaMovement();
+                mc.player.setDeltaMovement(new Vec3(deltaMove.x, y, deltaMove.z));
             }
             case "zoom" -> {
                 float y = 0;
                 if (stage == 0) {
-                    if (!mc.player.onGround()) return;
-                    if (mc.player.hurtTime > 0) {
-                        stage = 1;
+                    if (!mc.player.onGround()) {
                         return;
                     }
-                    mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), mc.player.getY() + 4, mc.player.getZ(), false, mc.player.horizontalCollision));
-                    mc.player.connection.send(new ServerboundClientTickEndPacket());
-                    mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), mc.player.getY(), mc.player.getZ(), true, mc.player.horizontalCollision));
-                    mc.player.connection.send(new ServerboundClientTickEndPacket());
+                    if (mc.player.hurtTime <= 0) {
+                        switch (damageMode.getValue()) {
+                            case "vanilla" -> {
+                                mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), mc.player.getY() + 4, mc.player.getZ(), false, mc.player.horizontalCollision));
+                                mc.player.connection.send(new ServerboundClientTickEndPacket());
+                            }
+                            case "watchdog" -> {
+                                for (int i = 0; i < 50; i++) {
+                                    mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), mc.player.getY() + 0.0625f, mc.player.getZ(), false, mc.player.horizontalCollision));
+                                    mc.player.connection.send(new ServerboundClientTickEndPacket());
+                                    if (i != 49) {
+                                        mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), mc.player.getY() + 3.25e-4, mc.player.getZ(), false, mc.player.horizontalCollision));
+                                        mc.player.connection.send(new ServerboundClientTickEndPacket());
+                                    }
+                                }
+                            }
+                        }
+                        mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), mc.player.getY(), mc.player.getZ(), true, mc.player.horizontalCollision));
+                        mc.player.connection.send(new ServerboundClientTickEndPacket());
+                    }
                     y = 0.42F;
                 }
-                switch (stage) {
-                    case 0:
-                        moveSpeed = (mc.player.hasEffect(MobEffects.SPEED) ? 0.278 : 0.5072) * 2.11;
-                        break;
-                    case 1:
-                        moveSpeed *= (mc.player.hasEffect(MobEffects.SPEED) ? 1.38 : 2.1299);
-                        break;
-                    case 2:
-                        moveSpeed *= 0.98;
-                    default:
-                        moveSpeed -= moveSpeed / 159.9;
-                        moveSpeed = Math.max(moveSpeed, 0.2873);
-                        break;
-                }
                 stage++;
-                Vec2 speed = PlayerUtil.getPlayerInput().scale((float) moveSpeed);
-                if (speed.length() < 1e-4) moveSpeed = 0.2873;
-                mc.player.setDeltaMovement(new Vec3(speed.x, y, speed.y));
+                Vec3 deltaMove = mc.player.getDeltaMovement();
+                mc.player.setDeltaMovement(new Vec3(deltaMove.x, y, deltaMove.z));
+                mc.player.setPos(mc.player.position().add(0, (stage % 2 == 0 ? 3.25e-4 : -3.25e-4), 0));
             }
+        }
+    }
+
+    @EventHandler
+    public void onMove(MoveEvent e) {
+        assert mc.player != null;
+        if (PlayerUtil.isMoving()) {
+            switch (mode.getValue()) {
+                case "motion" -> {
+                    moveSpeed = amplifier.getValue() * PlayerUtil.getBaseMovementSpeed();
+                    e.setSpeed(moveSpeed);
+                }
+                case "zoom" -> {
+                    switch (stage) {
+                        case 0 -> moveSpeed = 0;
+                        case 1 ->
+                                moveSpeed = (mc.player.hasEffect(MobEffects.SPEED) ? 1.26 : 2.15) * PlayerUtil.getBaseMovementSpeed();
+                        case 2 -> moveSpeed *= (mc.player.hasEffect(MobEffects.SPEED) ? 1.38 : 2.15);
+                        default -> moveSpeed -= moveSpeed / 159.9;
+                    }
+                    if (mc.player.horizontalCollision) moveSpeed = 0.0;
+                    moveSpeed = Math.max(moveSpeed, PlayerUtil.getBaseMovementSpeed());
+                    e.setSpeed(moveSpeed);
+                }
+            }
+        } else {
+            e.setSpeed(moveSpeed = 0);
         }
     }
 }

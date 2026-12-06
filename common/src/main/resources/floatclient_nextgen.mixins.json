@@ -21,6 +21,7 @@
   ],
   "mixins": [
     "AvatarMixin",
+    "ConnectionMixin",
     "EntityMixin",
     "LivingEntityMixin",
     "PlayerMixin"

@@ -19,9 +19,9 @@
 package io.github.floatingpointmc.client.nextgen.module.impl.movement;
 
 import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyboardInputEvent;
-import io.github.floatingpointmc.client.nextgen.event.impl.entity.EntityTickedEvent;
-import io.github.floatingpointmc.client.nextgen.event.impl.entity.JumpEvent;
-import io.github.floatingpointmc.client.nextgen.event.impl.entity.MoveEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.JumpEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.MoveRelativeEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
@@ -42,7 +42,7 @@ public class StrafeFix extends Module {
     }
 
     @EventHandler(-2) // Ensure we have the latest data
-    public void onLivingUpdate(EntityTickedEvent e) {
+    public void onLivingUpdate(PlayerTickedEvent e) {
         assert mc.player != null;
         yaw = RotationUtil.getCurrentRotation().yaw();
     }
@@ -52,8 +52,8 @@ public class StrafeFix extends Module {
         e.yaw = yaw;
     }
 
-    @EventHandler(-2) // Ensure we have the latest data
-    public void onMoveFlying(MoveEvent e) {
+    @EventHandler(1) // Ensure modify the very first data
+    public void onMoveFlying(MoveRelativeEvent e) {
         e.yaw = yaw;
     }
 

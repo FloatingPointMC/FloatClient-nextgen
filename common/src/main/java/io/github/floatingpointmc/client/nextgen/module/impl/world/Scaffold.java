@@ -19,7 +19,7 @@
 package io.github.floatingpointmc.client.nextgen.module.impl.world;
 
 import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyboardInputEvent;
-import io.github.floatingpointmc.client.nextgen.event.impl.entity.EntityTickedEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
@@ -93,7 +93,7 @@ public class Scaffold extends Module {
     }
 
     @EventHandler
-    public void onEntityTicked(EntityTickedEvent e) {
+    public void onEntityTicked(PlayerTickedEvent e) {
         if (mc.player == null || mc.level == null) return;
         if (keepRotation.getValue() && targetRotation != null) {
             RotationUtil.setCurrentRotation(targetRotation, 3);
