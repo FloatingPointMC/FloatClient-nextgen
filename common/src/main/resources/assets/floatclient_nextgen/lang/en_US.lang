@@ -51,6 +51,13 @@ module.reach=Reach
 module.reach.desc=Increase your reach.
 module.velocity=Velocity
 module.velocity.desc=Modify the velocity when you get hit.
+module.velocity.mode=Mode
+module.velocity.mode.desc=The mode of velocity.
+module.velocity.mode.entry.vanilla=Vanilla
+module.velocity.mode.entry.jump=Jump Reset
+module.velocity.mode.entry.noxz=No XZ
+module.velocity.hurttime=Hurt Time
+module.velocity.hurttime.desc=The hurt time for player to jump.
 # Movement Modules
 module.fly=Fly
 module.fly.desc=Allow you to fly in the sky.

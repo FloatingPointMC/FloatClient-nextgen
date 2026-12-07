@@ -20,9 +20,9 @@ package io.github.floatingpointmc.client.nextgen.module.impl.combat;
 
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
-
-import java.util.List;
+import org.jetbrains.annotations.Nullable;
 
 public class AntiBot extends Module {
     // Yes, 2k27 still watchdog!
@@ -31,5 +31,10 @@ public class AntiBot extends Module {
     public AntiBot() {
         super("antibot", Category.COMBAT);
         addArguments(mode);
+    }
+
+    @Override
+    public @Nullable Argument<?> getSuffix() {
+        return mode;
     }
 }

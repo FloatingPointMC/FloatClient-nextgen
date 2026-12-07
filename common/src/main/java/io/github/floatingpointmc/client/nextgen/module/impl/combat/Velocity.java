@@ -19,22 +19,73 @@
 package io.github.floatingpointmc.client.nextgen.module.impl.combat;
 
 import io.github.floatingpointmc.client.nextgen.event.impl.client.PacketReceiveEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.MoveEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 public class Velocity extends Module {
+    private final SelectionList mode = new SelectionList("mode", "vanilla", "vanilla", "jump", "noxz");
+    private final SelectionList jumpWhen = new SelectionList("jumpwhen", "packet", () -> mode.isCurrent("jump"), "packet", "advanced", "hurttime");
+    private final Slider jumpResetHurtTime = new Slider("hurttime", 9, () -> mode.isCurrent("jump") && jumpWhen.isCurrent("hurttime"), 1, 10, 1);
+    private boolean receivedVelocity, isFallDamage;
+
     public Velocity() {
         super("Velocity", Category.COMBAT);
+        addArguments(mode);
+    }
+
+    @Override
+    public @Nullable Argument<?> getSuffix() {
+        return mode;
     }
 
     @EventHandler
     public void onPacketReceive(PacketReceiveEvent event) {
         assert mc.player != null;
-        if (event.packet instanceof ClientboundSetEntityMotionPacket packet) {
-            if (packet.id() == mc.player.getId()) {
-                event.canceled = true;
+        if (event.packet instanceof ClientboundSetEntityMotionPacket(
+                int id, Vec3 movement
+        ) && id == mc.player.getId()) {
+            switch (mode.getValue()) {
+                case "vanilla" -> event.canceled = true;
+                case "jump" -> {
+                    switch (jumpWhen.getValue()) {
+                        case "packet" -> receivedVelocity = true;
+                        case "advanced" -> {
+                            double velocityX = movement.x;
+                            double velocityY = movement.y;
+                            double velocityZ = movement.z;
+                            isFallDamage = velocityX <= 1e-4 && velocityZ <= 1e-4 && velocityY < 0;
+                        }
+                    }
+                }
+                case "noxz" -> event.packet = new ClientboundSetEntityMotionPacket(id, movement.multiply(0, 1, 0));
+            }
+        }
+    }
+
+    @EventHandler
+    public void onMove(MoveEvent e) {
+        assert mc.player != null;
+        if (mode.isCurrent("jump")) {
+            if (!mc.player.onGround()) return;
+            if (mc.player.isInLava() || (mc.player.isOnFire() && !mc.player.fireImmune()) || mc.player.isInWater())
+                return;
+            boolean shouldJump = switch (jumpWhen.getValue()) {
+                case "packet" -> receivedVelocity;
+                case "advanced" -> mc.player.hurtTime == 9 && mc.player.isSprinting() && !isFallDamage;
+                case "hurttime" -> mc.player.hurtTime >= jumpResetHurtTime.getValue();
+                default -> throw new IllegalArgumentException("Won't happen");
+            };
+            if (shouldJump) {
+                mc.player.jumpFromGround();
+                receivedVelocity = false;
             }
         }
     }
