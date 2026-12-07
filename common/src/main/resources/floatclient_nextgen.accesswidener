@@ -4,6 +4,7 @@ accessible field net/minecraft/client/KeyMapping key Lcom/mojang/blaze3d/platfor
 
 accessible method net/minecraft/client/player/LocalPlayer pick (Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;
 accessible method net/minecraft/world/entity/Entity getBlockJumpFactor ()F
+accessible method net/minecraft/world/entity/Entity getSharedFlag (I)Z
 accessible method net/minecraft/client/Minecraft getTickTargetMillis (F)F
 accessible method net/minecraft/client/multiplayer/MultiPlayerGameMode ensureHasSentCarriedItem ()V
 accessible method net/minecraft/client/multiplayer/MultiPlayerGameMode startPrediction (Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/multiplayer/prediction/PredictiveAction;)V
