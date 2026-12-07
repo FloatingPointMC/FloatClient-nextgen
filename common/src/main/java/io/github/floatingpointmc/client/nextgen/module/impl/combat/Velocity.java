@@ -37,7 +37,7 @@ public class Velocity extends Module {
     private boolean receivedVelocity, isFallDamage;
 
     public Velocity() {
-        super("Velocity", Category.COMBAT);
+        super("velocity", Category.COMBAT);
         addArguments(mode);
     }
 
