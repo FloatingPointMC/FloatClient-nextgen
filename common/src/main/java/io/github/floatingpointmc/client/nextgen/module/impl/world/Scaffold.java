@@ -26,6 +26,8 @@ import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
 import io.github.floatingpointmc.client.nextgen.util.container.Rotation;
 import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
+import io.github.floatingpointmc.client.nextgen.util.player.InventoryUtil;
+import io.github.floatingpointmc.client.nextgen.util.player.SprintUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.RayTraceUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
@@ -38,7 +40,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.BlockHitResult;
@@ -51,14 +52,15 @@ import java.util.*;
 
 public class Scaffold extends Module {
     private static final double[] FACE_OFFSETS = {0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9};
-    private static final int[] SEARCH_OFFSETS = {0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5};
-    private static final int[] SEARCH_Y_OFFSETS = {0, -1, -2, -3, -4, -5};
     private static final int MAX_RAY_TRACES_PER_BUILD = 100;
     private final SelectionList rotation = new SelectionList("rotation", "direct", "off", "direct", "rounded"/*, "reversed"*/);
     private final CheckBox keepRotation = new CheckBox("keeprotation", false, () -> !rotation.isCurrent("off"));
-    private final CheckBox down = new CheckBox("down", false, () -> rotation.isCurrent("off"));
+    private final CheckBox raytrace = new CheckBox("raytrace", false, () -> !rotation.isCurrent("off"));
+    private final CheckBox down = new CheckBox("down", false, () -> !raytrace.getValue());
+    private final CheckBox slow = new CheckBox("slow", false, down::getValue);
     private final SelectionList picker = new SelectionList("picker", "spoof", "off", "spoof", "switch");
     private final SelectionList pickFromInventory = new SelectionList("pickfrominventory", "silent", () -> !picker.isCurrent("off"), "off", "silent", "invonly");
+    private final CheckBox swing = new CheckBox("swing", true);
     private final ArrayList<Target> placements = new ArrayList<>();
     private int oldSlot;
     private Rotation targetRotation;
@@ -66,7 +68,7 @@ public class Scaffold extends Module {
 
     public Scaffold() {
         super("scaffold", Category.WORLD);
-        addArguments(rotation, keepRotation, down, picker, pickFromInventory);
+        addArguments(rotation, keepRotation, raytrace, down, slow, picker, pickFromInventory, swing);
     }
 
     @Override
@@ -103,7 +105,7 @@ public class Scaffold extends Module {
             placements.clear();
             return;
         }
-        int slot = findBlockSlot();
+        int slot = InventoryUtil.findBlockSlot();
         if (slot == -1) return;
         switch (picker.getValue()) {
             case "off" -> {
@@ -112,13 +114,13 @@ public class Scaffold extends Module {
             case "spoof", "switch" -> {
                 if (slot >= 9 && slot != 40) {
                     if (pickFromInventory.isCurrent("silent")) {
-                        int freeSlot = findFreeSlot();
+                        int freeSlot = InventoryUtil.findFreeSlot();
                         mc.player.sendOpenInventory();
                         mc.gameMode.handleContainerInput(0, slot, freeSlot, ContainerInput.SWAP, mc.player);
                         mc.player.connection.send(new ServerboundContainerClosePacket(0));
                         slot = freeSlot;
                     } else if (pickFromInventory.isCurrent("invonly") && mc.gui.screen() instanceof AbstractContainerScreen<?>) {
-                        int freeSlot = findFreeSlot();
+                        int freeSlot = InventoryUtil.findFreeSlot();
                         mc.gameMode.handleContainerInput(0, slot, freeSlot, ContainerInput.SWAP, mc.player);
                         slot = freeSlot;
                     } else return;
@@ -126,7 +128,10 @@ public class Scaffold extends Module {
             }
         }
         BlockPos under = mc.player.blockPosition().below();
-        if (mc.player.onGround() && shouldDown) under = under.below();
+        if (shouldDown) {
+            if (slow.getValue()) SprintUtil.requestStopSprinting();
+            if (mc.player.onGround()) under = under.below();
+        }
         if (!BlockUtil.isBlockReplaceable(under)) {
             placements.clear();
             return;
@@ -137,7 +142,7 @@ public class Scaffold extends Module {
         if (placements.isEmpty()) {
             return;
         }
-        targetRotation = RotationUtil.getRotationWithOffset(RotationUtil.wrap(RotationUtil.getRotationOffsetToVec(placements.getLast().hitVec), 180));
+        targetRotation = RotationUtil.getRotationWithOffset(RotationUtil.wrap(RotationUtil.getRotationOffsetToVec(placements.getFirst().hitVec), 180));
         switch (rotation.getValue()) {
             case "rounded" ->
                     targetRotation = new Rotation(Math.round(targetRotation.yaw() / 45) * 45, targetRotation.pitch());
@@ -157,7 +162,7 @@ public class Scaffold extends Module {
             case "switch" -> mc.player.getInventory().setSelectedSlot(slot);
         }
         for (Target target : placements) {
-            if (!rotation.isCurrent("off")) {
+            if (!rotation.isCurrent("off") && raytrace.getValue()) {
                 HitResult result = RayTraceUtil.rayTrace(targetRotation, 4.5);
                 if (!(result instanceof BlockHitResult blockHit)) {
                     break;
@@ -170,7 +175,7 @@ public class Scaffold extends Module {
             int oldCount = heldItem.getCount();
             mc.gameMode.useItemOn(mc.player, hand, target.generateBlockHitResult());
             if (!heldItem.isEmpty() && !mc.player.getCooldowns().isOnCooldown(heldItem)) {
-                UseOnContext context = new UseOnContext(mc.player, hand, target.generateBlockHitResult());
+                UseOnContext context = new UseOnContext(mc.level, mc.player, hand, heldItem, target.generateBlockHitResult());
                 InteractionResult result;
                 if (mc.player.hasInfiniteMaterials()) {
                     int count = heldItem.getCount();
@@ -179,17 +184,18 @@ public class Scaffold extends Module {
                 } else {
                     result = heldItem.useOn(context);
                     if (result instanceof InteractionResult.Success success) {
+                        int finalSlot = slot;
                         ItemStack resultItemStack = Objects.requireNonNullElseGet(success.heldItemTransformedTo(), () -> {
                             assert mc.player != null;
-                            return mc.player.getItemInHand(hand);
+                            return mc.player.getInventory().getItem(finalSlot);
                         });
                         if (resultItemStack != heldItem) {
-                            mc.player.setItemInHand(hand, resultItemStack);
+                            mc.player.getInventory().setItem(slot, resultItemStack);
                         }
                     }
                 }
             }
-            mc.player.swing(InteractionHand.MAIN_HAND, heldItem.getInteractAnimation(), false);
+            if (swing.getValue()) mc.player.swing(InteractionHand.MAIN_HAND, heldItem.getInteractAnimation(), false);
             if (!heldItem.isEmpty() && (heldItem.getCount() != oldCount || mc.player.hasInfiniteMaterials())) {
                 mc.player.itemUsed(hand);
             }
@@ -201,42 +207,6 @@ public class Scaffold extends Module {
         }
     }
 
-    private int findFreeSlot() {
-        assert mc.player != null;
-        for (int i = 0; i < 9; i++) {
-            if (!mc.player.getInventory().getItem(i).isEmpty()) continue;
-            return i;
-        }
-        if (mc.player.getInventory().getItem(40).isEmpty()) return 40;
-        for (int i = 0; i < 9; i++) {
-            if (i == mc.player.getInventory().getSelectedSlot()) continue;
-            return i;
-        }
-        return -1; // Never achieve
-    }
-
-    private int findBlockSlot() {
-        assert mc.player != null && mc.level != null;
-        ItemStack stack;
-        for (int i = 0; i < 9; i++) {
-            stack = mc.player.getInventory().getItem(i);
-            if (isStackInvalid(stack)) continue;
-            return i;
-        }
-        stack = mc.player.getInventory().getItem(40);
-        if (!isStackInvalid(stack)) return 40;
-        for (int i = 9; i < 36; i++) {
-            stack = mc.player.getInventory().getItem(i);
-            if (isStackInvalid(stack)) continue;
-            return i;
-        }
-        return -1;
-    }
-
-    private boolean isStackInvalid(ItemStack stack) {
-        return stack.isEmpty() || !(stack.getItem() instanceof BlockItem block) || BlockUtil.PROHIBITED.contains(block.getBlock());
-    }
-
     private void buildPath(BlockPos start, int consecutive) {
         assert mc.player != null;
         placements.clear();
@@ -244,33 +214,36 @@ public class Scaffold extends Module {
 
         ArrayList<Direction> searchDirections = new ArrayList<>(List.of(
                 Direction.NORTH, Direction.EAST, Direction.SOUTH,
-                Direction.WEST, Direction.UP
+                Direction.WEST, Direction.DOWN
         ));
         if (down.getValue()) {
-            searchDirections.add(Direction.DOWN);
+            searchDirections.addFirst(Direction.UP);
         }
+        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        HashSet<BlockPos> visited = new HashSet<>();
+        queue.add(start);
+        visited.add(start);
+        while (!queue.isEmpty()) {
+            BlockPos current = queue.poll();
+            if (!BlockUtil.isBlockReplaceable(current)) {
+                List<List<PlacementStep>> chains = new ArrayList<>();
+                Set<BlockPos> pathVisited = new HashSet<>();
+                pathVisited.add(current);
+                collectChainsToStart(current, start, searchDirections, 5, pathVisited, new ArrayList<>(), chains);
 
-        int[] yRange = down.getValue() ? SEARCH_OFFSETS : SEARCH_Y_OFFSETS;
-        for (int y : yRange) {
-            for (int x : SEARCH_OFFSETS) {
-                for (int z : SEARCH_OFFSETS) {
+                for (List<PlacementStep> chain : chains) {
                     if (ctx.bestWeight == 0 || ctx.rayTraceCount >= MAX_RAY_TRACES_PER_BUILD) {
                         break;
                     }
-                    BlockPos pos = new BlockPos(start.getX() + x, start.getY() + y, start.getZ() + z);
-                    if (!BlockUtil.isBlockReplaceable(pos)) {
-                        List<List<PlacementStep>> chains = new ArrayList<>();
-                        Set<BlockPos> pathVisited = new HashSet<>();
-                        pathVisited.add(pos);
-                        collectChainsToStart(pos, start, searchDirections, 5, pathVisited, new ArrayList<>(), chains);
-
-                        for (List<PlacementStep> chain : chains) {
-                            if (ctx.bestWeight == 0 || ctx.rayTraceCount >= MAX_RAY_TRACES_PER_BUILD) {
-                                break;
-                            }
-                            evaluateChain(chain, consecutive, ctx);
-                        }
-                    }
+                    evaluateChain(chain, consecutive, ctx);
+                }
+            } else {
+                for (Direction dir : searchDirections) {
+                    BlockPos pos = current.relative(dir);
+                    if (pos.distManhattan(start) > 5) continue;
+                    if (visited.contains(pos)) continue;
+                    queue.add(pos);
+                    visited.add(pos);
                 }
             }
         }
@@ -335,10 +308,7 @@ public class Scaffold extends Module {
 
     private HitResult cachedRayTrace(Rotation rot, SearchContext ctx) {
         long key = (((long) Float.floatToIntBits(rot.yaw())) << 32) ^ (Float.floatToIntBits(rot.pitch()) & 0xffffffffL);
-        HitResult cached = ctx.rayCache.get(key);
-        if (cached != null) {
-            return cached;
-        }
+        if (ctx.rayCache.containsKey(key)) return ctx.rayCache.get(key);
         if (ctx.rayTraceCount >= MAX_RAY_TRACES_PER_BUILD) {
             return null;
         }
@@ -361,10 +331,10 @@ public class Scaffold extends Module {
         }
 
         Vec3 center = Vec3.atCenterOf(supportPos);
-        if (eyePos.distanceToSqr(center) > 25.0) {
+        if (eyePos.distanceToSqr(center) > 25) {
             return null;
         }
-        Rotation approxRot = calcRotation(eyePos, center);
+        Rotation approxRot = RotationUtil.getRotationToVec(center);
         float dyaw = Math.abs(((approxRot.yaw() - rot.yaw() + 540f) % 360f) - 180f);
         float dpitch = Math.abs(approxRot.pitch() - rot.pitch());
         if (dyaw > 35f || dpitch > 35f) {
@@ -380,7 +350,7 @@ public class Scaffold extends Module {
         }
 
         Vec3 hitVec = blockHit.getLocation();
-        if (eyePos.distanceToSqr(hitVec) > 25.0 || isFaceNotFacingEye(hitVec, face, eyePos)) {
+        if (eyePos.distanceToSqr(hitVec) > 25 || isFaceNotFacingEye(hitVec, face, eyePos)) {
             return null;
         }
         return hitVec;
@@ -427,7 +397,7 @@ public class Scaffold extends Module {
         }
 
         if (stepIndex == chain.size()) {
-            if (placedCount < ctx.bestPlace) {
+            if (currentWeight < ctx.bestWeight || (currentWeight == ctx.bestWeight && placedCount < ctx.bestPlace)) {
                 ctx.bestWeight = currentWeight;
                 ctx.bestTargets = new ArrayList<>(currentTargets);
                 ctx.bestPlace = placedCount;
@@ -439,7 +409,7 @@ public class Scaffold extends Module {
 
         if (rotationOff) {
             Vec3 center = getFaceCenter(step.supportPos, step.dir);
-            if (eyePos.distanceToSqr(center) > 25.0) {
+            if (eyePos.distanceToSqr(center) > 25) {
                 return;
             }
 
@@ -453,6 +423,45 @@ public class Scaffold extends Module {
                     eyePos,
                     null,
                     currentWeight + 1,
+                    nextPlacedCount,
+                    virtualPlaced,
+                    currentTargets,
+                    ctx
+            );
+
+            virtualPlaced.remove(step.airPos);
+            currentTargets.removeLast();
+            return;
+        }
+
+        if (!raytrace.getValue()) {
+            Vec3 center = getFaceCenter(step.supportPos, step.dir);
+            if (eyePos.distanceToSqr(center) > 25) {
+                return;
+            }
+
+            boolean rayHit = false;
+            if (stepIndex > 0 && currentRot != null && placedCount < consecutive) {
+                rayHit = checkRayPassesTarget(currentRot, step.supportPos, step.dir, step.airPos, eyePos, ctx) != null;
+            }
+
+            int edgeWeight = (stepIndex == 0 || rayHit) ? 0 : 1;
+            int nextWeight = currentWeight + edgeWeight;
+            if (nextWeight > ctx.bestWeight) {
+                return;
+            }
+
+            Rotation nextRot = rayHit ? currentRot : RotationUtil.getRotationToVec(center);
+            currentTargets.add(new Target(step.supportPos, center, step.dir));
+            virtualPlaced.add(step.airPos);
+
+            dfsTraceToStart(
+                    chain,
+                    stepIndex + 1,
+                    consecutive,
+                    eyePos,
+                    nextRot,
+                    nextWeight,
                     nextPlacedCount,
                     virtualPlaced,
                     currentTargets,
@@ -501,22 +510,20 @@ public class Scaffold extends Module {
 
         int nextWeight = stepIndex == 0 ? currentWeight : currentWeight + 1;
 
-        if (nextWeight >= ctx.bestWeight) {
-            return;
-        }
+        if (nextWeight > ctx.bestWeight || (nextWeight == ctx.bestWeight && chain.size() >= ctx.bestPlace)) return;
 
         for (Vec3 pt : enumerateFacePoints(step.supportPos, step.dir)) {
             if (ctx.rayTraceCount >= MAX_RAY_TRACES_PER_BUILD) {
                 return;
             }
-            if (eyePos.distanceToSqr(pt) > 25.0) {
+            if (eyePos.distanceToSqr(pt) > 25) {
                 continue;
             }
             if (isFaceNotFacingEye(pt, step.dir, eyePos)) {
                 continue;
             }
 
-            Rotation nextRot = calcRotation(eyePos, pt);
+            Rotation nextRot = RotationUtil.getRotationToVec(pt);
             currentTargets.add(new Target(step.supportPos, pt, step.dir));
             virtualPlaced.add(step.airPos);
 
@@ -578,18 +585,9 @@ public class Scaffold extends Module {
     }
 
     private boolean isFaceNotFacingEye(Vec3 hitVec, Direction face, Vec3 eyePos) {
+        if (!raytrace.getValue()) return false;
         Vec3 normal = Vec3.atLowerCornerOf(face.getStep());
         return normal.dot(eyePos.subtract(hitVec)) <= 0.0;
-    }
-
-    private Rotation calcRotation(Vec3 eyePos, Vec3 target) {
-        double dx = target.x - eyePos.x;
-        double dy = target.y - eyePos.y;
-        double dz = target.z - eyePos.z;
-        double horiz = Math.sqrt(dx * dx + dz * dz);
-        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-        float pitch = (float) -Math.toDegrees(Math.atan2(dy, horiz));
-        return new Rotation(yaw, pitch);
     }
 
     private static class SearchContext {

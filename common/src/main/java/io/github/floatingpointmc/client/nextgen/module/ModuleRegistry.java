@@ -18,6 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.module;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
@@ -25,19 +26,19 @@ import io.github.floatingpointmc.client.nextgen.config.ConfigManager;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
 import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
-import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
-import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
-import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.*;
 import io.github.floatingpointmc.client.nextgen.module.impl.combat.AntiBot;
+import io.github.floatingpointmc.client.nextgen.module.impl.combat.Criticals;
 import io.github.floatingpointmc.client.nextgen.module.impl.combat.KillAura;
 import io.github.floatingpointmc.client.nextgen.module.impl.combat.Velocity;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.PingSpoof;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.Target;
 import io.github.floatingpointmc.client.nextgen.module.impl.movement.*;
+import io.github.floatingpointmc.client.nextgen.module.impl.player.InvManager;
 import io.github.floatingpointmc.client.nextgen.module.impl.player.NoFall;
+import io.github.floatingpointmc.client.nextgen.module.impl.player.NoRotate;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.*;
-import io.github.floatingpointmc.client.nextgen.module.impl.world.Scaffold;
-import io.github.floatingpointmc.client.nextgen.module.impl.world.Timer;
+import io.github.floatingpointmc.client.nextgen.module.impl.world.*;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import it.unimi.dsi.fastutil.objects.*;
@@ -47,6 +48,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 @Log4j2
@@ -67,18 +70,24 @@ public class ModuleRegistry {
         var miscImplementations = new ReferenceLinkedOpenHashSet<Module>();
         add(implementations, combatImplementations,
                 new AntiBot(),
+                new Criticals(),
                 new KillAura(),
                 new Velocity()
         );
         add(implementations, movementImplementations,
+                new AntiVoid(),
                 new Fly(),
+                new InvMove(),
+                new KeepSprint(),
                 new NoSlow(),
                 new Speed(),
                 new Sprint(),
                 new Step(),
-                new StrafeFix()
-         );
+                new StrafeFix(),
+                new TargetStrafe()
+        );
         add(implementations, renderImplementations,
+                new Animation(),
                 new ClickGUI(),
                 new ESP(),
                 new HUD(),
@@ -87,9 +96,14 @@ public class ModuleRegistry {
                 new Rotation()
         );
         add(implementations, playerImplementations,
-                new NoFall()
+                new InvManager(),
+                new NoFall(),
+                new NoRotate()
         );
         add(implementations, worldImplementations,
+                new BuildFireRocket(),
+                new ChestStealer(),
+                new FastBreak(),
                 new Scaffold(),
                 new Timer()
         );
@@ -135,6 +149,22 @@ public class ModuleRegistry {
                                             slider.setValue(argumentJson.getAsDouble());
                                     case SelectionList selectionList when argumentJson.isString() ->
                                             selectionList.setValue(argumentJson.getAsString());
+                                    case RangeSlider rangeSlider when argumentJson.isJsonArray() -> {
+                                        JsonArray sliderArray = argumentJson.getAsJsonArray();
+                                        if (sliderArray.size() == 2 && sliderArray.get(0).isJsonPrimitive() && sliderArray.get(1).isJsonPrimitive()) {
+                                            JsonPrimitive left = sliderArray.get(0).getAsJsonPrimitive(), right = sliderArray.get(1).getAsJsonPrimitive();
+                                            if (left.isNumber() && right.isNumber()) {
+                                                rangeSlider.setMinValue(left.getAsDouble());
+                                                rangeSlider.setMaxValue(right.getAsDouble());
+                                            }
+                                        }
+                                    }
+                                    case ReorderableList<?> reorderableList when argumentJson.isJsonArray() -> {
+                                        JsonArray reorderableArray = argumentJson.getAsJsonArray();
+                                        if (!reorderableList.isResizable() && reorderableArray.size() != reorderableList.getValue().size())
+                                            continue;
+                                        applyJsonToReorderableList(reorderableList, reorderableArray);
+                                    }
                                     default -> {
                                     }
                                 }
@@ -145,6 +175,27 @@ public class ModuleRegistry {
             }
         }
         log.info("Loaded {} modules.", modules.size());
+    }
+
+    private static <T> void applyJsonToReorderableList(ReorderableList<T> list, JsonArray array) {
+        List<ReorderableList.Element<T>> elements = new ArrayList<>(array.size());
+        for (JsonElement element : array) {
+            if (!element.isJsonObject()) {
+                continue;
+            }
+            JsonObject elementJson = element.getAsJsonObject();
+            if (elementJson.has("element") && elementJson.has("enabled")) {
+                ReorderableList.Element<T> e = ReorderableList.Element.newElement(list.getElementClass());
+                if (elementJson.get("element").isJsonPrimitive()) {
+                    e.setValue(elementJson.get("element").getAsString());
+                }
+                if (elementJson.get("enabled").isJsonPrimitive()) {
+                    e.setEnabled(elementJson.get("enabled").getAsBoolean());
+                }
+                elements.add(e);
+            }
+        }
+        list.setValue(elements);
     }
 
     public static void shutdown() {
@@ -166,12 +217,29 @@ public class ModuleRegistry {
     private static @NonNull JsonObject createArgumentsJson(Module module) {
         JsonObject argumentsJson = new JsonObject();
         for (Argument<?> argument : module.getArguments()) {
-            if (argument instanceof CheckBox checkBox) {
-                argumentsJson.addProperty(checkBox.identity, checkBox.getValue());
-            } else if (argument instanceof Slider slider) {
-                argumentsJson.addProperty(slider.identity, slider.getValue());
-            } else if (argument instanceof SelectionList selectionList) {
-                argumentsJson.addProperty(selectionList.identity, selectionList.getValue());
+            switch (argument) {
+                case CheckBox checkBox -> argumentsJson.addProperty(checkBox.identity, checkBox.getValue());
+                case Slider slider -> argumentsJson.addProperty(slider.identity, slider.getValue());
+                case SelectionList selectionList ->
+                        argumentsJson.addProperty(selectionList.identity, selectionList.getValue());
+                case RangeSlider rangeSlider -> {
+                    JsonArray sliderArray = new JsonArray();
+                    sliderArray.add(rangeSlider.getMinValue());
+                    sliderArray.add(rangeSlider.getMaximum());
+                    argumentsJson.add(rangeSlider.identity, sliderArray);
+                }
+                case ReorderableList<?> reorderableList -> {
+                    JsonArray reorderableListArray = new JsonArray();
+                    for (ReorderableList.Element<?> element : reorderableList.getValue()) {
+                        JsonObject elementJson = new JsonObject();
+                        elementJson.addProperty("raw", element.getRaw());
+                        elementJson.addProperty("enabled", element.isEnabled());
+                        reorderableListArray.add(elementJson);
+                    }
+                    argumentsJson.add(reorderableList.identity, reorderableListArray);
+                }
+                default -> {
+                }
             }
         }
         return argumentsJson;

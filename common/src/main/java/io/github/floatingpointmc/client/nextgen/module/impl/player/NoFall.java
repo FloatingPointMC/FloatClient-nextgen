@@ -29,6 +29,7 @@ import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
 import io.github.floatingpointmc.client.nextgen.util.container.Rotation;
 import io.github.floatingpointmc.client.nextgen.util.io.KeyboardUtil;
 import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
+import io.github.floatingpointmc.client.nextgen.util.player.InteractionUtil;
 import io.github.floatingpointmc.client.nextgen.util.player.InventoryUtil;
 import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
@@ -112,7 +113,7 @@ public class NoFall extends Module {
                             }
                         }
                     } else {
-                        PlayerUtil.interact(rotation, hand);
+                        InteractionUtil.useItem(rotation, hand);
                         mc.player.swing(hand, heldItem.getInteractAnimation(), false);
                         mc.player.itemUsed(hand);
                     }
@@ -157,7 +158,7 @@ public class NoFall extends Module {
                                     }
                                 }
                             } else {
-                                PlayerUtil.interact(rotation, hand);
+                                InteractionUtil.useItem(rotation, hand);
                                 mc.player.swing(hand, heldItem.getInteractAnimation(), false);
                                 mc.player.itemUsed(hand);
                             }

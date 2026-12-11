@@ -21,6 +21,7 @@ package io.github.floatingpointmc.client.nextgen.module.impl.misc;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
+import io.github.floatingpointmc.client.nextgen.module.impl.combat.AntiBot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -34,7 +35,7 @@ import net.minecraft.world.entity.projectile.hurtingprojectile.Fireball;
 public class Target extends Module {
     private static final CheckBox invisible = new CheckBox("invisible", true);
     private static final CheckBox player = new CheckBox("player", true);
-    private static final CheckBox mob = new CheckBox("mobs", true);
+    private static final CheckBox mob = new CheckBox("mob", true);
     private static final CheckBox animal = new CheckBox("animal", true);
     private static final CheckBox villager = new CheckBox("villager", true);
     private static final CheckBox fireball = new CheckBox("fireball", true);
@@ -49,7 +50,7 @@ public class Target extends Module {
         if (entity instanceof LivingEntity living) {
             if (!living.isAlive()) return true;
             if (living.getActiveEffects().stream().anyMatch(e -> e.is(MobEffects.INVISIBILITY)) && !invisible.getValue()) return true;
-            if (living instanceof Player) return !player.getValue();
+            if (living instanceof Player p) return !player.getValue() || AntiBot.shouldNotAttack(p);
             if (living instanceof Mob) return !mob.getValue();
             if (living instanceof Animal) return !animal.getValue();
             if (living instanceof Villager) return !villager.getValue();

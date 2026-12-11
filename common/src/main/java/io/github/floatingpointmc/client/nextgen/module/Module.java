@@ -35,8 +35,8 @@ import java.util.List;
 
 @RequiredArgsConstructor
 public class Module {
+    protected static final Minecraft mc = Minecraft.getInstance();
     private static final Timer SOUND_TIMER = new Timer();
-    protected final Minecraft mc = Minecraft.getInstance();
     @Getter
     private final @NotNull String identity;
     @Getter

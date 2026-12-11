@@ -87,46 +87,8 @@ public class PlayerUtil {
         assert mc.player != null;
         double base = mc.player.isSprinting() ? 0.2873 : 0.215859;
         if (mc.player.hasEffect(MobEffects.SPEED)) {
-            base += 0.2 * (Objects.requireNonNull(mc.player.getEffect(MobEffects.SPEED)).getAmplifier() + 1);
+            base += 0.1 * (Objects.requireNonNull(mc.player.getEffect(MobEffects.SPEED)).getAmplifier() + 1);
         }
         return base;
-    }
-
-    public static InteractionResult interact(@NotNull Rotation rotation, @NotNull InteractionHand hand) {
-        assert mc.gameMode != null && mc.level != null && mc.player != null;
-        if (mc.gameMode.getPlayerMode() == GameType.SPECTATOR) {
-            return InteractionResult.PASS;
-        }
-
-        mc.gameMode.ensureHasSentCarriedItem();
-        MutableObject<InteractionResult> interactionResult = new MutableObject<>();
-        mc.gameMode.startPrediction(mc.level, sequence -> {
-            assert mc.gameMode != null && mc.level != null && mc.player != null;
-            ServerboundUseItemPacket packet = new ServerboundUseItemPacket(hand, sequence, rotation.yaw(), rotation.pitch());
-            ItemStack itemStack = mc.player.getItemInHand(hand);
-            if (mc.player.getCooldowns().isOnCooldown(itemStack)) {
-                interactionResult.setValue(InteractionResult.PASS);
-                return packet;
-            }
-
-            InteractionResult resultHolder = itemStack.use(mc.level, mc.player, hand);
-            ItemStack result;
-            if (resultHolder instanceof InteractionResult.Success success) {
-                result = Objects.requireNonNullElseGet(success.heldItemTransformedTo(), () -> {
-                    assert mc.player != null;
-                    return mc.player.getItemInHand(hand);
-                });
-            } else {
-                result = mc.player.getItemInHand(hand);
-            }
-
-            if (result != itemStack) {
-                mc.player.setItemInHand(hand, result);
-            }
-
-            interactionResult.setValue(resultHolder);
-            return packet;
-        });
-        return interactionResult.get();
     }
 }

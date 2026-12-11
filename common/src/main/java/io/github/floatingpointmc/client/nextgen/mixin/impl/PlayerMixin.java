@@ -18,9 +18,27 @@
 
 package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
+import io.github.floatingpointmc.client.nextgen.module.impl.movement.KeepSprint;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(Player.class)
 public abstract class PlayerMixin extends AvatarMixin {
+    @Redirect(method = "causeExtraKnockback", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V"))
+    private void onStoppingSprinting(Player player, Vec3 deltaMovement) {
+        if (KeepSprint.enabled && KeepSprint.noSlow.getValue()) {
+            return;
+        }
+        player.setDeltaMovement(deltaMovement);
+    }
+
+    @Redirect(method = "causeExtraKnockback", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setSprinting(Z)V"))
+    private void onStoppingSprinting(Player player, boolean sprinting) {
+        if (!KeepSprint.enabled) {
+            player.setSprinting(sprinting);
+        }
+    }
 }

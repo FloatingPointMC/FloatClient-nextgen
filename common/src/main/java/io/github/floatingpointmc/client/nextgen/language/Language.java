@@ -47,7 +47,11 @@ public final class Language {
                 if (line.startsWith("#")) continue;
                 int idx = line.indexOf('=');
                 if (idx != -1) {
-                    res.put(line.substring(0, idx), line.substring(idx + 1));
+                    String key = line.substring(0, idx);
+                    if (res.containsKey(key)) {
+                        throw new IllegalArgumentException("Duplicate key found: " + key);
+                    }
+                    res.put(key, line.substring(idx + 1));
                 }
             }
         } catch (IOException e) {

@@ -24,8 +24,12 @@ import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMaps;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import lombok.experimental.UtilityClass;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import org.apache.logging.log4j.util.Lazy;
 
 import java.util.ArrayDeque;
+import java.util.List;
 
 @UtilityClass
 public class KeyboardUtil {
@@ -33,6 +37,7 @@ public class KeyboardUtil {
     public static final Int2IntMap KEY_TICK_DOWN = new Int2IntOpenHashMap();
     public static final Object2IntMap<String> NAME_TO_KEY;
     public static final Int2ObjectMap<String> KEY_TO_NAME;
+    public static final Lazy<List<KeyMapping>> movementKeys;
 
     static {
         Object2IntMap<String> nameToKey = new Object2IntOpenHashMap<>();
@@ -267,6 +272,10 @@ public class KeyboardUtil {
         keyToName.put(70, "PRINTSCREEN");
         NAME_TO_KEY = Object2IntMaps.unmodifiable(nameToKey);
         KEY_TO_NAME = Int2ObjectMaps.unmodifiable(keyToName);
+        Minecraft mc = Minecraft.getInstance();
+        movementKeys = Lazy.lazy(
+                () -> List.of(mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft, mc.options.keyRight, mc.options.keySprint, mc.options.keyJump, mc.options.keyShift)
+        );
     }
 
     public static boolean consumeTickDown(int keyCode) {

@@ -24,6 +24,6 @@ import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
 
 @AllArgsConstructor
-public class PacketReceiveEvent extends Event {
+public final class PacketReceiveEvent extends Event {
     public Packet<? extends PacketListener> packet;
 }

@@ -16,8 +16,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.github.floatingpointmc.client.nextgen.mixin.interfaces;
+package io.github.floatingpointmc.client.nextgen.module.impl.render;
 
-public interface IKeyMapping {
-    void floatclient_nextgen$clear();
+import io.github.floatingpointmc.client.nextgen.module.Category;
+import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
+
+public class Animation extends Module {
+    public static CheckBox oldBlocking = new CheckBox("oldblocking", false);
+
+    public Animation() {
+        super("animation", Category.RENDER, false);
+        addArguments(oldBlocking);
+    }
 }

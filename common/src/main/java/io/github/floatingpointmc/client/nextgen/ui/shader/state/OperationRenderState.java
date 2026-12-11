@@ -19,7 +19,6 @@
 package io.github.floatingpointmc.client.nextgen.ui.shader.state;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import io.github.floatingpointmc.client.nextgen.mixin.interfaces.IGuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 
@@ -28,7 +27,7 @@ import java.util.function.Consumer;
 /** A snapshot taken during GUI extraction. Submission adds work to vanilla's ordered GUI layers. */
 public abstract class OperationRenderState {
     public final void submit(GuiGraphicsExtractor graphics) {
-        submit(((IGuiGraphicsExtractor) graphics).getGuiRenderState());
+        submit(graphics.guiRenderState);
     }
 
     public abstract void submit(GuiRenderState state);

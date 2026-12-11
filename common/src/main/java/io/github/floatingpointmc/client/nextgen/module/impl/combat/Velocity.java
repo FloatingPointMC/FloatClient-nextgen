@@ -48,7 +48,7 @@ public class Velocity extends Module {
 
     @EventHandler
     public void onPacketReceive(PacketReceiveEvent event) {
-        assert mc.player != null;
+        if (mc.player == null) return;
         if (event.packet instanceof ClientboundSetEntityMotionPacket(
                 int id, Vec3 movement
         ) && id == mc.player.getId()) {

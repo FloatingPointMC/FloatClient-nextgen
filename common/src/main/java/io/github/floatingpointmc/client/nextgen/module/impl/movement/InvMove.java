@@ -16,15 +16,28 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.github.floatingpointmc.client.nextgen.mixin.interfaces;
+package io.github.floatingpointmc.client.nextgen.module.impl.movement;
 
-import net.minecraft.client.renderer.state.gui.GuiRenderState;
-import net.minecraft.client.gui.navigation.ScreenRectangle;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import io.github.floatingpointmc.client.nextgen.module.Category;
+import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 
-public interface IGuiGraphicsExtractor {
-    @NotNull GuiRenderState getGuiRenderState();
+public class InvMove extends Module {
+    public static final CheckBox jump = new CheckBox("jump", true);
+    public static final CheckBox sneak = new CheckBox("sneak", false);
+    public static boolean enabled;
 
-    @Nullable ScreenRectangle floatclient$getScissor();
+    public InvMove() {
+        super("invmove", Category.MOVEMENT);
+    }
+
+    @Override
+    public void onEnable() {
+        enabled = true;
+    }
+
+    @Override
+    public void onDisable() {
+        enabled = false;
+    }
 }

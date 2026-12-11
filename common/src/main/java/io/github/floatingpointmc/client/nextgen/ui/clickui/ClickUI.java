@@ -100,6 +100,13 @@ public final class ClickUI extends Screen {
     }
 
     @Override
+    public void onClose() {
+        categories.forEach(categoryComponent -> categoryComponent.onMouseReleased(1));
+        categories.forEach(categoryComponent -> categoryComponent.onMouseReleased(2));
+        super.onClose();
+    }
+
+    @Override
     public void tick() {
         categories.forEach(CategoryComponent::tick);
     }

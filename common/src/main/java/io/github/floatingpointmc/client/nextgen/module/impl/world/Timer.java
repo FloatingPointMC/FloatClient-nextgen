@@ -26,7 +26,7 @@ import io.github.floatingpointmc.client.nextgen.util.world.TimerUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 
 public class Timer extends Module {
-    private final Slider speed = new Slider("speed", 2, 1, 10, 1);
+    private final Slider speed = new Slider("speed", 2, 1, 10, 0.01);
 
     public Timer() {
         super("timer", Category.WORLD);

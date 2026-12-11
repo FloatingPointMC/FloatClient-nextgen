@@ -21,6 +21,7 @@ package io.github.floatingpointmc.client.nextgen.mixin.impl;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.floatingpointmc.client.nextgen.event.impl.render.Render3DEvent;
 import io.github.floatingpointmc.client.nextgen.module.ModuleRegistry;
+import io.github.floatingpointmc.client.nextgen.module.impl.render.NoHurtCam;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.state.OptionsRenderState;
@@ -40,6 +41,6 @@ public class GameRendererMixin {
 
     @Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)
     private void onHurt(CameraRenderState cameraState, PoseStack poseStack, CallbackInfo ci) {
-        if (ModuleRegistry.get("nohurtcam").orElseThrow().isEnabled()) ci.cancel();
+        if (NoHurtCam.enabled) ci.cancel();
     }
 }

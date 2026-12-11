@@ -36,8 +36,12 @@ public class RayTraceUtil {
     private static final Minecraft mc = Minecraft.getInstance();
 
     public static @NotNull HitResult rayTrace(@NotNull Rotation rotation, double range) {
+        return rayTrace(rotation, range, 0);
+    }
+
+    public static @NotNull HitResult rayTrace(@NotNull Rotation rotation, double range, float partialTicks) {
         assert mc.level != null && mc.player != null;
-        Vec3 from = mc.player.getEyePosition();
+        Vec3 from = mc.player.getEyePosition(partialTicks);
         Vec3 viewVector = Entity.calculateViewVector(rotation.pitch(), rotation.yaw());
         Vec3 to = from.add(viewVector.x * range, viewVector.y * range, viewVector.z * range);
         HitResult blockHitResult = mc.level.clip(new ClipContext(from, to, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));

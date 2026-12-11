@@ -96,14 +96,18 @@ public class RotationUtil {
     }
 
     public static @NotNull Rotation getRotationOffsetToVec(@NotNull Vec3 vec) {
+        return getRotationToVec(vec).offsetYaw(getPrevRotation());
+    }
+
+    public static @NotNull Rotation getRotationToVec(@NotNull Vec3 vec) {
         assert mc.player != null;
         Vec3 self = mc.player.getEyePosition();
         double xDist = vec.x - self.x;
         double yDist = vec.y - self.y;
         double zDist = vec.z - self.z;
-        float yaw = (float) (Math.atan2(zDist, xDist) * Mth.RAD_TO_DEG - 90.0);
-        float pitch = (float) -(Math.atan2(yDist, Math.hypot(xDist, zDist)) * Mth.RAD_TO_DEG);
-        return new Rotation(yaw, pitch).offsetYaw(getPrevRotation());
+        float yaw = (float) (Mth.atan2(zDist, xDist) * Mth.RAD_TO_DEG - 90.0);
+        float pitch = (float) -(Mth.atan2(yDist, Math.hypot(xDist, zDist)) * Mth.RAD_TO_DEG);
+        return new Rotation(yaw, pitch);
     }
 
     public static @NotNull Rotation wrap(@NotNull Rotation offset, float rotationSpeed) {

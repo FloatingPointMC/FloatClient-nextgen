@@ -18,7 +18,6 @@
 
 package io.github.floatingpointmc.client.nextgen.util.render;
 
-import io.github.floatingpointmc.client.nextgen.mixin.interfaces.IGuiGraphicsExtractor;
 import io.github.floatingpointmc.client.nextgen.ui.shader.Shader;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.impl.ShaderRenderState;
 import lombok.experimental.UtilityClass;
@@ -76,7 +75,7 @@ public class RenderUtil {
         int top = (int) Math.floor(y);
         ScreenRectangle bounds = new ScreenRectangle(left, top,
                 (int) Math.ceil(x + width) - left, (int) Math.ceil(y + height) - top).transformMaxBounds(graphics.pose());
-        ScreenRectangle scissor = ((IGuiGraphicsExtractor) graphics).floatclient$getScissor();
+        ScreenRectangle scissor = graphics.scissorStack.peek();
         if (scissor != null) bounds = bounds.intersection(scissor);
         if (bounds == null || bounds.width() <= 0 || bounds.height() <= 0) return null;
         return ROUNDED_RECT.draw(graphics, x, y, x1, y1, scissor, bounds,
@@ -98,7 +97,7 @@ public class RenderUtil {
         int top = (int) Math.floor(y);
         ScreenRectangle bounds = new ScreenRectangle(left, top,
                 (int) Math.ceil(x + width) - left, (int) Math.ceil(y + height) - top).transformMaxBounds(graphics.pose());
-        ScreenRectangle scissor = ((IGuiGraphicsExtractor) graphics).floatclient$getScissor();
+        ScreenRectangle scissor = graphics.scissorStack.peek();
         if (scissor != null) bounds = bounds.intersection(scissor);
         if (bounds == null || bounds.width() <= 0 || bounds.height() <= 0) return;
         ROUNDED_OUTLINE.draw(graphics, x, y, x2, y2, scissor, bounds,
@@ -120,7 +119,7 @@ public class RenderUtil {
         float cornerRadius = Math.clamp(radius, 0f, 0.5f * Math.min(width, height));
         ScreenRectangle bounds = new ScreenRectangle((int) x, (int) y,
                 (int) (Math.ceil(x + width) - x), (int) (Math.ceil(y + height) - y)).transformMaxBounds(graphics.pose());
-        ScreenRectangle scissor = ((IGuiGraphicsExtractor) graphics).floatclient$getScissor();
+        ScreenRectangle scissor = graphics.scissorStack.peek();
         if (scissor != null) bounds = bounds.intersection(scissor);
         if (bounds == null || bounds.width() <= 0 || bounds.height() <= 0) return;
         ROUNDED_RECT_GRADIENT.draw(graphics, x, y, x1, y1, scissor, bounds,
@@ -134,7 +133,7 @@ public class RenderUtil {
         float cornerRadius = Math.clamp(radius, 0f, 0.5f * Math.min(width, height));
         ScreenRectangle bounds = new ScreenRectangle((int) x, (int) y,
                 (int) (Math.ceil(x + width) - x), (int) (Math.ceil(y + height) - y)).transformMaxBounds(graphics.pose());
-        ScreenRectangle scissor = ((IGuiGraphicsExtractor) graphics).floatclient$getScissor();
+        ScreenRectangle scissor = graphics.scissorStack.peek();
         if (scissor != null) bounds = bounds.intersection(scissor);
         if (bounds == null || bounds.width() <= 0 || bounds.height() <= 0) return;
         ROUNDED_RECT_GRADIENT_HORIZONTAL.draw(graphics, x, y, x1, y1, scissor, bounds,
@@ -157,7 +156,7 @@ public class RenderUtil {
         final float top = centerY - half;
         ScreenRectangle bounds = new ScreenRectangle((int) Math.floor(left), (int) Math.floor(top),
                 (int) Math.ceil(size), (int) Math.ceil(size)).transformMaxBounds(graphics.pose());
-        ScreenRectangle scissor = ((IGuiGraphicsExtractor) graphics).floatclient$getScissor();
+        ScreenRectangle scissor = graphics.scissorStack.peek();
         if (scissor != null) bounds = bounds.intersection(scissor);
         if (bounds == null || bounds.width() <= 0 || bounds.height() <= 0 || (color >>> 24) == 0) return;
         CHEVRON.draw(graphics, left, top, left + size, top + size, scissor, bounds,

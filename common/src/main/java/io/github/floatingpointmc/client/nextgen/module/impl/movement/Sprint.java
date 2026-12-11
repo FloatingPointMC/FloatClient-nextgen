@@ -18,11 +18,11 @@
 
 package io.github.floatingpointmc.client.nextgen.module.impl.movement;
 
-import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyboardInputEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.util.player.SprintUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
-import net.minecraft.world.entity.player.Input;
 
 public class Sprint extends Module {
     public Sprint() {
@@ -30,7 +30,7 @@ public class Sprint extends Module {
     }
 
     @EventHandler
-    public void onKeyboardInput(KeyboardInputEvent e) {
-        e.keyPresses = new Input(e.keyPresses.forward(), e.keyPresses.backward(), e.keyPresses.left(), e.keyPresses.right(), e.keyPresses.jump(), e.keyPresses.shift(), true);
+    public void onTicked(PlayerTickedEvent e) {
+        SprintUtil.trySprinting();
     }
 }

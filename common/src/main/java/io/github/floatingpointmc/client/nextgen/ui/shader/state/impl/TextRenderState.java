@@ -18,7 +18,6 @@
 
 package io.github.floatingpointmc.client.nextgen.ui.shader.state.impl;
 
-import io.github.floatingpointmc.client.nextgen.mixin.interfaces.IGuiGraphicsExtractor;
 import io.github.floatingpointmc.client.nextgen.ui.font.GlyphDraw;
 import io.github.floatingpointmc.client.nextgen.ui.font.GuiTextLayout;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationRenderState;
@@ -38,7 +37,7 @@ public final class TextRenderState extends OperationRenderState {
                            float x, float y, int color, boolean shadow) {
         this.layout = layout;
         pose = new Matrix3x2f(graphics.pose()).translate(x, y);
-        clip = ((IGuiGraphicsExtractor) graphics).floatclient$getScissor();
+        clip = graphics.scissorStack.peek();
         this.color = color;
         this.shadow = shadow;
     }

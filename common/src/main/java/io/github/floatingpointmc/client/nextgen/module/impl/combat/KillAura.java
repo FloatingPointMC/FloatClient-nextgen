@@ -1,7 +1,7 @@
 package io.github.floatingpointmc.client.nextgen.module.impl.combat;
 
+import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
-import io.github.floatingpointmc.client.nextgen.event.impl.player.PreMotionEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
@@ -15,58 +15,77 @@ import io.github.floatingpointmc.client.nextgen.util.container.Rotation;
 import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.floatingpointmc.client.nextgen.util.math.LocationUtil;
 import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
+import io.github.floatingpointmc.client.nextgen.util.player.InteractionUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.RayTraceUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPunchPacket;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedList;
+import java.util.List;
 
 public class KillAura extends Module {
+    public static @Nullable Entity focusedEntity = null;
     private final SelectionList mode = new SelectionList("mode", "single", "switch", "single", "multi");
     private final SelectionList priority = new SelectionList("priority", "distance", () -> !mode.isCurrent("multi"), "distance", "fov", "health");
     private final Slider range = new Slider("range", 4.2, 3, 8, 0.01);
     private final CheckBox cooldown = new CheckBox("cooldown", true);
     private final RangeSlider aps = new RangeSlider("aps", 10, 10, () -> !cooldown.getValue(), 0.5, 20, 0.1);
-    private final SelectionList autoBlocking = new SelectionList("autoblocking", "off", "off", "vanilla", "full");
+    private final SelectionList autoBlocking = new SelectionList("autoblocking", "off", "off", "vanilla", "full", "simulation");
     private final Slider blockingRange = new Slider("blockingrange", 0, () -> !autoBlocking.isCurrent("off"), 0, 3, 0.01);
     private final CheckBox rotation = new CheckBox("rotation", true, () -> !mode.isCurrent("multi"));
     private final RangeSlider rotationSpeed = new RangeSlider("rotationspeed", 180, 180, rotation::getValue, 10, 180, 10);
+    private final CheckBox raytrace = new CheckBox("raytrace", true, rotation::getValue);
     private final @NotNull LinkedList<@NotNull Attackable> targets = new LinkedList<>();
     private final Timer attackTimer = new Timer();
     private boolean suspendedAttack;
+    private Rotation targetRotation;
 
     public KillAura() {
         super("killaura", Category.COMBAT);
-        addArguments(mode, range, cooldown, aps, autoBlocking, blockingRange, rotation, rotationSpeed);
+        addArguments(mode, range, cooldown, aps, autoBlocking, blockingRange, rotation, rotationSpeed, raytrace);
     }
 
     @Override
     protected void onDisable() {
         targets.clear();
         suspendedAttack = false;
+        targetRotation = null;
+        focusedEntity = null;
     }
 
     @EventHandler
-    public void onTick(PlayerTickedEvent e) {
-        if (mc.level == null || mc.player == null || mc.player.isSpectator() || mc.player.isHandsBusy() || mc.gameMode == null)
+    public void onTicked(PlayerTickedEvent e) {
+        if (targetRotation != null) {
+            RotationUtil.setCurrentRotation(targetRotation, 1);
+            targetRotation = null;
+        }
+    }
+
+    @EventHandler
+    public void onTick(TickEvent e) {
+        if (mc.level == null || mc.player == null || mc.player.isSpectator() || mc.player.isHandsBusy() || mc.gameMode == null) {
+            targets.clear();
+            suspendedAttack = false;
+            focusedEntity = null;
             return;
-        Vec3 selfEye = mc.player.getEyePosition();
+        }
+        Vec3 selfEye = mc.player.getEyePosition(1.0F); // We need latest position
         ArrayList<Attackable> targets = new ArrayList<>();
         double searchRange = range.getValue() + blockingRange.getValue();
         searchRange *= searchRange;
@@ -82,6 +101,7 @@ public class KillAura extends Module {
         }
         if (targets.isEmpty()) {
             this.targets.clear();
+            focusedEntity = null;
             return;
         }
         switch (mode.getValue()) {
@@ -105,66 +125,182 @@ public class KillAura extends Module {
                 this.targets.addAll(targets);
             }
         }
-        if (this.targets.isEmpty()) return;
+        if (this.targets.isEmpty()) {
+            focusedEntity = null;
+            return;
+        }
+
+        InteractionHand blockingHand = mc.player.getOffhandItem().has(DataComponents.BLOCKS_ATTACKS) ? InteractionHand.OFF_HAND : mc.player.getMainHandItem().has(DataComponents.BLOCKS_ATTACKS) ? InteractionHand.MAIN_HAND : null;
+
+        double attackRange = range.getValue();
         if (rotation.getValue()) {
             if (RotationUtil.getActive() > 1) return;
             while (!this.targets.isEmpty()) {
                 Attackable target = this.targets.peek();
                 Entity entity = target.target();
+                focusedEntity = entity;
                 Rotation r = RotationUtil.getRotationWithOffset(RotationUtil.wrap(RotationUtil.getRotationOffsetToVec(target.hitVec()), rotationSpeed.getValue().floatValue()));
-                HitResult hitResult = RayTraceUtil.rayTrace(r, range.getValue());
-                this.targets.pop();
-                if (!(hitResult instanceof EntityHitResult result) || result.getEntity().getId() != entity.getId()) {
-                    continue;
+                if (raytrace.getValue()) {
+                    HitResult hitResult = RayTraceUtil.rayTrace(r, attackRange, 1.0F);
+                    this.targets.pop();
+                    if (hitResult instanceof EntityHitResult result) {
+                        if (result.getEntity().getId() == entity.getId()) {
+                            this.targets.addFirst(target.reVec(hitResult.getLocation()));
+                        } else if (blockingHand != null) {
+                            tryBlocking(new Attackable(result.getEntity(), 0, result.getLocation()), blockingHand);
+                            continue;
+                        }
+                    } else if (!(hitResult instanceof BlockHitResult) && blockingHand != null) {
+                        tryBlocking(null, blockingHand);
+                        continue;
+                    }
                 }
-                this.targets.addFirst(target.reVec(hitResult.getLocation()));
-                RotationUtil.setCurrentRotation(r, 1);
+                targetRotation = r;
                 break;
             }
         }
-        if (suspendedAttack || (cooldown.getValue() && mc.player.getAttackStrengthScale(0.5f) > 0.9f) || (!cooldown.getValue() && attackTimer.isComplete(aps.getValue().longValue()))) {
+
+        if (this.targets.isEmpty()) {
+            if (!autoBlocking.isCurrent("off") && blockingHand != null) {
+                tryBlocking(null, blockingHand);
+            }
+            return;
+        }
+
+        attackRange *= attackRange;
+
+        if (suspendedAttack || (cooldown.getValue() && mc.player.getAttackStrengthScale(0.5f) > 0.9f) || (!cooldown.getValue() && attackTimer.isComplete((long) (1000 / aps.getValue())))) {
             while (!this.targets.isEmpty()) {
                 Attackable target = this.targets.poll();
                 Entity entity = target.target();
-                if (mc.player.isBlocking() && !suspendedAttack) {
+
+                if (!raytrace.getValue() && target.hitVec().distanceToSqr(selfEye) > attackRange) return;
+                if (mc.player.isBlocking() && !suspendedAttack && !autoBlocking.isCurrent("full")) {
+                    InteractionUtil.requestUsingItem(mc.player.getUsedItemHand());
                     mc.player.connection.send(new ServerboundPlayerActionPacket(
                             ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM,
                             BlockPos.ZERO,
                             Direction.DOWN
                     ));
-                    suspendedAttack = true;
-                    return;
+                    if (!autoBlocking.isCurrent("vanilla")) {
+                        suspendedAttack = true;
+                        return;
+                    }
                 }
                 suspendedAttack = false;
+                if (Criticals.enabled) Criticals.crit();
                 mc.player.connection.send(new ServerboundAttackPacket(entity.getId()));
                 mc.player.attack(entity);
-                mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), false);
+                InteractionHand hand = getHand();
+                mc.player.swing(hand, mc.player.getItemInHand(hand).getAttackAnimation(), false);
                 mc.player.connection.send(ServerboundPunchPacket.INSTANCE);
-                if (mc.player.isUsingItem()) {
-                    Vec3 location = target.hitVec().subtract(entity.getX(), entity.getY(), entity.getZ());
-                    mc.player.connection.send(new ServerboundInteractPacket(entity.getId(), InteractionHand.MAIN_HAND, location, mc.player.isShiftKeyDown()));
-                    mc.player.interactOn(entity, InteractionHand.MAIN_HAND, location);
-                    mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                if (!autoBlocking.isCurrent("off") || mc.player.isUsingItem()) {
+                    if (blockingHand != null) {
+                        tryBlocking(target, blockingHand);
+                    }
                 }
                 if (!mode.isCurrent("multi")) break;
             }
             attackTimer.reset();
         }
+
+        if (!autoBlocking.isCurrent("off")) {
+            InteractionHand hand = mc.player.getOffhandItem().has(DataComponents.BLOCKS_ATTACKS) ? InteractionHand.OFF_HAND : mc.player.getMainHandItem().has(DataComponents.BLOCKS_ATTACKS) ? InteractionHand.MAIN_HAND : null;
+            if (hand == null) return;
+            if (!mc.player.isUsingItem()) tryBlocking(null, hand);
+            InteractionUtil.requestUsingItem(hand);
+        }
+    }
+
+    private InteractionHand getHand() {
+        assert mc.player != null;
+        return !mc.player.getMainHandItem().isEmpty() || mc.player.getOffhandItem().isEmpty() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+    }
+
+    private void tryBlocking(@Nullable Attackable target, @NotNull InteractionHand hand) {
+        assert mc.player != null;
+        if (target != null) {
+            Entity entity = target.target();
+            Vec3 location = target.hitVec().subtract(entity.getX(), entity.getY(), entity.getZ());
+            mc.player.connection.send(new ServerboundInteractPacket(entity.getId(), hand, location, mc.player.isShiftKeyDown()));
+            if (mc.player.interactOn(entity, hand, location) instanceof InteractionResult.Success success) {
+                if (success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
+                    mc.player.swing(hand, mc.player.getItemInHand(hand).getInteractAnimation(), false);
+                }
+                return;
+            }
+        }
+        InteractionUtil.useItem(RotationUtil.getCurrentRotation(), hand);
+        InteractionUtil.requestUsingItem(hand);
     }
 
     private void sort(@NotNull LocalPlayer self, ArrayList<@NotNull Attackable> targets) {
-        targets.sort(
-                switch (priority.getValue()) {
-                    case "distance" ->
-                            Comparator.comparingDouble(target -> target.hitVec().distanceTo(self.getEyePosition()));
-                    case "fov" ->
-                            Comparator.comparing(target -> RotationUtil.getRotationOffsetToVec(target.hitVec()).yaw());
-                    default -> Comparator.comparing(Attackable::health);
-                });
-    }
+        assert mc.player != null;
+        int n = targets.size();
+        if (n <= 1) {
+            return;
+        }
 
-    @EventHandler
-    public void onPreMotion(PreMotionEvent e) {
+        record Entry(Attackable target, boolean inRange, double distSq, float fovScore, float health) {
+        }
+
+        Vec3 eye3 = self.getEyePosition();
+        Vec2 eyeXz = new Vec2((float) eye3.x, (float) eye3.z);
+
+        double maxRangeSq = range.getValue();
+        maxRangeSq *= maxRangeSq;
+        String mode = priority.getValue();
+        boolean isDistance = "distance".equals(mode);
+        boolean isFov = "fov".equals(mode);
+
+        Vec2 lookXz = isFov ? new Vec2(0, 1).rotate(self.getYRot() * Mth.DEG_TO_RAD) : Vec2.ZERO;
+
+        List<Entry> entries = new ArrayList<>(n);
+        for (Attackable target : targets) {
+            Vec3 hit3 = target.hitVec();
+
+            double dx3 = hit3.x - eye3.x;
+            double dy3 = hit3.y - eye3.y;
+            double dz3 = hit3.z - eye3.z;
+            double dSq3 = dx3 * dx3 + dy3 * dy3 + dz3 * dz3;
+            boolean inRange = dSq3 <= maxRangeSq;
+
+            float fovScore = 0.0f;
+            float health = 0.0f;
+
+            if (isFov) {
+                Vec2 hitXz = new Vec2((float) hit3.x, (float) hit3.z);
+                Vec2 deltaXz = hitXz.add(eyeXz.scale(-1));
+                float horizLenSq = deltaXz.lengthSquared();
+
+                if (horizLenSq > 1e-12) {
+                    float dot = lookXz.dot(deltaXz);
+                    fovScore = Math.copySign((dot * dot) / horizLenSq, dot);
+                }
+            } else if (!isDistance) {
+                health = target.health();
+            }
+
+            entries.add(new Entry(target, inRange, dSq3, fovScore, health));
+        }
+
+        entries.sort((a, b) -> {
+            if (a.inRange != b.inRange) {
+                return a.inRange ? -1 : 1;
+            }
+            if (isDistance) {
+                return Double.compare(a.distSq, b.distSq);
+            }
+            if (isFov) {
+                return Float.compare(b.fovScore, a.fovScore);
+            }
+            return Float.compare(a.health, b.health);
+        });
+
+        targets.clear();
+        for (Entry entry : entries) {
+            targets.add(entry.target);
+        }
     }
 
     @Override

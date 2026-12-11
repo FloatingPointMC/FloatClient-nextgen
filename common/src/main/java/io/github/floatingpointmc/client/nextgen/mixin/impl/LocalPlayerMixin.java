@@ -21,15 +21,20 @@ package io.github.floatingpointmc.client.nextgen.mixin.impl;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.MoveEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PostMotionEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PreMotionEvent;
-import io.github.floatingpointmc.client.nextgen.module.ModuleRegistry;
+import io.github.floatingpointmc.client.nextgen.module.impl.movement.NoSlow;
+import io.github.floatingpointmc.client.nextgen.module.impl.movement.Step;
+import io.github.floatingpointmc.client.nextgen.util.player.InteractionUtil;
+import io.github.floatingpointmc.client.nextgen.util.player.SprintUtil;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -37,6 +42,7 @@ import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -146,6 +152,44 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayerMixin {
 
     @Inject(method = "isSlowDueToUsingItem", at = @At("RETURN"), cancellable = true)
     private void onSlow(CallbackInfoReturnable<Boolean> cir) {
-        cir.setReturnValue(cir.getReturnValueZ() && !ModuleRegistry.get("noslow").orElseThrow().isEnabled());
+        cir.setReturnValue(cir.getReturnValueZ() && (!NoSlow.enabled || NoSlow.shouldSlow()));
+    }
+
+    @Inject(method = "canStartSprinting", at = @At("RETURN"), cancellable = true)
+    private void onStartSprinting(CallbackInfoReturnable<Boolean> cir) {
+        cir.setReturnValue(cir.getReturnValueZ() && !SprintUtil.isStoppingSprinting());
+    }
+
+    @Redirect(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Input;sprint()Z"))
+    private boolean onSprint(Input instance) {
+        return SprintUtil.isClientSprinting();
+    }
+
+    @Inject(method = "shouldStopRunSprinting", at = @At("RETURN"), cancellable = true)
+    private void onStopRunSprinting(CallbackInfoReturnable<Boolean> cir) {
+        cir.setReturnValue(cir.getReturnValueZ() || SprintUtil.isStoppingSprinting());
+    }
+
+    @Inject(method = "shouldStopSwimSprinting", at = @At("RETURN"), cancellable = true)
+    private void onStopSwimSprinting(CallbackInfoReturnable<Boolean> cir) {
+        cir.setReturnValue(cir.getReturnValueZ() || SprintUtil.isStoppingSprinting());
+    }
+
+    @Redirect(method = "modifyInput", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isUsingItem()Z"))
+    private boolean onSlow(LocalPlayer instance) {
+        if (NoSlow.enabled) {
+            return NoSlow.shouldSlow();
+        }
+        return instance.isUsingItem();
+    }
+
+    @ModifyVariable(method = "onSyncedDataUpdated", at = @At(value = "STORE", ordinal = 0), name = "serverUsingItem")
+    private boolean modifyServerUsingItem(boolean serverUsingItem, EntityDataAccessor<?> accessor) {
+        return serverUsingItem || InteractionUtil.isUsingItem();
+    }
+
+    @Override
+    public float maxUpStep() {
+        return Step.enabled ? Step.height.getValue().floatValue() : super.maxUpStep();
     }
 }

@@ -18,12 +18,11 @@
 
 package io.github.floatingpointmc.client.nextgen.util.render;
 
-import io.github.floatingpointmc.client.nextgen.mixin.interfaces.IGuiGraphicsExtractor;
 import io.github.floatingpointmc.client.nextgen.ui.blur.BlurEffect;
 import io.github.floatingpointmc.client.nextgen.ui.blur.FullscreenPass;
 import io.github.floatingpointmc.client.nextgen.ui.blur.KawaseEffect;
-import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationRenderState;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationBoundary;
+import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationRenderState;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 
@@ -59,7 +58,7 @@ public final class BlurUtil {
 
     private static void publish(GuiGraphicsExtractor graphics, OperationRenderState.Operation operation,
                                 OperationRenderState... elements) {
-        var state = ((IGuiGraphicsExtractor) graphics).getGuiRenderState();
+        var state = graphics.guiRenderState;
         var bounds = new ScreenRectangle(0, 0, graphics.guiWidth(), graphics.guiHeight());
         state.nextStratum();
         state.addGuiElement(new OperationBoundary(bounds, operation));

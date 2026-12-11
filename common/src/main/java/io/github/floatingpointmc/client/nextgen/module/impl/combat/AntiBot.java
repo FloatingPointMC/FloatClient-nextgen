@@ -58,7 +58,8 @@ public class AntiBot extends Module {
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (entity == mc.player) continue;
             if (entity instanceof Player player) {
-                if (isBot(player)) mc.level.removeEntity(player.getId(), Entity.RemovalReason.UNLOADED_WITH_PLAYER);
+                if (isBot(player))
+                    mc.level.removeEntity(player.getId(), Entity.RemovalReason.UNLOADED_WITH_PLAYER);
             }
         }
     }
@@ -72,7 +73,7 @@ public class AntiBot extends Module {
                     if (entry.profile() == null) return;
                     if (mc.level.players().stream().anyMatch(entityPlayer -> Objects.equals(entityPlayer.nameAndId().name(), entry.profile().name())) ||
                             tabList.stream().anyMatch(entity -> Objects.equals(entity.nameAndId().name(), entry.profile().name()))) {
-                        this.duplicate.add(entry.profile().id());
+                        duplicate.add(entry.profile().id());
                     }
                 });
             } else if (e.packet instanceof ClientboundEntityEventPacket eventPacket && eventPacket.getEventId() == 2) {
@@ -85,26 +86,34 @@ public class AntiBot extends Module {
 
     private boolean isBot(Player player) {
         return switch (mode.getValue()) {
-            case "watchdog" -> {
-                if (!player.getSharedFlag(5)) yield false; // Invisible
-                if (player.tickCount <= 10) yield false;
-                yield !tabList.contains(player);
-            }
+            case "watchdog" -> player.getSharedFlag(5) &&
+                    player.tickCount >= 105 &&
+                    !tabList.contains(player);
             case "matrix" ->
-                    this.lastDamageVl.getOrDefault(player.getId(), 0f) > 0 || this.duplicate.contains(player.getUUID());
+                    lastDamageVl.getOrDefault(player.getId(), 0f) > 0 || duplicate.contains(player.getUUID());
             default -> throw new IllegalArgumentException("Won't happen");
         };
     }
 
     private void processMatrixVL(Entity entity) {
         if (entity instanceof Player player) {
-            this.lastDamageVl.put(player.getId(), this.lastDamageVl.getOrDefault(player.getId(), 0f) + player.tickCount - this.lastDamage.getOrDefault(player.getId(), 0) <= 4 ? 1.0f : -0.5f);
-            this.lastDamage.put(player.getId(), player.tickCount);
+            lastDamageVl.put(player.getId(), lastDamageVl.getOrDefault(player.getId(), 0f) + player.tickCount - lastDamage.getOrDefault(player.getId(), 0) <= 4 ? 1.0f : -0.5f);
+            lastDamage.put(player.getId(), player.tickCount);
         }
     }
 
     private List<Player> getTabPlayerList() {
         assert mc.player != null && mc.level != null;
         return mc.player.connection.getOnlinePlayerIds().stream().map(mc.level::getEntity).map(Player.class::cast).toList();
+    }
+
+    public static boolean shouldNotAttack(Player player) {
+        switch (mode.getValue()) {
+            case "watchdog" -> {
+                String name = player.nameAndId().name();
+                return name.contains("\2478[NPC] ");
+            }
+        }
+        return false;
     }
 }

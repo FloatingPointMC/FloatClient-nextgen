@@ -23,20 +23,31 @@ import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.FloatMetadataResources;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
-import io.github.floatingpointmc.client.nextgen.mixin.interfaces.IKeyMapping;
+import io.github.floatingpointmc.client.nextgen.module.impl.render.Animation;
 import io.github.floatingpointmc.client.nextgen.util.io.KeyboardUtil;
+import io.github.floatingpointmc.client.nextgen.util.player.InteractionUtil;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.packs.PackMetadataResources;
+import net.minecraft.world.item.Items;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Minecraft.class)
 public class MinecraftMixin {
+    @Shadow
+    @Nullable
+    public LocalPlayer player;
+
     @Inject(method = "tick", at = @At("HEAD"))
     private void tick(CallbackInfo ci) {
         StandaloneEventAPI.getApi().call(new TickEvent());
@@ -52,7 +63,7 @@ public class MinecraftMixin {
             if (e.canceled) {
                 for (KeyMapping mapping : Minecraft.getInstance().options.keyMappings) {
                     if (mapping.matches(key)) {
-                        ((IKeyMapping) mapping).floatclient_nextgen$clear();
+                        mapping.release();
                     }
                 }
                 ci.cancel();
@@ -78,5 +89,18 @@ public class MinecraftMixin {
     @Inject(method = "emergencySave", at = @At("HEAD"))
     private void onEmergencySave(CallbackInfo ci) {
         FloatClientNextgen.shutdown();
+    }
+
+    @Redirect(method = "handleKeybinds", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;isDown()Z", ordinal = 2))
+    private boolean shouldCancelUsingItem(KeyMapping instance) {
+        return instance.isDown() || InteractionUtil.isUsingItem();
+    }
+
+    @Inject(method = "startUseItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;itemUsed(Lnet/minecraft/world/InteractionHand;)V", ordinal = 1), cancellable = true)
+    private void onRenderUseItem(CallbackInfo ci) {
+        assert player != null;
+        if (Animation.oldBlocking.getValue() && player.getUseItem().has(DataComponents.BLOCKS_ATTACKS) && !player.getUseItem().is(Items.SHIELD)) {
+            ci.cancel();
+        }
     }
 }

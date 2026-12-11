@@ -34,11 +34,22 @@ import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import org.jetbrains.annotations.Nullable;
 
 public class NoSlow extends Module {
+    public static boolean enabled;
     private final SelectionList mode = new SelectionList("mode", "vanilla", "vanilla", "ncp", "oncp");
 
     public NoSlow() {
         super("noslow", Category.MOVEMENT);
         addArguments(mode);
+    }
+
+    @Override
+    protected void onEnable() {
+        enabled = true;
+    }
+
+    @Override
+    protected void onDisable() {
+        enabled = false;
     }
 
     @Override
@@ -69,5 +80,9 @@ public class NoSlow extends Module {
                 }
             }
         }
+    }
+
+    public static boolean shouldSlow() {
+        return false;
     }
 }

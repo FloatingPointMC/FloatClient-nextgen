@@ -19,8 +19,10 @@
 package io.github.floatingpointmc.client.nextgen.module.impl.movement;
 
 import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyboardInputEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.client.PacketReceiveEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.MoveEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.StepEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
@@ -28,9 +30,11 @@ import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
 import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
+import io.github.floatingpointmc.client.nextgen.util.player.SprintUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.TimerUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
+import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -38,12 +42,14 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 public class Speed extends Module {
+    public static boolean enabled;
     private final SelectionList mode = new SelectionList("mode", "ncphop", "ncphop", "jump", "watchdog", "onground", "custom");
     private final Slider amplifier = new Slider("amplifier", 2.0, () -> mode.isCurrent("onground") || mode.isCurrent("custom"), 1.0, 10.0, 0.1);
     private final Slider verticalAmplifier = new Slider("verticalamplifier", 1, () -> mode.isCurrent("custom"), 0.01, 10, 0.01);
     private final CheckBox immediatelyStop = new CheckBox("immediatelystop", true, () -> !mode.isCurrent("jump"));
     private int stage;
     private double moveSpeed;
+    private boolean slow;
 
     public Speed() {
         super("speed", Category.MOVEMENT);
@@ -53,8 +59,13 @@ public class Speed extends Module {
     @Override
     protected void onEnable() {
         stage = 0;
+        enabled = true;
     }
 
+    @Override
+    protected void onDisable() {
+        enabled = false;
+    }
 
     @Override
     public @Nullable Argument<?> getSuffix() {
@@ -63,7 +74,7 @@ public class Speed extends Module {
 
     @EventHandler
     public void onTicked(PlayerTickedEvent event) {
-        if (mc.player == null) return;
+        if (mc.player == null || mc.level == null) return;
         if (mc.player.isInLiquid()) return;
         Vec3 movement = mc.player.getDeltaMovement();
         if (PlayerUtil.isMoving()) {
@@ -81,10 +92,14 @@ public class Speed extends Module {
                 }
                 case "watchdog" -> {
                     stage++;
-                    if (mc.player.onGround()) {
-                        movement = new Vec3(movement.x, PlayerUtil.getJumpPower(0.969047), movement.z);
+                    if (mc.level.getCollisions(mc.player, mc.player.getBoundingBox().move(0, -0.01, 0)).iterator().hasNext()) {
+                        movement = new Vec3(movement.x, PlayerUtil.getJumpPower(slow ? 1 : 0.969047), movement.z);
                         stage = 0;
                         mc.player.setDeltaMovement(movement);
+                        slow = false;
+                    }
+                    if (mc.player.horizontalCollision) {
+                        slow = true;
                     }
                     if (stage <= 3) {
                         TimerUtil.append(1.2f);
@@ -111,6 +126,13 @@ public class Speed extends Module {
     }
 
     @EventHandler
+    public void onPacketReceived(PacketReceiveEvent e) {
+        if (e.packet instanceof ClientboundTeleportEntityPacket) {
+            stage = -10;
+        }
+    }
+
+    @EventHandler
     public void onMove(MoveEvent e) {
         assert mc.player != null;
         if (PlayerUtil.isMoving()) {
@@ -133,11 +155,16 @@ public class Speed extends Module {
                 }
                 case "watchdog" -> {
                     switch (stage) {
-                        case 0 -> moveSpeed = PlayerUtil.getBaseMovementSpeed() * 2.565;
-                        case 1 -> moveSpeed = PlayerUtil.getBaseMovementSpeed() * 1.42;
-                        default -> moveSpeed -= moveSpeed / 128;
+                        case 0 -> moveSpeed = PlayerUtil.getBaseMovementSpeed() * 2.2565;
+                        case 1 -> moveSpeed = PlayerUtil.getBaseMovementSpeed() * 1.4428;
+                        case 2 -> moveSpeed = PlayerUtil.getBaseMovementSpeed() * 1.435;
+                        default -> moveSpeed -= 0.002192;
                     }
                     moveSpeed = Math.max(moveSpeed, PlayerUtil.getBaseMovementSpeed());
+                    if (slow) {
+                        moveSpeed = PlayerUtil.getBaseMovementSpeed();
+                        SprintUtil.requestStopSprinting();
+                    }
                     e.setSpeed(moveSpeed);
                 }
                 case "onground", "custom" -> e.setSpeed(PlayerUtil.getBaseMovementSpeed() * amplifier.getValue());

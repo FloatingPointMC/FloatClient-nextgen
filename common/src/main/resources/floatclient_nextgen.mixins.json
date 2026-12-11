@@ -7,10 +7,14 @@
     "AbstractClientPlayerMixin",
     "BlurLifecycleMixin",
     "ChatScreenMixin",
+    "ClientPacketListenerMixin",
+    "FirstPersonHandsAndItemsRendererMixin",
     "GameRendererMixin",
     "GuiGraphicsExtractorMixin",
+    "GuiMixin",
     "GuiRendererMixin",
     "HudMixin",
+    "KeyboardHandlerMixin",
     "KeyboardInputMixin",
     "KeyMappingMixin",
     "LevelRendererMixin",
@@ -24,6 +28,7 @@
     "ConnectionMixin",
     "EntityMixin",
     "LivingEntityMixin",
+    "MultiPlayerGameModeMixin",
     "PlayerMixin"
   ],
   "injectors": {

@@ -47,4 +47,13 @@ public class BlockUtil {
     public static boolean isBlockReplaceable(@NotNull BlockPos pos) {
         return getBlockState(pos).canBeReplaced();
     }
+
+    public static boolean isBelowVoid(@NotNull BlockPos pos) {
+        assert Minecraft.getInstance().level != null;
+        int lowest = Minecraft.getInstance().level.getMinY();
+        for (int y = lowest; y < pos.getY(); y++) {
+            if (!isBlockReplaceable(new BlockPos(pos.getX(), y, pos.getZ()))) return false;
+        }
+        return true;
+    }
 }

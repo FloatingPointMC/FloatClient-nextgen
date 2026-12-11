@@ -18,11 +18,66 @@
 
 package io.github.floatingpointmc.client.nextgen.module.impl.movement;
 
+import io.github.floatingpointmc.client.nextgen.event.impl.player.StepEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
+import io.github.vlouboos.standaloneevent.api.EventHandler;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 public class Step extends Module {
+    private static final SelectionList mode = new SelectionList("mode", "vanilla", "vanilla", "watchdog");
+    public static Slider height = new Slider("height", 1, 1, 2.5, 0.5);
+    private static final double[][] offsets = new double[][]{new double[]{}, new double[]{0.39, 0.6938}, new double[]{0.42, 0.7532}, new double[]{0.42, 0.7532, 1.01, 1.093, 1.015}, new double[]{0.425, 0.821, 0.699, 0.599, 1.022, 1.372, 1.652}, new double[]{0.425, 0.821, 0.699, 0.599, 1.022, 1.372, 1.652, 1.869}, new double[]{0.425, 0.821, 0.699, 0.599, 1.022, 1.372, 1.652, 1.869, 2.019, 1.919}};
+    public static boolean enabled;
+
     public Step() {
         super("step", Category.MOVEMENT);
+        addArguments(mode, height);
+    }
+
+    @Override
+    protected void onEnable() {
+        enabled = true;
+    }
+
+    @Override
+    protected void onDisable() {
+        enabled = false;
+    }
+
+    @EventHandler
+    public void onStep(StepEvent event) {
+        assert mc.player != null;
+        if (mode.isCurrent("watchdog")) {
+            if (Speed.enabled) {
+                event.canceled = true;
+                return;
+            }
+            double stepHeight = event.stepHeight;
+            double[] offsets = Step.offsets[getIndex(stepHeight)];
+            for (double offset : offsets) {
+                mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.position().add(0, offset, 0), mc.player.onGround(), mc.player.horizontalCollision));
+            }
+        }
+    }
+
+
+    private static int getIndex(double height) {
+        if (height > 0.5001) {
+            if (height < 0.8751) {
+                return 1;
+            } else if (height < 1.0001) {
+                return 2;
+            } else if (height < 1.5001) {
+                return 3;
+            } else if (height < 2.0001) {
+                return 4;
+            } else if (height < 2.5001) {
+                return 5;
+            }
+        }
+        return 0;
     }
 }

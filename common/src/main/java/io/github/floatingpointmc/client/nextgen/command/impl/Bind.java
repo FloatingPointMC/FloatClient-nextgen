@@ -46,6 +46,16 @@ public final class Bind extends Command {
             PlayerUtil.addMessage(Component.literal("Module '%s' not found!".formatted(args[0])).withColor(TextColor.RED));
             return;
         }
+        if ("none".equalsIgnoreCase(args[1])) {
+            module.get().setKey(0);
+            PlayerUtil.addMessage(Component.literal("Bound ").withColor(TextColor.GREEN)
+                    .append(Component.literal(module.get().getName()).withColor(TextColor.AQUA))
+                    .append(Component.literal(" to ").withColor(TextColor.GREEN))
+                    .append(Component.literal("None").withColor(TextColor.YELLOW))
+                    .append(Component.literal("!").withColor(TextColor.GREEN))
+            );
+            return;
+        }
         int key = KeyboardUtil.NAME_TO_KEY.getOrDefault(args[1].toUpperCase(), -1);
         if (key == -1) {
             PlayerUtil.addMessage(Component.literal("Unknown key '%s'!".formatted(args[1])).withColor(TextColor.RED));

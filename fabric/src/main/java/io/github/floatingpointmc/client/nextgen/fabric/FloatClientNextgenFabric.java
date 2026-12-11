@@ -18,11 +18,15 @@
 
 package io.github.floatingpointmc.client.nextgen.fabric;
 
+import io.github.floatingpointmc.client.nextgen.IFloat;
 import net.fabricmc.api.ModInitializer;
 
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.minecraft.client.KeyMapping;
+import org.jetbrains.annotations.NotNull;
 
-public final class FloatClientNextgenFabric implements ModInitializer {
+public final class FloatClientNextgenFabric implements ModInitializer, IFloat {
     @Override
     public void onInitialize() {
         // This code runs as soon as Minecraft is in a mod-load-ready state.
@@ -30,6 +34,11 @@ public final class FloatClientNextgenFabric implements ModInitializer {
         // Proceed with mild caution.
 
         // Run our common setup.
-        FloatClientNextgen.init();
+        FloatClientNextgen.init(this);
+    }
+
+    @Override
+    public KeyMapping applyKeyMapping(@NotNull KeyMapping keyMapping) {
+        return KeyMappingHelper.registerKeyMapping(keyMapping);
     }
 }

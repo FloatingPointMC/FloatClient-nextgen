@@ -23,6 +23,6 @@ import lombok.AllArgsConstructor;
 import net.minecraft.network.protocol.Packet;
 
 @AllArgsConstructor
-public class PacketSendEvent extends Event {
+public final class PacketSendEvent extends Event {
     public Packet<?> packet;
 }

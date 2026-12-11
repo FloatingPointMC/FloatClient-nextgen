@@ -18,15 +18,22 @@
 
 package io.github.floatingpointmc.client.nextgen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.floatingpointmc.client.nextgen.command.CommandRegistry;
 import io.github.floatingpointmc.client.nextgen.config.ConfigManager;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.ModuleRegistry;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
 import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
+import io.github.floatingpointmc.client.nextgen.util.player.InteractionUtil;
+import io.github.floatingpointmc.client.nextgen.util.player.SprintUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
+import io.github.floatingpointmc.client.nextgen.util.world.TimerUtil;
 import io.github.vlouboos.standaloneevent.api.ApiProvider;
 import lombok.extern.log4j.Log4j2;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.NotNull;
 
 @Log4j2
 public final class FloatClientNextgen {
@@ -34,8 +41,15 @@ public final class FloatClientNextgen {
     public static final String EDITION = "Nextgen-";
     public static final String VERSION = "0.0.2-SNAPSHOT";
     public static final String MOD_ID = "floatclient_nextgen";
+    private static final KeyMapping.Category KEY_MAPPING_CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "custom_category"));
+    private static IFloat client;
+    private static boolean initialized = false;
 
-    public static void init() {
+    public static void init(@NotNull IFloat client) {
+        if (initialized) {
+            throw new IllegalStateException("FloatClient-Nextgen is already initialized");
+        }
+        FloatClientNextgen.client = client;
         log.info("Loading event api...");
         long currentMillis = System.currentTimeMillis();
         ApiProvider.injectApi(false);
@@ -55,8 +69,11 @@ public final class FloatClientNextgen {
         currentMillis = System.currentTimeMillis();
         RotationUtil.init();
         RenderUtil.init();
+        TimerUtil.init();
+        SprintUtil.init();
+        InteractionUtil.init();
         log.info("Finished in {}ms.", System.currentTimeMillis() - currentMillis);
-        
+
         log.info("Loading commands...");
         currentMillis = System.currentTimeMillis();
         CommandRegistry.init();
@@ -71,10 +88,19 @@ public final class FloatClientNextgen {
         currentMillis = System.currentTimeMillis();
         FontRegistry.init();
         log.info("Finished in {}ms.", System.currentTimeMillis() - currentMillis);
+
+        log.info("Loading key mappings...");
+        currentMillis = System.currentTimeMillis();
+        log.info("Finished in {}ms.", System.currentTimeMillis() - currentMillis);
+        initialized = true;
     }
 
     public static void shutdown() {
         log.info("Shutting down...");
         ModuleRegistry.shutdown();
+    }
+
+    public static KeyMapping registerKeyMapping(@NotNull String id, int defaultKey) {
+        return client.applyKeyMapping(new KeyMapping("key.%s.%s".formatted(MOD_ID, id), InputConstants.Type.KEYBOARD, defaultKey, KEY_MAPPING_CATEGORY));
     }
 }

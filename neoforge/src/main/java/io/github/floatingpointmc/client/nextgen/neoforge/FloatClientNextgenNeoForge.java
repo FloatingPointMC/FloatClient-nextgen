@@ -18,16 +18,18 @@
 
 package io.github.floatingpointmc.client.nextgen.neoforge;
 
+import dev.architectury.registry.client.keymappings.neoforge.KeyMappingRegistryImpl;
+import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
+import io.github.floatingpointmc.client.nextgen.IFloat;
+import net.minecraft.client.KeyMapping;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
-
-import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
-import net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent;
 import net.neoforged.neoforge.client.event.lifecycle.ClientStartedEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import org.jetbrains.annotations.NotNull;
 
 @Mod("floatclient_nextgen")
-public final class FloatClientNextgenNeoForge {
+public final class FloatClientNextgenNeoForge implements IFloat {
     public FloatClientNextgenNeoForge() {
         NeoForge.EVENT_BUS.register(this);
     }
@@ -35,6 +37,12 @@ public final class FloatClientNextgenNeoForge {
     @SubscribeEvent
     public void onClientStarted(ClientStartedEvent e) {
         // Run our common setup.
-        FloatClientNextgen.init();
+        FloatClientNextgen.init(this);
+    }
+
+    @Override
+    public KeyMapping applyKeyMapping(@NotNull KeyMapping keyMapping) {
+        KeyMappingRegistryImpl.register(keyMapping);
+        return keyMapping;
     }
 }

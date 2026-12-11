@@ -43,15 +43,18 @@ public class PingSpoof extends Module {
     protected void onDisable() {
         assert mc.player != null;
         while (!packets.isEmpty()) {
-            mc.player.connection.send(packets.poll().key());
+            packets.poll().key().handle(mc.player.connection);
         }
     }
 
     @EventHandler
     public void onTick(TickEvent e) {
-        assert mc.player != null;
+        if (mc.player == null) {
+            packets.clear();
+            return;
+        }
         if (!packets.isEmpty() && packets.peek().value() >= System.currentTimeMillis()) {
-            mc.player.connection.send(Objects.requireNonNull(packets.poll()).key());
+            Objects.requireNonNull(packets.poll()).key().handle(mc.player.connection);
         }
     }
 

@@ -35,9 +35,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class Fly extends Module {
+    public static boolean enabled;
     private final SelectionList mode = new SelectionList("mode", "vanilla", "vanilla", "motion", "zoom");
     private final SelectionList damageMode = new SelectionList("damagemode", "vanilla", () -> mode.isCurrent("zoom"), "vanilla", "watchdog");
-    private final Slider amplifier = new Slider("Amplifier", 1, () -> mode.isCurrent("motion"), 0.1, 10, 0.1);
+    private final Slider amplifier = new Slider("amplifier", 1, () -> mode.isCurrent("motion"), 0.1, 10, 0.1);
     private int stage;
     private double moveSpeed;
 
@@ -49,12 +50,14 @@ public class Fly extends Module {
     @Override
     protected void onEnable() {
         stage = 0;
+        enabled = true;
     }
 
     @Override
     protected void onDisable() {
         assert mc.player != null;
         mc.player.getAbilities().flying = false;
+        enabled = false;
     }
 
     @Override
@@ -65,6 +68,7 @@ public class Fly extends Module {
     @EventHandler
     public void onTicked(@NotNull PlayerTickedEvent e) {
         assert mc.player != null;
+        Vec3 movement = mc.player.getDeltaMovement();
         switch (mode.getValue()) {
             case "vanilla" -> mc.player.getAbilities().flying = true;
             case "motion" -> {
@@ -75,8 +79,7 @@ public class Fly extends Module {
                 if (mc.player.input.keyPresses.shift()) {
                     y -= (float) (-0.42F * amplifier.getValue());
                 }
-                Vec3 deltaMove = mc.player.getDeltaMovement();
-                mc.player.setDeltaMovement(new Vec3(deltaMove.x, y, deltaMove.z));
+                mc.player.setDeltaMovement(new Vec3(movement.x, y, movement.z));
             }
             case "zoom" -> {
                 float y = 0;
@@ -89,27 +92,24 @@ public class Fly extends Module {
                             case "vanilla" -> {
                                 mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), mc.player.getY() + 4, mc.player.getZ(), false, mc.player.horizontalCollision));
                                 mc.player.connection.send(new ServerboundClientTickEndPacket());
+                                mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), mc.player.getY(), mc.player.getZ(), true, mc.player.horizontalCollision));
+                                mc.player.connection.send(new ServerboundClientTickEndPacket());
                             }
                             case "watchdog" -> {
-                                for (int i = 0; i < 50; i++) {
-                                    mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), mc.player.getY() + 0.0625f, mc.player.getZ(), false, mc.player.horizontalCollision));
+                                for (int i = 0; i < 9; i++) {
+                                    mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), mc.player.getY() + 0.42, mc.player.getZ(), false, mc.player.horizontalCollision));
                                     mc.player.connection.send(new ServerboundClientTickEndPacket());
-                                    if (i != 49) {
-                                        mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), mc.player.getY() + 3.25e-4, mc.player.getZ(), false, mc.player.horizontalCollision));
-                                        mc.player.connection.send(new ServerboundClientTickEndPacket());
-                                    }
+                                    mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), mc.player.getY(), mc.player.getZ(), i == 8, mc.player.horizontalCollision));
+                                    mc.player.connection.send(new ServerboundClientTickEndPacket());
                                 }
                             }
                         }
-                        mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), mc.player.getY(), mc.player.getZ(), true, mc.player.horizontalCollision));
-                        mc.player.connection.send(new ServerboundClientTickEndPacket());
                     }
                     y = 0.42F;
                 }
-                stage++;
-                Vec3 deltaMove = mc.player.getDeltaMovement();
-                mc.player.setDeltaMovement(new Vec3(deltaMove.x, y, deltaMove.z));
+                mc.player.setDeltaMovement(new Vec3(movement.x, y, movement.z));
                 mc.player.setPos(mc.player.position().add(0, (stage % 2 == 0 ? 3.25e-4 : -3.25e-4), 0));
+                stage++;
             }
         }
     }
@@ -125,11 +125,11 @@ public class Fly extends Module {
                 }
                 case "zoom" -> {
                     switch (stage) {
-                        case 0 -> moveSpeed = 0;
+                        case 0 -> e.setSpeed(moveSpeed = 0);
                         case 1 ->
                                 moveSpeed = (mc.player.hasEffect(MobEffects.SPEED) ? 1.26 : 2.15) * PlayerUtil.getBaseMovementSpeed();
                         case 2 -> moveSpeed *= (mc.player.hasEffect(MobEffects.SPEED) ? 1.38 : 2.15);
-                        default -> moveSpeed -= moveSpeed / 159.9;
+                        default -> moveSpeed -= moveSpeed / 159;
                     }
                     if (mc.player.horizontalCollision) moveSpeed = 0.0;
                     moveSpeed = Math.max(moveSpeed, PlayerUtil.getBaseMovementSpeed());

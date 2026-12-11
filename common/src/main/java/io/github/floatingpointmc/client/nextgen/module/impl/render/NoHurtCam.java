@@ -22,7 +22,19 @@ import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 
 public class NoHurtCam extends Module {
+    public static boolean enabled;
+
     public NoHurtCam() {
         super("nohurtcam", Category.RENDER);
+    }
+
+    @Override
+    protected void onEnable() {
+        enabled = true;
+    }
+
+    @Override
+    protected void onDisable() {
+        enabled = false;
     }
 }
