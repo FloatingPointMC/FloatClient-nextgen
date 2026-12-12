@@ -6,6 +6,7 @@ plugins {
 
 architectury {
     platformSetupLoomIde()
+    compileOnly()
     neoForge()
 }
 
@@ -16,7 +17,7 @@ configurations {
     }
     compileClasspath { extendsFrom(configurations["common"]) }
     runtimeClasspath { extendsFrom(configurations["common"]) }
-    named("developmentNeoForge") { extendsFrom(configurations["common"]) }
+    // named("developmentNeoForge") { extendsFrom(configurations["common"]) }
 
     // Files in this configuration will be bundled into your mod using the Shadow plugin.
     // Don't use the `shadow` configuration from the plugin itself as it's meant for excluding files.
@@ -28,6 +29,13 @@ configurations {
 
 loom {
     accessWidenerPath = project(":common").loom.accessWidenerPath
+
+    mods {
+        register("floatclient_nextgen") {
+            sourceSet(project.sourceSets.main.get())
+            sourceSet(project(":common").sourceSets.main.get())
+        }
+    }
 }
 
 repositories {

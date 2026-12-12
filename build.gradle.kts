@@ -14,6 +14,7 @@ allprojects {
     version = rootProject.property("mod_version").toString()
 }
 
+
 subprojects {
     apply(plugin = "dev.architectury.loom-no-remap")
     apply(plugin = "architectury-plugin")
