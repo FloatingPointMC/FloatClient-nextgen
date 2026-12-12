@@ -1,3 +1,4 @@
+
 /*
  * FloatClient-nextgen - A free auxiliary mod for Minecraft Java Edition.
  * Copyright (C) 2026  FloatingPoint-MC
@@ -29,6 +30,7 @@ public class InvMove extends Module {
 
     public InvMove() {
         super("invmove", Category.MOVEMENT);
+        addArguments(jump, sneak);
     }
 
     @Override

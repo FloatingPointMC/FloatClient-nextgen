@@ -195,9 +195,11 @@ public class Scaffold extends Module {
                     }
                 }
             }
-            if (swing.getValue()) mc.player.swing(InteractionHand.MAIN_HAND, heldItem.getInteractAnimation(), false);
-            if (!heldItem.isEmpty() && (heldItem.getCount() != oldCount || mc.player.hasInfiniteMaterials())) {
-                mc.player.itemUsed(hand);
+            if (swing.getValue()) {
+                mc.player.swing(InteractionHand.MAIN_HAND, heldItem.getInteractAnimation(), false);
+                if (!heldItem.isEmpty() && (heldItem.getCount() != oldCount || mc.player.hasInfiniteMaterials())) {
+                    mc.player.itemUsed(hand);
+                }
             }
         }
         if (picker.isCurrent("spoof")) {

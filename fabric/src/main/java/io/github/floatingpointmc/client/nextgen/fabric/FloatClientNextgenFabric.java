@@ -22,7 +22,7 @@ import io.github.floatingpointmc.client.nextgen.IFloat;
 import net.fabricmc.api.ModInitializer;
 
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
-//import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import org.jetbrains.annotations.NotNull;
 
@@ -39,7 +39,6 @@ public final class FloatClientNextgenFabric implements ModInitializer, IFloat {
 
     @Override
     public KeyMapping applyKeyMapping(@NotNull KeyMapping keyMapping) {
-        return keyMapping;
-        //return KeyMappingHelper.registerKeyMapping(keyMapping);
+        return KeyMappingHelper.registerKeyMapping(keyMapping);
     }
 }

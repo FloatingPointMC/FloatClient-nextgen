@@ -30,10 +30,7 @@ import io.github.floatingpointmc.client.nextgen.util.container.I18nString;
 import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.floatingpointmc.client.nextgen.util.player.InventoryUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.world.inventory.ContainerInput;
@@ -48,6 +45,7 @@ public class InvManager extends Module {
     private final RangeSlider delay = new RangeSlider("delay", 80, 100, 0, 1000, 10);
     private final CheckBox autoArmor = new CheckBox("autoarmor", true);
     private final CheckBox invOnly = new CheckBox("invonly", false);
+    private final CheckBox sorting = new CheckBox("sorting", true);
     private final I18nReorderableList hotbarOrder = new I18nReorderableList("hotbarorder", List.of(
             ReorderableList.Element.of(new I18nString("inventory.weapon"), true),
             ReorderableList.Element.of(new I18nString("inventory.bow"), true),
@@ -58,14 +56,14 @@ public class InvManager extends Module {
             ReorderableList.Element.of(new I18nString("inventory.food"), true),
             ReorderableList.Element.of(new I18nString("inventory.potion"), true),
             ReorderableList.Element.of(new I18nString("inventory.throwable"), true)
-    ));
+    ), sorting::getValue);
     private final HashMap<ArmorType, ArmorItem> maxArmor = new HashMap<>();
     private final Timer timer = new Timer();
     private boolean invOpened;
 
     public InvManager() {
         super("invmanager", Category.PLAYER);
-        addArguments(delay, autoArmor, invOnly, hotbarOrder);
+        addArguments(delay, autoArmor, invOnly, sorting, hotbarOrder);
     }
 
     @Override
