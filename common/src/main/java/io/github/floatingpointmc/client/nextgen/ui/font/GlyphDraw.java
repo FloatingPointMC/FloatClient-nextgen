@@ -21,7 +21,7 @@ package io.github.floatingpointmc.client.nextgen.ui.font;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import io.github.floatingpointmc.client.nextgen.ui.shader.Shader;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.impl.ShaderRenderState;

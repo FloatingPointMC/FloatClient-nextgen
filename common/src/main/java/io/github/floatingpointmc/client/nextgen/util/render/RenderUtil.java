@@ -26,7 +26,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
@@ -145,7 +145,7 @@ public class RenderUtil {
     }
 
     public static void drawImage(@NotNull GuiGraphicsExtractor graphics, @NotNull Identifier location, int x, int y, int width, int height, int color) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, location, x, y, 0, 0, width, height, width, height, color);
+        graphics.blit(GuiPipeline.TEXTURED, location, x, y, 0, 0, width, height, width, height, color);
     }
 
     public static void drawChevron(@NotNull GuiGraphicsExtractor graphics, float centerX, float centerY,

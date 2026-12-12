@@ -37,9 +37,8 @@ public class KeyboardHandlerMixin {
     @ModifyVariable(method = "keyPress", at = @At(value = "STORE"), name = "handlesGameInput")
     private boolean onHandleKey(boolean handlesGameInput, final long handle, final @KeyEvent.Action int action, final KeyEvent event) {
         if (InvMove.enabled && Minecraft.getInstance().level != null && Minecraft.getInstance().gui.screen() != null && !(Minecraft.getInstance().gui.screen() instanceof ChatScreen)) {
-            List<KeyMapping> keyMappings = KeyMapping.MAP.get(InputConstants.getKey(event));
-            if (keyMappings == null) return handlesGameInput;
-            for (KeyMapping keyMapping : keyMappings) {
+            for (KeyMapping keyMapping : KeyMapping.ALL.values()) {
+                if (!keyMapping.matches(InputConstants.getKey(event))) continue;
                 if (KeyboardUtil.movementKeys.get().contains(keyMapping)) {
                     if (KeyboardUtil.movementKeys.get().contains(keyMapping)) {
                         if (keyMapping == Minecraft.getInstance().options.keyJump) {

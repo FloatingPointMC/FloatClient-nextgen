@@ -61,7 +61,7 @@ public class TargetStrafe extends Module {
         double dist = Math.hypot(xDist, zDist);
         double moveSpeed = Math.hypot(e.moveVector.x, e.moveVector.z);
 
-        Vec2 move = new Vec2(left ? 1 : -1, Mth.clamp((float) ((dist - range.getValue()) / range.getValue()), -1.0f, 1.0f))
+        Vec2 move = new Vec2(left ? 1 : -1, Math.clamp((float) ((dist - range.getValue()) / range.getValue()), -1.0f, 1.0f))
                 .normalized()
                 .rotate(Mth.atan2(zDist, xDist) - 90 * Mth.DEG_TO_RAD)
                 .scale((float) moveSpeed);

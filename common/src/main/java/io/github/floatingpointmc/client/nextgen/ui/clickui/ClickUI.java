@@ -25,6 +25,7 @@ import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.floatingpointmc.client.nextgen.util.math.FunctionUtil;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.BlurUtil;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -67,7 +68,10 @@ public final class ClickUI extends Screen {
     }
 
     @Override
-    public void extractRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+    public void extractRenderState(@NotNull GuiGraphicsExtractor graphics) {
+        var minecraft = Minecraft.getInstance();
+        int mouseX = (int) minecraft.mouseHandler.getScaledXPos(minecraft.getWindow());
+        int mouseY = (int) minecraft.mouseHandler.getScaledYPos(minecraft.getWindow());
         int background = MathUtil.reAlpha(0xFF100F16, (int) (alphaAnimation.calculate() * 0.52f));
         BlurUtil.blurAll(graphics, 2);
         graphics.fill(0, 0, width, height, background);

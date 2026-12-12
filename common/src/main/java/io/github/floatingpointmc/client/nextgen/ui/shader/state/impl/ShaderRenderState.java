@@ -19,8 +19,9 @@
 package io.github.floatingpointmc.client.nextgen.ui.shader.state.impl;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationRenderState;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.DynamicGpuDataStorage;
 
@@ -38,7 +39,7 @@ import java.util.function.Consumer;
  * Shared GUI state for a draw submitted through a custom shader pipeline.
  */
 public final class ShaderRenderState extends OperationRenderState implements GuiElementRenderState {
-    private final RenderPipeline pipeline;
+    private final GuiPipeline guiPipeline;
     private final TextureSetup textureSetup;
     private final ScreenRectangle scissorArea;
     private final ScreenRectangle bounds;
@@ -52,7 +53,7 @@ public final class ShaderRenderState extends OperationRenderState implements Gui
 
     public ShaderRenderState(RenderPipeline pipeline, TextureSetup textureSetup, ScreenRectangle scissorArea,
                              ScreenRectangle bounds, Consumer<VertexConsumer> geometry, Uniforms uniforms) {
-        this.pipeline = pipeline;
+        this.guiPipeline = GuiPipeline.of(() -> pipeline);
         this.textureSetup = textureSetup;
         this.scissorArea = scissorArea;
         this.bounds = bounds;
@@ -61,7 +62,7 @@ public final class ShaderRenderState extends OperationRenderState implements Gui
     }
 
     @Override public void submit(GuiRenderState state) { state.addGuiElement(this); }
-    @Override public @NotNull RenderPipeline pipeline() { return pipeline; }
+    @Override public @NotNull GuiPipeline pipeline() { return guiPipeline; }
     @Override public @NotNull TextureSetup textureSetup() { return textureSetup; }
     @Override public ScreenRectangle scissorArea() { return scissorArea; }
     @Override public ScreenRectangle bounds() { return bounds; }

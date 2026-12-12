@@ -18,10 +18,11 @@
 
 package io.github.floatingpointmc.client.nextgen.ui.font;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureResources;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -38,9 +39,11 @@ public final class GlyphAtlas {
     record Tile(Page page, int u, int v, int w, int h, float left, float top, float scale) {}
 
     static final class Page {
-        final DynamicTexture texture = new DynamicTexture("FloatClient glyph coverage", SIDE, SIDE, true);
-        final TextureSetup setup = TextureSetup.singleTexture(texture.getTextureView(),
+        final NativeImage pixels = new NativeImage(SIDE, SIDE, true);
+        final TextureResources texture = TextureResources.from2dImage(
+                () -> "FloatClient glyph coverage", pixels,
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+        final TextureSetup setup = TextureSetup.singleTexture(texture.textureView(), texture.sampler());
         int x, y, rowHeight;
         long lastUsed;
         boolean dirty;
@@ -93,7 +96,7 @@ public final class GlyphAtlas {
         }
         int u = page.x + 2, v = page.y + 2;
         var samples = image.getRaster();
-        var pixels = Objects.requireNonNull(page.texture.getPixels());
+        var pixels = page.pixels;
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
                 int a = samples.getSample(2*x, 2*y, 0) + samples.getSample(2*x+1, 2*y, 0)
@@ -113,7 +116,10 @@ public final class GlyphAtlas {
 
     public static void upload() {
         for (var page : pages) {
-            if (page.dirty) { page.texture.upload(); page.dirty = false; }
+            if (page.dirty) {
+                page.pixels.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), page.texture.texture());
+                page.dirty = false;
+            }
         }
     }
 
@@ -124,13 +130,18 @@ public final class GlyphAtlas {
         var retired = new HashSet<>(pages.subList(0, pages.size() - RETAINED_PAGES));
         tiles.values().removeIf(t -> retired.contains(t.page));
         pages.removeAll(retired);
-        retired.forEach(p -> p.texture.close());
+        retired.forEach(GlyphAtlas::closePage);
     }
 
     public static void release() {
-        pages.forEach(p -> p.texture.close());
+        pages.forEach(GlyphAtlas::closePage);
         pages.clear();
         tiles.clear();
         GuiTextLayout.clear();
+    }
+
+    private static void closePage(Page page) {
+        page.texture.close();
+        page.pixels.close();
     }
 }

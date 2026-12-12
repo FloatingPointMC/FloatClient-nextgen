@@ -18,9 +18,11 @@
 
 package io.github.floatingpointmc.client.nextgen.ui.blur;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import io.github.floatingpointmc.client.nextgen.ui.shader.Shader;
@@ -73,9 +75,9 @@ public final class FullscreenPass {
                     stack.malloc(16).putFloat(x).putFloat(y).putFloat(z).putFloat(w).flip(),
                     device.getDeviceInfo().limits().minUniformOffsetAlignment(), GpuBuffer.USAGE_UNIFORM);
             var transform = RenderSystem.getDynamicUniforms().writeTransform(IDENTITY);
-            var compiled = RenderSystem.getCompiledPipeline(pipeline);
-            try (var pass = encoder.createRenderPass(() -> label, output.getColorTextureView(),
+            try (var pass = encoder.createRenderPass(() -> label, RenderPassLayouts.COLOR_ONLY, output.getColorTextureView(),
                     Optional.empty())) {
+                var compiled = RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass());
                 pass.setPipeline(compiled);
                 pass.setUniform("Projection", projection);
                 pass.setUniform("DynamicTransforms", transform);

@@ -37,7 +37,7 @@ dependencies {
     implementation("net.fabricmc.fabric-api:fabric-api:${rootProject.property("fabric_api_version")}")
 
     // Architectury API. This is optional, and you can comment it out if you don't need it.
-    implementation("dev.architectury:architectury-fabric:${rootProject.property("architectury_api_version")}")
+    // implementation("dev.architectury:architectury-fabric:${rootProject.property("architectury_api_version")}")
 
     add("common", project(":common"))
     add("common", project(mapOf("path" to ":common", "configuration" to "standaloneEventRuntime")))
