@@ -400,19 +400,19 @@ public class InventoryUtil {
                 && !stack.is(TIPPED_ARROW);
     }
 
-    private boolean isInvalidBlock(ItemStack stack) {
+    public boolean isInvalidBlock(ItemStack stack) {
         return stack.isEmpty() || !(stack.getItem() instanceof BlockItem block) || BlockUtil.PROHIBITED.contains(block.getBlock());
     }
 
-    private boolean isInvalidFood(ItemStack stack) {
+    public boolean isInvalidFood(ItemStack stack) {
         return stack.isEmpty() || !stack.has(DataComponents.FOOD);
     }
 
-    private boolean isInvalidPotion(ItemStack stack) {
+    public boolean isInvalidPotion(ItemStack stack) {
         return stack.isEmpty() || !(stack.getItem() instanceof PotionItem potion);
     }
 
-    private boolean isInvalidThrowable(ItemStack stack) {
+    public boolean isInvalidThrowable(ItemStack stack) {
         return stack.isEmpty() || !(stack.getItem() instanceof EnderpearlItem);
     }
 

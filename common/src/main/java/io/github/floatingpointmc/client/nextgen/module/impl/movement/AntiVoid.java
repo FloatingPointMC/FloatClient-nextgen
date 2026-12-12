@@ -18,12 +18,36 @@
 
 package io.github.floatingpointmc.client.nextgen.module.impl.movement;
 
+import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
+import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
+import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
+import io.github.vlouboos.standaloneevent.api.EventHandler;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import org.jetbrains.annotations.NotNull;
 
 public class AntiVoid extends Module {
+    private final SelectionList mode = new SelectionList("mode", "vanilla", "vanilla", "ncp");
+    private final Slider threshold = new Slider("threshold", 5, 1, 10, 0.01);
+
     public AntiVoid() {
         super("antivoid", Category.MOVEMENT);
+        addArguments(mode, threshold);
+    }
+
+    @EventHandler
+    public void onTicked(PlayerTickedEvent event) {
+        assert mc.player != null;
+        if (PlayerUtil.fallDistance > threshold.getValue() && BlockUtil.isBelowVoid(mc.player.blockPosition())) {
+            switch (mode.getValue()) {
+                case "vanilla" -> mc.player.setPos(PlayerUtil.lastOnGround);
+                case "ncp" -> {
+                    mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.position().add(0, 8, 0), false, false));
+                }
+            }
+        }
     }
 }

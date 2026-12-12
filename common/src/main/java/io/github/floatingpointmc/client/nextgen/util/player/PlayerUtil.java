@@ -18,24 +18,20 @@
 
 package io.github.floatingpointmc.client.nextgen.util.player;
 
-import io.github.floatingpointmc.client.nextgen.util.container.Rotation;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
+import io.github.vlouboos.standaloneevent.api.EventHandler;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import lombok.experimental.UtilityClass;
 import lombok.extern.log4j.Log4j2;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
-import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec2;
-import org.apache.commons.lang3.mutable.MutableObject;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
@@ -43,35 +39,37 @@ import java.util.Objects;
 @Log4j2
 @UtilityClass
 public class PlayerUtil {
-    private static final Minecraft mc = Minecraft.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
+    public double fallDistance;
+    public Vec3 lastOnGround;
 
     static {
         StandaloneEventAPI.getApi().register(PlayerUtil.class);
     }
 
-    public static void init() {
+    public void init() {
         log.info("Loaded player utilities.");
     }
 
-    public static void addMessage(@NotNull Component component) {
+    public void addMessage(@NotNull Component component) {
         mc.gui.hud.getChat().addClientSystemMessage(Component.literal("[Float] ")
                 .withColor(TextColor.LIGHT_PURPLE)
                 .append(component)
         );
     }
 
-    public static Vec2 getPlayerInput() {
+    public Vec2 getPlayerInput() {
         assert mc.player != null;
         int forward = MathUtil.impulse(mc.player.input.keyPresses.forward(), mc.player.input.keyPresses.backward());
         int strafe = MathUtil.impulse(mc.player.input.keyPresses.left(), mc.player.input.keyPresses.right());
         return new Vec2(strafe, forward).normalized().rotate(mc.player.getYRot() * Mth.DEG_TO_RAD);
     }
 
-    public static boolean isMoving() {
+    public boolean isMoving() {
         return getPlayerInput().length() >= 1e-4;
     }
 
-    public static double getJumpPower(double scale) {
+    public double getJumpPower(double scale) {
         assert mc.player != null;
         return (float) (mc.player.getAttributeValue(Attributes.JUMP_STRENGTH)
                 * mc.player.getBlockJumpFactor()
@@ -79,16 +77,26 @@ public class PlayerUtil {
                 * scale;
     }
 
-    public static boolean isUsingItemServerSide() {
+    public boolean isUsingItemServerSide() {
         return true;
     }
 
-    public static double getBaseMovementSpeed() {
+    public double getBaseMovementSpeed() {
         assert mc.player != null;
         double base = mc.player.isSprinting() ? 0.2873 : 0.215859;
         if (mc.player.hasEffect(MobEffects.SPEED)) {
             base += 0.1 * (Objects.requireNonNull(mc.player.getEffect(MobEffects.SPEED)).getAmplifier() + 1);
         }
         return base;
+    }
+
+    @EventHandler(1)
+    public static void onTick(PlayerTickedEvent e) {
+        assert mc.player != null;
+        if (mc.player.onGround()) {
+            fallDistance = 0;
+            lastOnGround = mc.player.position();
+        }
+        else if (mc.player.getKnownMovement().y < 0) fallDistance -= mc.player.getKnownMovement().y;
     }
 }

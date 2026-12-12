@@ -30,11 +30,15 @@ import io.github.floatingpointmc.client.nextgen.util.container.I18nString;
 import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.floatingpointmc.client.nextgen.util.player.InventoryUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.equipment.ArmorType;
 
 import java.util.HashMap;
@@ -79,6 +83,18 @@ public class InvManager extends Module {
         if (invOnly.getValue() && !invOpened) {
             return;
         }
+        ItemStack firstItem = mc.player.getInventory().getItem(0);
+        if (!firstItem.isEmpty()) {
+            if (firstItem.is(Items.COMPASS) && firstItem.getDisplayName().getString().equals("[Game Menu (Right Click)]")) {
+                return; // Lobby
+            }
+            if (firstItem.is(Items.BOW) && firstItem.getDisplayName().getString().equals("[Kit Selector (Right Click)]")) {
+                return; // Not start yet
+            }
+            if (firstItem.is(Items.COMPASS) && firstItem.getDisplayName().getString().equals("[Teleporter (Right Click)]")) {
+                return; // Died, u noob
+            }
+        }
         action:
         {
             if (timer.isComplete(delay.getValue().longValue())) {
@@ -98,6 +114,7 @@ public class InvManager extends Module {
                         ArmorType type = InventoryUtil.getArmorType(stack);
                         if (type == null) continue;
                         double value = InventoryUtil.getArmorReduction(type, stack);
+                        if (i < 9) i += 36;
                         if (value > maxArmor.get(type).armor) maxArmor.put(type, new ArmorItem(value, i));
                     }
                     for (ArmorType type : ArmorType.values()) {
@@ -105,7 +122,7 @@ public class InvManager extends Module {
                         int slot = type.getSlot().getIndex(36);
                         if (maxArmor.get(type).slotIndex != -1 && maxArmor.get(type).slotIndex != slot) {
                             if (!mc.player.getInventory().getItem(slot).isEmpty()) {
-                                mc.gameMode.handleContainerInput(0, slot, 0, ContainerInput.QUICK_MOVE, mc.player);
+                                mc.gameMode.handleContainerInput(0, 44 - slot, 0, ContainerInput.QUICK_MOVE, mc.player);
                                 if (delay.getValue() != 0) {
                                     timer.reset();
                                     break action;
@@ -132,10 +149,10 @@ public class InvManager extends Module {
                         case 2 -> InventoryUtil.findBestAxe();
                         case 3 -> InventoryUtil.findBestPickaxe();
                         case 4 -> InventoryUtil.findBestShovel();
-                        case 5 -> InventoryUtil.findBlockSlot();
-                        case 6 -> InventoryUtil.findFoodSlot();
-                        case 7 -> InventoryUtil.findPotionSlot();
-                        case 8 -> InventoryUtil.findThrowableSlot();
+                        case 5 -> InventoryUtil.isInvalidBlock(mc.player.getInventory().getItem(j)) ? InventoryUtil.findBlockSlot() : j;
+                        case 6 -> InventoryUtil.isInvalidFood(mc.player.getInventory().getItem(j)) ? InventoryUtil.findFoodSlot() : j;
+                        case 7 -> InventoryUtil.isInvalidPotion(mc.player.getInventory().getItem(j)) ? InventoryUtil.findPotionSlot() : j;
+                        case 8 -> InventoryUtil.isInvalidThrowable(mc.player.getInventory().getItem(j)) ? InventoryUtil.findThrowableSlot() : j;
                         default -> throw new IllegalStateException("Unexpected value: " + i.getValue());
                     };
                     if (j != bestSlot && bestSlot != -1) {

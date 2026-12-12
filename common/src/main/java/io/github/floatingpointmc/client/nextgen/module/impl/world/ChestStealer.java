@@ -26,6 +26,7 @@ import io.github.floatingpointmc.client.nextgen.module.argument.impl.RangeSlider
 import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
 
@@ -47,8 +48,9 @@ public class ChestStealer extends Module {
     @EventHandler
     public void onTick(TickEvent e) {
         if (mc.player == null || mc.gameMode == null) return;
-        if (mc.gui.screen() instanceof ContainerScreen && mc.player.containerMenu instanceof ChestMenu menu) {
+        if (mc.gui.screen() instanceof ContainerScreen screen && mc.player.containerMenu instanceof ChestMenu menu) {
             if (menu.containerId != containerId) slot = 0;
+            if (!screen.getTitle().getString().equals(Component.translatable("block.minecraft.chest").getString())) return;
             containerId = menu.containerId;
             if (clickTimer.isComplete(delay.getValue().longValue())) {
                 int size = menu.getRowCount() * 9;
