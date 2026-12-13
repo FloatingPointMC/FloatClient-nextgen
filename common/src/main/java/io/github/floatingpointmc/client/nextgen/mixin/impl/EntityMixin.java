@@ -18,6 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
+import com.llamalad7.mixinextras.sugar.Local;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.MoveRelativeEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.StepEvent;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
@@ -30,11 +31,10 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Redirect;
 
 import java.util.List;
 
@@ -110,55 +110,18 @@ public abstract class EntityMixin {
         return moveRelativeEvent.yaw;
     }
 
-    // @ModifyVariable(method = "collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;", at = @At(value = "STORE", ordinal = 0), name = "distanceToGround")
-    // private double captureDistanceToGround(double distanceToGround) {
-    //     this.lastDistanceToGround = distanceToGround;
-    //     return distanceToGround;
-    // }
+    @Redirect(method = "collide", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;horizontalDistanceSqr()D", ordinal = 0))
+    private double onStep(Vec3 stepFromGround, @Local(name = "movementStep") Vec3 movementStep, @Local(name = "aabb") AABB aabb, @Local(name = "groundedAABB") AABB groundedAABB) {
+        double sqr = stepFromGround.horizontalDistanceSqr();
+        if (sqr >= movementStep.horizontalDistanceSqr()) return sqr;
+        double distanceToGround = aabb.minY - groundedAABB.minY;
 
-    // @Inject(method = "collide", at = @At(value = "RETURN", ordinal = 0), cancellable = true)
-    // private void collide(Vec3 movement, CallbackInfoReturnable<Vec3> cir) {
-    //     StepEvent stepEvent = new StepEvent(lastDistanceToGround);
-    //     StandaloneEventAPI.getApi().call(stepEvent);
-    //     if (stepEvent.canceled) cir.cancel();
-    // }
+        StepEvent stepEvent = new StepEvent(distanceToGround);
+        StandaloneEventAPI.getApi().call(stepEvent);
 
-    /**
-     * @author FloatingPoint-MC
-     * @reason Inject StepEvent
-     */
-    @Overwrite
-    private Vec3 collide(Vec3 movement) {
-        AABB aabb = bb;
-        List<VoxelShape> entityColliders = this.level.getEntityCollisions((Entity) (Object) this, aabb.expandTowards(movement).expandTowards(0.0F, this.maxUpStep(), 0.0F));
-        Vec3 movementStep = movement.lengthSqr() == (double) 0.0F ? movement : collideBoundingBox((Entity) (Object) this, movement, aabb, this.level, entityColliders);
-        boolean xCollision = movement.x != movementStep.x;
-        boolean yCollision = movement.y != movementStep.y;
-        boolean zCollision = movement.z != movementStep.z;
-        boolean onGroundAfterCollision = yCollision && movement.y < (double) 0.0F;
-        if (this.maxUpStep() > 0.0F && (onGroundAfterCollision || this.onGround()) && (xCollision || zCollision)) {
-            AABB groundedAABB = onGroundAfterCollision ? aabb.move(0.0F, movementStep.y, 0.0F) : aabb;
-            AABB stepUpAABB = groundedAABB.expandTowards(movement.x, this.maxUpStep(), movement.z);
-            if (!onGroundAfterCollision) {
-                stepUpAABB = stepUpAABB.expandTowards(0.0F, -1.0E-5F, 0.0F);
-            }
-
-            List<VoxelShape> colliders = collectCollidersIgnoringWorldBorder((Entity) (Object) this, this.level, entityColliders, stepUpAABB);
-            float stepHeightToSkip = (float) movementStep.y;
-            float[] candidateStepUpHeights = collectCandidateStepUpHeights(groundedAABB, colliders, this.maxUpStep(), stepHeightToSkip);
-
-            for (float candidateStepUpHeight : candidateStepUpHeights) {
-                Vec3 stepFromGround = collideWithShapes(new Vec3(movement.x, candidateStepUpHeight, movement.z), groundedAABB, colliders);
-                if (stepFromGround.horizontalDistanceSqr() > movementStep.horizontalDistanceSqr()) {
-                    double distanceToGround = aabb.minY - groundedAABB.minY;
-                    StepEvent stepEvent = new StepEvent(distanceToGround);
-                    StandaloneEventAPI.getApi().call(stepEvent);
-                    if (stepEvent.canceled) continue;
-                    return stepFromGround.subtract(0.0F, distanceToGround, 0.0F);
-                }
-            }
+        if (stepEvent.canceled) {
+            return -1;
         }
-
-        return movementStep;
+        return sqr;
     }
 }

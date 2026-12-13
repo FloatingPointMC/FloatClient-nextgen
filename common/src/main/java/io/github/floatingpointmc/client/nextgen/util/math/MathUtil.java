@@ -29,8 +29,20 @@ public class MathUtil {
         return min + (Math.random() * (max - min));
     }
 
-    public static Double interpolate(final double oldValue, final double newValue, final double interpolationValue) {
-        return oldValue + (newValue - oldValue) * interpolationValue;
+    public static int interpolate(final int oldValue, final int newValue, final float interpolationValue) {
+        return (int) (oldValue + (newValue - oldValue) * interpolationValue);
+    }
+
+    public static Color interpolate(final Color oldValue, final Color newValue, final float interpolationValue) {
+        int oldR = oldValue.getRed();
+        int oldG = oldValue.getGreen();
+        int oldB = oldValue.getBlue();
+        int oldA = oldValue.getAlpha();
+        int newR = newValue.getRed();
+        int newG = newValue.getGreen();
+        int newB = newValue.getBlue();
+        int newA = newValue.getAlpha();
+        return new Color(interpolate(oldR, newR, interpolationValue), interpolate(oldG, newG, interpolationValue), interpolate(oldB, newB, interpolationValue), interpolate(oldA, newA, interpolationValue));
     }
 
     public static int reAlpha(int color, int alpha) {

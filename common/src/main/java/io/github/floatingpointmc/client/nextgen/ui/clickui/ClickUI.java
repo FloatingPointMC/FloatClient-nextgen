@@ -69,7 +69,6 @@ public final class ClickUI extends Screen {
 
     @Override
     public void extractRenderState(@NotNull GuiGraphicsExtractor graphics) {
-        var minecraft = Minecraft.getInstance();
         int mouseX = (int) minecraft.mouseHandler.getScaledXPos(minecraft.getWindow());
         int mouseY = (int) minecraft.mouseHandler.getScaledYPos(minecraft.getWindow());
         int background = MathUtil.reAlpha(0xFF100F16, (int) (alphaAnimation.calculate() * 0.52f));

@@ -19,17 +19,27 @@
 package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
 import io.github.floatingpointmc.client.nextgen.module.impl.movement.InvMove;
+import io.github.floatingpointmc.client.nextgen.ui.mainmenu.FloatTitleScreen;
 import io.github.floatingpointmc.client.nextgen.util.io.KeyboardUtil;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(Gui.class)
 public class GuiMixin {
+    @ModifyVariable(method = "setScreen", argsOnly = true, at = @At("HEAD"), name = "newScreen")
+    private Screen onScreenSet(Screen newScreen) {
+        if (newScreen instanceof TitleScreen titleScreen) return new FloatTitleScreen(titleScreen.fading);
+        return newScreen;
+    }
+
     @Redirect(method = "setScreen", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;releaseAll()V"))
     private void releaseAll() {
         if (InvMove.enabled && Minecraft.getInstance().level != null && Minecraft.getInstance().gui.screen() != null && !(Minecraft.getInstance().gui.screen() instanceof ChatScreen))  {

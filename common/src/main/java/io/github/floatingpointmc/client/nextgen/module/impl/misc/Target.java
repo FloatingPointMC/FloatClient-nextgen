@@ -50,10 +50,22 @@ public class Target extends Module {
         if (entity instanceof LivingEntity living) {
             if (!living.isAlive()) return true;
             if (living.getActiveEffects().stream().anyMatch(e -> e.is(MobEffects.INVISIBILITY)) && !invisible.getValue()) return true;
-            if (living instanceof Player p) return !player.getValue() || AntiBot.shouldNotAttack(p);
-            if (living instanceof Mob) return !mob.getValue();
-            if (living instanceof Animal) return !animal.getValue();
-            if (living instanceof Villager) return !villager.getValue();
+            switch (living) {
+                case Player p -> {
+                    return !player.getValue() || AntiBot.shouldNotAttack(p);
+                }
+                case Animal _ -> {
+                    return !animal.getValue();
+                }
+                case Villager _ -> {
+                    return !villager.getValue();
+                }
+                case Mob _ -> {
+                    return !mob.getValue();
+                }
+                default -> {
+                }
+            }
         }
         if (entity instanceof Fireball) return !fireball.getValue();
         return true;

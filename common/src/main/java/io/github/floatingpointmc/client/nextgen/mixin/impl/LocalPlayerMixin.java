@@ -30,23 +30,22 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(LocalPlayer.class)
+@Mixin(value = LocalPlayer.class, priority = 999)
 public abstract class LocalPlayerMixin extends AbstractClientPlayerMixin {
     @Shadow
     @Final
@@ -88,55 +87,61 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayerMixin {
 
     @Shadow
     private boolean autoJumpEnabled;
+    @Unique
+    private PreMotionEvent floatclient_nextgen$latestPreMotionEvent;
 
-    /**
-     * @author FloatingPoint-MC
-     * @reason Injecting {@code PreMotionEvent}
-     */
-    @Overwrite
-    public void sendPosition() {
-        this.sendIsSprintingIfNeeded();
-        if (this.isControlledCamera()) {
-            Vec3 position = position();
-            PreMotionEvent event = new PreMotionEvent(position.x, position.y, position.z, getYRot(), getXRot(), onGround(), horizontalCollision);
-            StandaloneEventAPI.getApi().call(event);
-            if (event.canceled) return;
-            Vec3 newPosition = new Vec3(event.x, event.y, event.z);
-            double deltaX = event.x - xLast;
-            double deltaY = event.y - yLast;
-            double deltaZ = event.z - zLast;
-            double deltaYRot = event.yaw - yRotLast;
-            double deltaXRot = event.pitch - xRotLast;
-            ++positionReminder;
-            boolean move = Mth.lengthSquared(deltaX, deltaY, deltaZ) > Mth.square(2.0E-4) || positionReminder >= 20;
-            boolean rot = deltaYRot != (double) 0.0F || deltaXRot != (double) 0.0F;
-            if (move && rot) {
-                connection.send(new ServerboundMovePlayerPacket.PosRot(newPosition, event.yaw, event.pitch, event.onGround, event.horizontalCollision));
-            } else if (move) {
-                connection.send(new ServerboundMovePlayerPacket.Pos(newPosition, event.onGround, event.horizontalCollision));
-            } else if (rot) {
-                connection.send(new ServerboundMovePlayerPacket.Rot(event.yaw, event.pitch, event.onGround, event.horizontalCollision));
-            } else if (lastOnGround != event.onGround || lastHorizontalCollision != event.horizontalCollision) {
-                connection.send(new ServerboundMovePlayerPacket.StatusOnly(event.onGround, event.horizontalCollision));
-            }
+    @Inject(method = "sendPosition", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getX()D", ordinal = 0), cancellable = true)
+    private void onSendingPosition(CallbackInfo ci) {
+        Vec3 position = position();
+        PreMotionEvent pre = new PreMotionEvent(position.x, position.y, position.z, getYRot(), getXRot(), onGround(), horizontalCollision);
+        StandaloneEventAPI.getApi().call(pre);
+        if (pre.canceled) ci.cancel();
+        else floatclient_nextgen$latestPreMotionEvent = pre;
+    }
 
-            if (move) {
-                xLast = event.x;
-                yLast = event.y;
-                zLast = event.z;
-                positionReminder = 0;
-            }
+    @Redirect(method = "sendPosition", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getX()D"))
+    private double overrideX(LocalPlayer instance) {
+        return floatclient_nextgen$latestPreMotionEvent.x;
+    }
 
-            if (rot) {
-                yRotLast = event.yaw;
-                xRotLast = event.pitch;
-            }
+    @Redirect(method = "sendPosition", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getY()D"))
+    private double overrideY(LocalPlayer instance) {
+        return floatclient_nextgen$latestPreMotionEvent.y;
+    }
 
-            lastOnGround = event.onGround;
-            lastHorizontalCollision = event.horizontalCollision;
-            autoJumpEnabled = minecraft.options.autoJump().get();
-            StandaloneEventAPI.getApi().call(new PostMotionEvent());
-        }
+    @Redirect(method = "sendPosition", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getZ()D"))
+    private double overrideZ(LocalPlayer instance) {
+        return floatclient_nextgen$latestPreMotionEvent.z;
+    }
+
+    @Redirect(method = "sendPosition", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getYRot()F"))
+    private float overrideYaw(LocalPlayer instance) {
+        return floatclient_nextgen$latestPreMotionEvent.yaw;
+    }
+
+    @Redirect(method = "sendPosition", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getXRot()F"))
+    private float overridePitch(LocalPlayer instance) {
+        return floatclient_nextgen$latestPreMotionEvent.pitch;
+    }
+
+    @Redirect(method = "sendPosition", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;onGround()Z"))
+    private boolean overrideOnGround(LocalPlayer instance) {
+        return floatclient_nextgen$latestPreMotionEvent.onGround;
+    }
+
+    @Redirect(method = "sendPosition", at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;horizontalCollision:Z", opcode = org.objectweb.asm.Opcodes.GETFIELD))
+    private boolean overrideHorizontalCollision(LocalPlayer instance) {
+        return floatclient_nextgen$latestPreMotionEvent.horizontalCollision;
+    }
+
+    @Redirect(method = "sendPosition", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;position()Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 overridePosition(LocalPlayer instance) {
+        return new Vec3(floatclient_nextgen$latestPreMotionEvent.x, floatclient_nextgen$latestPreMotionEvent.y, floatclient_nextgen$latestPreMotionEvent.z);
+    }
+
+    @Inject(method = "sendPosition", at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;autoJumpEnabled:Z", opcode = org.objectweb.asm.Opcodes.PUTFIELD, shift = At.Shift.AFTER))
+    private void onPostMotion(CallbackInfo ci) {
+        StandaloneEventAPI.getApi().call(new PostMotionEvent());
     }
 
     @Redirect(method = "move", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/AbstractClientPlayer;move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V"))
