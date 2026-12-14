@@ -1,8 +1,11 @@
 package io.github.floatingpointmc.client.nextgen;
 
+import io.github.floatingpointmc.client.nextgen.viaversion.ViaVersionSupport;
 import net.minecraft.client.KeyMapping;
 import org.jetbrains.annotations.NotNull;
 
 public interface IFloat {
-    KeyMapping applyKeyMapping(@NotNull KeyMapping keyMapping);
+    @NotNull KeyMapping applyKeyMapping(@NotNull KeyMapping keyMapping);
+
+    @NotNull ViaVersionSupport getViaVersionAccessor();
 }

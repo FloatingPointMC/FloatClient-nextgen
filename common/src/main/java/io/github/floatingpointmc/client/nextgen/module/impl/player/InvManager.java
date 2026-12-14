@@ -22,10 +22,7 @@ import io.github.floatingpointmc.client.nextgen.event.impl.client.PacketSendEven
 import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
-import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
-import io.github.floatingpointmc.client.nextgen.module.argument.impl.I18nReorderableList;
-import io.github.floatingpointmc.client.nextgen.module.argument.impl.RangeSlider;
-import io.github.floatingpointmc.client.nextgen.module.argument.impl.ReorderableList;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.*;
 import io.github.floatingpointmc.client.nextgen.util.container.I18nString;
 import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.floatingpointmc.client.nextgen.util.player.InventoryUtil;
@@ -57,13 +54,14 @@ public class InvManager extends Module {
             ReorderableList.Element.of(new I18nString("inventory.potion"), true),
             ReorderableList.Element.of(new I18nString("inventory.throwable"), true)
     ), sorting::getValue);
+    private final Slider maxBlocks = new Slider("maxblocks", 64, 64, 1024, 64);
     private final HashMap<ArmorType, ArmorItem> maxArmor = new HashMap<>();
     private final Timer timer = new Timer();
     private boolean invOpened;
 
     public InvManager() {
         super("invmanager", Category.PLAYER);
-        addArguments(delay, autoArmor, invOnly, sorting, hotbarOrder);
+        addArguments(delay, autoArmor, invOnly, sorting, hotbarOrder, maxBlocks);
     }
 
     @Override
@@ -120,7 +118,7 @@ public class InvManager extends Module {
                         int slot = type.getSlot().getIndex(36);
                         if (maxArmor.get(type).slotIndex != -1 && maxArmor.get(type).slotIndex != slot) {
                             if (!mc.player.getInventory().getItem(slot).isEmpty()) {
-                                mc.gameMode.handleContainerInput(0, 44 - slot, 0, ContainerInput.QUICK_MOVE, mc.player);
+                                mc.gameMode.handleContainerInput(0, 44 - slot, 0, ContainerInput.THROW, mc.player);
                                 if (delay.getValue() != 0) {
                                     timer.reset();
                                     break action;
@@ -136,43 +134,55 @@ public class InvManager extends Module {
                 }
                 // Best armors have been equipped.
                 int j = 0;
-                for (ReorderableList.Element<Integer> i : hotbarOrder.getValue()) {
-                    if (!i.isEnabled()) {
+                if (sorting.getValue()) {
+                    for (ReorderableList.Element<Integer> i : hotbarOrder.getValue()) {
+                        if (!i.isEnabled()) {
+                            j++;
+                            continue;
+                        }
+                        int bestSlot = switch (i.getValue()) {
+                            case 0 -> InventoryUtil.findBestSword(j);
+                            case 1 -> InventoryUtil.findBestBow(j);
+                            case 2 -> InventoryUtil.findBestAxe(j);
+                            case 3 -> InventoryUtil.findBestPickaxe(j);
+                            case 4 -> InventoryUtil.findBestShovel(j);
+                            case 5 ->
+                                    InventoryUtil.isInvalidBlock(mc.player.getInventory().getItem(j)) ? InventoryUtil.findBlockSlot() : j;
+                            case 6 ->
+                                    InventoryUtil.isInvalidFood(mc.player.getInventory().getItem(j)) ? InventoryUtil.findFoodSlot() : j;
+                            case 7 ->
+                                    InventoryUtil.isInvalidPotion(mc.player.getInventory().getItem(j)) ? InventoryUtil.findPotionSlot() : j;
+                            case 8 ->
+                                    InventoryUtil.isInvalidThrowable(mc.player.getInventory().getItem(j)) ? InventoryUtil.findThrowableSlot() : j;
+                            default -> throw new IllegalStateException("Unexpected value: " + i.getValue());
+                        };
+                        if (j != bestSlot && bestSlot != -1) {
+                            if (bestSlot < 9) {
+                                bestSlot += 36;
+                            }
+                            mc.gameMode.handleContainerInput(0, bestSlot, j, ContainerInput.SWAP, mc.player);
+                            if (delay.getValue() != 0) {
+                                timer.reset();
+                                break action;
+                            }
+                        }
                         j++;
-                        continue;
                     }
-                    int bestSlot = switch (i.getValue()) {
-                        case 0 -> InventoryUtil.findBestSword();
-                        case 1 -> InventoryUtil.findBestBow();
-                        case 2 -> InventoryUtil.findBestAxe();
-                        case 3 -> InventoryUtil.findBestPickaxe();
-                        case 4 -> InventoryUtil.findBestShovel();
-                        case 5 -> InventoryUtil.isInvalidBlock(mc.player.getInventory().getItem(j)) ? InventoryUtil.findBlockSlot() : j;
-                        case 6 -> InventoryUtil.isInvalidFood(mc.player.getInventory().getItem(j)) ? InventoryUtil.findFoodSlot() : j;
-                        case 7 -> InventoryUtil.isInvalidPotion(mc.player.getInventory().getItem(j)) ? InventoryUtil.findPotionSlot() : j;
-                        case 8 -> InventoryUtil.isInvalidThrowable(mc.player.getInventory().getItem(j)) ? InventoryUtil.findThrowableSlot() : j;
-                        default -> throw new IllegalStateException("Unexpected value: " + i.getValue());
-                    };
-                    if (j != bestSlot && bestSlot != -1) {
-                        if (bestSlot < 9) {
-                            bestSlot += 36;
-                        }
-                        mc.gameMode.handleContainerInput(0, bestSlot, j, ContainerInput.SWAP, mc.player);
-                        if (delay.getValue() != 0) {
-                            timer.reset();
-                            break action;
-                        }
-                    }
-                    j++;
                 }
+                int blockCounts = 0;
                 for (int i = 0; i < 36; i++) {
                     ItemStack stack = mc.player.getInventory().getItem(i);
-                    if (InventoryUtil.isSword(stack) && i == InventoryUtil.findBestSword()) continue;
-                    if (InventoryUtil.isBow(stack) && i == InventoryUtil.findBestBow()) continue;
-                    if (InventoryUtil.isAxe(stack) && i == InventoryUtil.findBestAxe()) continue;
-                    if (InventoryUtil.isPickaxe(stack) && i == InventoryUtil.findBestPickaxe()) continue;
-                    if (InventoryUtil.isShovel(stack) && i == InventoryUtil.findBestShovel()) continue;
-                    if (InventoryUtil.garbage(stack)) {
+                    if (InventoryUtil.isSword(stack) && i == InventoryUtil.findBestSword(-1)) continue;
+                    if (InventoryUtil.isBow(stack) && i == InventoryUtil.findBestBow(-1)) continue;
+                    if (InventoryUtil.isAxe(stack) && i == InventoryUtil.findBestAxe(-1)) continue;
+                    if (InventoryUtil.isPickaxe(stack) && i == InventoryUtil.findBestPickaxe(-1)) continue;
+                    if (InventoryUtil.isShovel(stack) && i == InventoryUtil.findBestShovel(-1)) continue;
+                    boolean garbage = InventoryUtil.garbage(stack);
+                    if (!InventoryUtil.isInvalidBlock(stack)) {
+                        if (blockCounts > maxBlocks.getValue()) garbage = true;
+                        blockCounts += stack.getCount();
+                    }
+                    if (garbage) {
                         if (i < 9) {
                             i += 36;
                         }

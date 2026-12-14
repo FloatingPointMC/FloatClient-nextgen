@@ -18,6 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.module.impl.world;
 
+import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyboardInputEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
@@ -200,7 +201,7 @@ public class Scaffold extends Module {
                 if (!heldItem.isEmpty() && (heldItem.getCount() != oldCount || mc.player.hasInfiniteMaterials())) {
                     mc.player.itemUsed(hand);
                 }
-            }
+            } else FloatClientNextgen.client.getViaVersionAccessor().sendUsingSwingPacket();
         }
         if (picker.isCurrent("spoof")) {
             if (slot != oldSlot && slot != 40) {

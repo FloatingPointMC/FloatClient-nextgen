@@ -18,9 +18,11 @@
 
 package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
+import com.mojang.authlib.services.ProfileResult;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.FloatMetadataResources;
+import io.github.floatingpointmc.client.nextgen.account.UserWrapper;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.Animation;
@@ -29,11 +31,14 @@ import io.github.floatingpointmc.client.nextgen.util.player.InteractionUtil;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.User;
+import net.minecraft.client.main.GameConfig;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.packs.PackMetadataResources;
 import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -41,6 +46,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.concurrent.CompletableFuture;
 
 @Mixin(Minecraft.class)
 public class MinecraftMixin {
@@ -74,6 +81,27 @@ public class MinecraftMixin {
     @ModifyArg(method = "<init>", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/platform/Window;setIcon(Lnet/minecraft/server/packs/PackMetadataResources;Lcom/mojang/blaze3d/platform/IconSet;)V"), index = 0)
     private PackMetadataResources onIcon(PackMetadataResources resources) {
         return new FloatMetadataResources();
+    }
+
+    @Redirect(method = "<init>", at = @At(value = "FIELD", target = "Lnet/minecraft/client/main/GameConfig$UserData;user:Lnet/minecraft/client/User;", opcode = Opcodes.GETFIELD))
+    private User wrapUser(GameConfig.UserData instance) {
+        UserWrapper.set(instance.user);
+        return new UserWrapper();
+    }
+
+    @Redirect(method = "isNameBanned", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;profileFuture:Ljava/util/concurrent/CompletableFuture;", opcode = Opcodes.GETFIELD))
+    private CompletableFuture<ProfileResult> isNameBanned(Minecraft mc) {
+        return UserWrapper.getProfileFuture();
+    }
+
+    @Redirect(method = "getProfileResult", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;profileFuture:Ljava/util/concurrent/CompletableFuture;", opcode = Opcodes.GETFIELD))
+    private CompletableFuture<ProfileResult> getProfileResult(Minecraft mc) {
+        return UserWrapper.getProfileFuture();
+    }
+
+    @Redirect(method = "getGameProfile", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;profileFuture:Ljava/util/concurrent/CompletableFuture;", opcode = Opcodes.GETFIELD))
+    private CompletableFuture<ProfileResult> getGameProfile(Minecraft mc) {
+        return UserWrapper.getProfileFuture();
     }
 
     @ModifyArg(method = "createTitle", at = @At(value = "INVOKE", target = "Ljava/lang/StringBuilder;<init>(Ljava/lang/String;)V"))

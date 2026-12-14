@@ -33,10 +33,17 @@ subprojects {
         // See https://docs.gradle.org/current/userguide/declaring_repositories.html
         // for more information about repositories.
         mavenLocal()
+
+        maven {
+            name = "viaversion"
+            url = uri("https://repo.viaversion.com/everything")
+        }
     }
 
     dependencies {
         add("minecraft", "net.minecraft:minecraft:${rootProject.property("minecraft_version")}")
+        add("compileOnly", "org.projectlombok:lombok:1.18.46")
+        add("annotationProcessor", "org.projectlombok:lombok:1.18.46")
     }
 
     configure<JavaPluginExtension> {

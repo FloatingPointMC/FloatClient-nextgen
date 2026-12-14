@@ -41,8 +41,8 @@ public final class FloatClientNextgen {
     public static final String EDITION = "Nextgen-";
     public static final String VERSION = "0.0.3-SNAPSHOT";
     public static final String MOD_ID = "floatclient_nextgen";
+    public static IFloat client;
     private static final KeyMapping.Category KEY_MAPPING_CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "custom_category"));
-    private static IFloat client;
     private static boolean initialized = false;
 
     public static void init(@NotNull IFloat client) {

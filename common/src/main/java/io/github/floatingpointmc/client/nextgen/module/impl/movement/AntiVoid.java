@@ -21,6 +21,7 @@ package io.github.floatingpointmc.client.nextgen.module.impl.movement;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
 import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
@@ -28,6 +29,7 @@ import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public class AntiVoid extends Module {
     private final SelectionList mode = new SelectionList("mode", "vanilla", "vanilla", "ncp");
@@ -36,6 +38,11 @@ public class AntiVoid extends Module {
     public AntiVoid() {
         super("antivoid", Category.MOVEMENT);
         addArguments(mode, threshold);
+    }
+
+    @Override
+    public @Nullable Argument<?> getSuffix() {
+        return mode;
     }
 
     @EventHandler
@@ -50,4 +57,6 @@ public class AntiVoid extends Module {
             }
         }
     }
+
+
 }

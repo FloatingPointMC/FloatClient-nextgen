@@ -1,5 +1,6 @@
 package io.github.floatingpointmc.client.nextgen.module.impl.combat;
 
+import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
@@ -58,7 +59,7 @@ public class KillAura extends Module {
 
     public KillAura() {
         super("killaura", Category.COMBAT);
-        addArguments(mode, range, cooldown, aps, autoBlocking, blockingRange, rotation, rotationSpeed, raytrace);
+        addArguments(mode, priority, range, cooldown, aps, autoBlocking, blockingRange, rotation, rotationSpeed, raytrace);
     }
 
     @Override
@@ -190,10 +191,16 @@ public class KillAura extends Module {
                 suspendedAttack = false;
                 if (Criticals.enabled) Criticals.crit();
                 mc.player.connection.send(new ServerboundAttackPacket(entity.getId()));
-                mc.player.attack(entity);
                 InteractionHand hand = getHand();
-                mc.player.swing(hand, mc.player.getItemInHand(hand).getAttackAnimation(), false);
-                mc.player.connection.send(ServerboundPunchPacket.INSTANCE);
+                if (FloatClientNextgen.client.getViaVersionAccessor().isLegacySwing()) {
+                    mc.player.swing(hand, mc.player.getItemInHand(hand).getAttackAnimation(), false);
+                    mc.player.connection.send(ServerboundPunchPacket.INSTANCE);
+                }
+                mc.player.attack(entity);
+                if (!FloatClientNextgen.client.getViaVersionAccessor().isLegacySwing()) {
+                    mc.player.swing(hand, mc.player.getItemInHand(hand).getAttackAnimation(), false);
+                    mc.player.connection.send(ServerboundPunchPacket.INSTANCE);
+                }
                 if (!autoBlocking.isCurrent("off") || mc.player.isUsingItem()) {
                     if (blockingHand != null) {
                         tryBlocking(target, blockingHand);

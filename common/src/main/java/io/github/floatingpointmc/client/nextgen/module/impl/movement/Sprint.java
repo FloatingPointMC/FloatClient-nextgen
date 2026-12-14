@@ -18,7 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.module.impl.movement;
 
-import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.util.player.SprintUtil;
@@ -30,7 +30,7 @@ public class Sprint extends Module {
     }
 
     @EventHandler
-    public void onTicked(PlayerTickedEvent e) {
+    public void onTicked(TickEvent e) {
         SprintUtil.trySprinting();
     }
 }

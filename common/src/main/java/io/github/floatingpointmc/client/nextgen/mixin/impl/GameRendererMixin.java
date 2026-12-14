@@ -34,7 +34,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
-    @Inject(method = "render3dHud", at = @At("HEAD"))
+    @Inject(method = "render3dHud", at = @At("RETURN"))
     private void onRender3D(CameraRenderState cameraState, PlayerRenderState playerState, OptionsRenderState optionsState, boolean consistentDepthRequired, CallbackInfo ci) {
         StandaloneEventAPI.getApi().call(new Render3DEvent());
     }

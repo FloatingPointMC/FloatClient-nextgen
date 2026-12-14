@@ -40,13 +40,8 @@ loom {
 
 dependencies {
     implementation("net.fabricmc:fabric-loader:${rootProject.property("fabric_loader_version")}")
-
-    // Fabric API. This is technically optional, but you probably want it anyway.
     implementation("net.fabricmc.fabric-api:fabric-api:${rootProject.property("fabric_api_version")}")
-
-    // Architectury API. This is optional, and you can comment it out if you don't need it.
-    // implementation("dev.architectury:architectury-fabric:${rootProject.property("architectury_api_version")}")
-
+    compileOnly("com.viaversion:viafabricplus-api:5.2.0")
     add("common", project(":common"))
     add("common", project(mapOf("path" to ":common", "configuration" to "standaloneEventRuntime")))
     add("shadowBundle", project(mapOf("path" to ":common", "configuration" to "transformProductionFabric")))

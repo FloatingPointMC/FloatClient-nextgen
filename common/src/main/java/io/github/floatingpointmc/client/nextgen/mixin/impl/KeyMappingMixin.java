@@ -20,7 +20,9 @@ package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.floatingpointmc.client.nextgen.util.io.KeyboardUtil;
+import io.github.floatingpointmc.client.nextgen.util.player.SprintUtil;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -45,8 +47,9 @@ public class KeyMappingMixin {
         KeyboardUtil.KEY_BUFFER.add(key);
     }
 
+    @SuppressWarnings("all")
     @Redirect(method = "isDown", at = @At(value = "FIELD", target = "Lnet/minecraft/client/KeyMapping;isDown:Z", opcode = Opcodes.GETFIELD))
     private boolean isDown(KeyMapping instance) {
-        return isDown || KeyboardUtil.consumeTickDown(key.getValue());
+        return isDown || KeyboardUtil.consumeTickDown(key.getValue()) || ((Object) this == Minecraft.getInstance().options.keySprint && SprintUtil.isClientSprinting());
     }
 }

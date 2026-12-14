@@ -80,6 +80,7 @@ public class ModuleRegistry {
                 new InvMove(),
                 new KeepSprint(),
                 new NoSlow(),
+                new Phase(),
                 new Speed(),
                 new Sprint(),
                 new Step(),
@@ -140,14 +141,14 @@ public class ModuleRegistry {
                     if (moduleJson.has("arguments") && moduleJson.get("arguments").isJsonObject()) {
                         JsonObject argumentsJson = moduleJson.getAsJsonObject("arguments");
                         for (Argument<?> argument : module.getArguments()) {
-                            if (argumentsJson.has(argument.identity) && argumentsJson.get(argument.identity).isJsonPrimitive()) {
-                                JsonPrimitive argumentJson = argumentsJson.getAsJsonPrimitive(argument.identity);
+                            if (argumentsJson.has(argument.identity)) {
+                                JsonElement argumentJson = argumentsJson.get(argument.identity);
                                 switch (argument) {
-                                    case CheckBox checkBox when argumentJson.isBoolean() ->
+                                    case CheckBox checkBox when argumentJson.isJsonPrimitive() && argumentJson.getAsJsonPrimitive().isBoolean() ->
                                             checkBox.setValue(argumentJson.getAsBoolean());
-                                    case Slider slider when argumentJson.isNumber() ->
+                                    case Slider slider when argumentJson.isJsonPrimitive() && argumentJson.getAsJsonPrimitive().isNumber() ->
                                             slider.setValue(argumentJson.getAsDouble());
-                                    case SelectionList selectionList when argumentJson.isString() ->
+                                    case SelectionList selectionList when argumentJson.isJsonPrimitive() && argumentJson.getAsJsonPrimitive().isString() ->
                                             selectionList.setValue(argumentJson.getAsString());
                                     case RangeSlider rangeSlider when argumentJson.isJsonArray() -> {
                                         JsonArray sliderArray = argumentJson.getAsJsonArray();
@@ -225,7 +226,7 @@ public class ModuleRegistry {
                 case RangeSlider rangeSlider -> {
                     JsonArray sliderArray = new JsonArray();
                     sliderArray.add(rangeSlider.getMinValue());
-                    sliderArray.add(rangeSlider.getMaximum());
+                    sliderArray.add(rangeSlider.getMaxValue());
                     argumentsJson.add(rangeSlider.identity, sliderArray);
                 }
                 case ReorderableList<?> reorderableList -> {

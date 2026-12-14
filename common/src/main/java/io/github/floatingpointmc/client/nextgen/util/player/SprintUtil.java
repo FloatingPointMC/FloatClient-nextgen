@@ -50,7 +50,7 @@ public class SprintUtil {
         stoppingSprinting = true;
     }
 
-    @EventHandler
+    @EventHandler(1)
     public static void onTick(TickEvent event) {
         clientSprinting = stoppingSprinting = false;
     }

@@ -24,7 +24,16 @@ import org.jetbrains.annotations.Nullable;
 import java.util.UUID;
 
 public record Account(@NotNull String username, @NotNull String accessToken, @NotNull UUID uuid,
-                      @Nullable String refreshToken, boolean offline) {
+                      @Nullable String refreshToken, boolean offline, long expiresAt) {
+    public Account(@NotNull String username, @NotNull String accessToken, @NotNull UUID uuid,
+                   @Nullable String refreshToken, boolean offline) {
+        this(username, accessToken, uuid, refreshToken, offline, 0);
+    }
+
+    public boolean needsRefresh() {
+        return !offline && (accessToken.isBlank() || System.currentTimeMillis() >= expiresAt);
+    }
+
     public Account(@NotNull String username, @NotNull String accessToken, @NotNull UUID uuid) {
         this(username, accessToken, uuid, true);
     }

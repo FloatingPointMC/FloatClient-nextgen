@@ -50,7 +50,7 @@ public class AccountButton extends AnimatedButton {
             animation = FunctionUtil.linear(animation.calculate(), 0, 100);
         }
         renderBackground(graphics, x - fontWidth - 32, y, fontWidth + 32, 28);
-        PlayerFaceExtractor.extractRenderState(graphics, mc.getSkinManager().createLookup(mc.getGameProfile(), false).get().body().texturePath(), (int) (x - fontWidth - 26), y + 4, 20, false, false, -1);
+        PlayerFaceExtractor.extractRenderState(graphics, mc.getSkinManager().createLookup(mc.getGameProfile(), false).get().body().texturePath(), (int) (x - fontWidth - 26), y + 4, 20, true, false, -1);
         FontRegistry.GEIST.drawString(graphics, mc.getUser().getName(), 6, x - fontWidth - 4, y + 6, Colors.EXTREME_LIGHT_THEME);
     }
 

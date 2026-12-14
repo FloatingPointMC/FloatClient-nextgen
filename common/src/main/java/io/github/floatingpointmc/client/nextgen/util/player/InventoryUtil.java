@@ -182,10 +182,17 @@ public class InventoryUtil {
         return null;
     }
 
-    public int findBestSword() {
+    public int findBestSword(int start) {
         assert mc.player != null;
         int res = -1;
         double currentDamage = 0;
+        if (start != -1) {
+            ItemStack stack = mc.player.getInventory().getItem(start);
+            if (isSword(stack)) {
+                currentDamage = getSwordDamage(stack);
+                res = start;
+            }
+        }
         for (int i = 0; i < 36; i++) {
             ItemStack stack = mc.player.getInventory().getItem(i);
             if (!isSword(stack)) continue;
@@ -198,10 +205,17 @@ public class InventoryUtil {
         return res;
     }
 
-    public int findBestPickaxe() {
+    public int findBestPickaxe(int start) {
         assert mc.player != null;
         int res = -1;
         double currentEfficiency = 0;
+        if (start != -1) {
+            ItemStack stack = mc.player.getInventory().getItem(start);
+            if (isPickaxe(stack)) {
+                currentEfficiency = getEfficiency(stack);
+                res = start;
+            }
+        }
         for (int i = 0; i < 36; i++) {
             ItemStack stack = mc.player.getInventory().getItem(i);
             if (!isPickaxe(stack)) continue;
@@ -214,10 +228,17 @@ public class InventoryUtil {
         return res;
     }
 
-    public int findBestShovel() {
+    public int findBestShovel(int start) {
         assert mc.player != null;
         int res = -1;
         double currentEfficiency = 0;
+        if (start != -1) {
+            ItemStack stack = mc.player.getInventory().getItem(start);
+            if (isShovel(stack)) {
+                currentEfficiency = getEfficiency(stack);
+                res = start;
+            }
+        }
         for (int i = 0; i < 36; i++) {
             ItemStack stack = mc.player.getInventory().getItem(i);
             if (!isShovel(stack)) continue;
@@ -230,10 +251,17 @@ public class InventoryUtil {
         return res;
     }
 
-    public int findBestAxe() {
+    public int findBestAxe(int start) {
         assert mc.player != null;
         int res = -1;
         double currentEfficiency = 0;
+        if (start != -1) {
+            ItemStack stack = mc.player.getInventory().getItem(start);
+            if (isAxe(stack)) {
+                currentEfficiency = getEfficiency(stack);
+                res = start;
+            }
+        }
         for (int i = 0; i < 36; i++) {
             ItemStack stack = mc.player.getInventory().getItem(i);
             if (!isAxe(stack)) continue;
@@ -246,10 +274,17 @@ public class InventoryUtil {
         return res;
     }
 
-    public int findBestBow() {
+    public int findBestBow(int start) {
         assert mc.player != null && mc.level != null;
         int res = -1;
         double currentPower = -1;
+        if (start != -1) {
+            ItemStack stack = mc.player.getInventory().getItem(start);
+            if (isBow(stack)) {
+                currentPower = EnchantmentHelper.getItemEnchantmentLevel(mc.level.registryAccess().getOrThrow(POWER), stack);
+                res = start;
+            }
+        }
         for (int i = 0; i < 36; i++) {
             ItemStack stack = mc.player.getInventory().getItem(i);
             if (!isBow(stack)) continue;

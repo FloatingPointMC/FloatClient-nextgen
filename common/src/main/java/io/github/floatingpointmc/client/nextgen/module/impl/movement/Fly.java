@@ -128,8 +128,9 @@ public class Fly extends Module {
                         case 0 -> e.setSpeed(moveSpeed = 0);
                         case 1 ->
                                 moveSpeed = (mc.player.hasEffect(MobEffects.SPEED) ? 1.26 : 2.15) * PlayerUtil.getBaseMovementSpeed();
-                        case 2 -> moveSpeed *= (mc.player.hasEffect(MobEffects.SPEED) ? 1.38 : 2.15);
-                        default -> moveSpeed -= moveSpeed / 159;
+                        case 2 -> moveSpeed *= 2.15;
+                        case 3 -> moveSpeed *= 0.99;
+                        default -> moveSpeed -= moveSpeed / 159.9;
                     }
                     if (mc.player.horizontalCollision) moveSpeed = 0.0;
                     moveSpeed = Math.max(moveSpeed, PlayerUtil.getBaseMovementSpeed());

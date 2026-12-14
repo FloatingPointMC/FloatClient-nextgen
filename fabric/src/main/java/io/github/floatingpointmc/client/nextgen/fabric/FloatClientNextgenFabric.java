@@ -18,7 +18,13 @@
 
 package io.github.floatingpointmc.client.nextgen.fabric;
 
+import com.viaversion.viafabricplus.ViaFabricPlus;
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import io.github.floatingpointmc.client.nextgen.IFloat;
+import io.github.floatingpointmc.client.nextgen.viaversion.EmptyAccessor;
+import io.github.floatingpointmc.client.nextgen.viaversion.FullAccessor;
+import io.github.floatingpointmc.client.nextgen.viaversion.ViaVersionSupport;
+import lombok.extern.log4j.Log4j2;
 import net.fabricmc.api.ModInitializer;
 
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
@@ -26,7 +32,10 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import org.jetbrains.annotations.NotNull;
 
+@Log4j2
 public final class FloatClientNextgenFabric implements ModInitializer, IFloat {
+    private @NotNull ViaVersionSupport accessor = new EmptyAccessor();
+
     @Override
     public void onInitialize() {
         // This code runs as soon as Minecraft is in a mod-load-ready state.
@@ -34,11 +43,27 @@ public final class FloatClientNextgenFabric implements ModInitializer, IFloat {
         // Proceed with mild caution.
 
         // Run our common setup.
+        try {
+            Class.forName("com.viaversion.viafabricplus.ViaFabricPlus");
+            log.info("Found ViaFabricPlus.");
+            accessor = new FullAccessor() {
+                @Override
+                public @NotNull ProtocolVersion getClientVersion() {
+                    return ViaFabricPlus.api().targetVersion();
+                }
+            };
+        } catch (ClassNotFoundException _) {
+        }
         FloatClientNextgen.init(this);
     }
 
     @Override
-    public KeyMapping applyKeyMapping(@NotNull KeyMapping keyMapping) {
+    public @NotNull KeyMapping applyKeyMapping(@NotNull KeyMapping keyMapping) {
         return KeyMappingHelper.registerKeyMapping(keyMapping);
+    }
+
+    @Override
+    public @NotNull ViaVersionSupport getViaVersionAccessor() {
+        return accessor;
     }
 }
