@@ -18,25 +18,30 @@
 
 package io.github.floatingpointmc.client.nextgen.module.impl.combat;
 
+import io.github.floatingpointmc.client.nextgen.event.impl.player.AttackEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
 import io.github.floatingpointmc.client.nextgen.module.impl.movement.Fly;
 import io.github.floatingpointmc.client.nextgen.module.impl.movement.Speed;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
 
 public class Criticals extends Module {
     private static final SelectionList mode = new SelectionList("mode", "packet", "packet", "minis");
+    private static final Slider hurtTime = new Slider("hurttime", 10, 1, 10, 1);
     private static final double[] mysteriousOffsets = new double[]{0.0042, 0.0011};
     public static boolean enabled;
 
     public Criticals() {
         super("criticals", Category.COMBAT);
-        addArguments(mode);
+        addArguments(mode, hurtTime);
     }
 
     @Override
@@ -55,11 +60,13 @@ public class Criticals extends Module {
     }
 
     @EventHandler
-    public void onAttack() {
-        crit();
+    public void onAttack(AttackEvent e) {
+        crit(e.target);
     }
 
-    public static void crit() {
+    public static void crit(Entity entity) {
+        if (!(entity instanceof LivingEntity living)) return;
+        if (living.hurtTime > hurtTime.getValue()) return;
         assert mc.player != null;
         switch (mode.getValue()) {
             case "packet" -> {

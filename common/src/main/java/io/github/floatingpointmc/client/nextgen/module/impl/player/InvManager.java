@@ -39,7 +39,7 @@ import java.util.HashMap;
 import java.util.List;
 
 public class InvManager extends Module {
-    private final RangeSlider delay = new RangeSlider("delay", 80, 100, 0, 1000, 10);
+    private final RangeSlider delay = new RangeSlider("delay", 50, 100, 0, 1000, 50);
     private final CheckBox autoArmor = new CheckBox("autoarmor", true);
     private final CheckBox invOnly = new CheckBox("invonly", false);
     private final CheckBox sorting = new CheckBox("sorting", true);

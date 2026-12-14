@@ -189,7 +189,7 @@ public class KillAura extends Module {
                     }
                 }
                 suspendedAttack = false;
-                if (Criticals.enabled) Criticals.crit();
+                if (Criticals.enabled) Criticals.crit(entity);
                 mc.player.connection.send(new ServerboundAttackPacket(entity.getId()));
                 InteractionHand hand = getHand();
                 if (FloatClientNextgen.client.getViaVersionAccessor().isLegacySwing()) {

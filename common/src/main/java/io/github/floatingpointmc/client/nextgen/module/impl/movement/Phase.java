@@ -34,7 +34,7 @@ public class Phase extends Module {
     protected void onEnable() {
         assert mc.player != null;
         if (mode.isCurrent("watchdog")) {
-            mc.player.setPos(mc.player.position().add(0, 5, 0));
+            mc.player.setPos(mc.player.position().add(0, -3, 0));
             setEnabled(false, false);
         }
     }

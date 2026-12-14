@@ -33,9 +33,8 @@ import net.minecraft.world.inventory.ContainerInput;
 import java.util.List;
 
 public class ChestStealer extends Module {
-    private static final List<String> BLACKLIST = List.of("Quick Buy");
-    private static Timer clickTimer = new Timer();
-    private final RangeSlider delay = new RangeSlider("delay", 80, 100, 0, 1000, 10);
+    private static final Timer clickTimer = new Timer();
+    private final RangeSlider delay = new RangeSlider("delay", 50, 100, 0, 1000, 50);
     private final CheckBox autoClose = new CheckBox("autoclose", true);
     private int slot = 0;
     private int containerId;
@@ -81,8 +80,8 @@ public class ChestStealer extends Module {
                 if (slot >= size && autoClose.getValue()) {
                     mc.player.closeContainer();
                 }
+                clickTimer.reset();
             }
-            clickTimer.reset();
         } else containerId = -1;
     }
 }
