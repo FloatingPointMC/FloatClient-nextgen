@@ -1,0 +1,419 @@
+/*
+ * FloatClient-nextgen - A free auxiliary mod for Minecraft Java Edition.
+ * Copyright (C) 2026  FloatingPoint-MC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package io.github.floatingpointmc.client.nextgen.ui.account;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.blaze3d.Blaze3D;
+import io.github.floatingpointmc.client.nextgen.account.MicrosoftLogin;
+import io.github.floatingpointmc.client.nextgen.config.ConfigManager;
+import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
+import io.github.floatingpointmc.client.nextgen.ui.component.impl.AnimatedButton;
+import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
+import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
+import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
+import org.jetbrains.annotations.NotNull;
+
+import java.awt.Color;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+public class AccountScreen extends Screen {
+    private static final Identifier BACKGROUND = Identifier.fromNamespaceAndPath("floatclient_nextgen", "mainmenu/background.png");
+    private static final int PANEL_HEIGHT = 430;
+    private final List<Control> controls = new ArrayList<>();
+    private MicrosoftLogin login;
+    private static AccountEntry temporaryAccount;
+    private static final int PANEL_WIDTH = 560;
+    private static final int ROW_HEIGHT = 48;
+
+    private final List<AccountEntry> savedAccounts = new ArrayList<>();
+    private View view = View.MANAGER;
+    private LoginKind loginKind = LoginKind.MICROSOFT;
+    private AccountEntry activeAccount;
+    private AccountEntry pendingAccount;
+    private String username = "";
+    private String message = "";
+    private boolean usernameFocused;
+    private int accountScroll;
+
+    public AccountScreen() {
+        super(Component.literal(LanguageManager.get("account.title")));
+        loadAccounts();
+        if (temporaryAccount != null) activeAccount = temporaryAccount;
+        layoutButtons();
+    }
+
+    @Override
+    public void extractRenderState(@NotNull GuiGraphicsExtractor graphics) {
+        RenderUtil.drawImage(graphics, BACKGROUND, 0, 0, width, height);
+        graphics.fill(0, 0, width, height, 0x660F001B);
+        float scale = panelScale();
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(panelLeft(), panelTop()).scale(scale);
+        int panelX = 0, panelY = 0, panelWidth = PANEL_WIDTH;
+        graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 430, 0xE60F001B);
+        graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 2, Colors.LIGHT_THEME);
+        drawText(graphics, LanguageManager.get("account.title"), panelX + 24, panelY + 20, 7, Colors.PINK);
+
+        switch (view) {
+            case MANAGER -> drawManager(graphics, panelX, panelY, panelWidth);
+            case LOGIN -> drawLogin(graphics, panelX, panelY, panelWidth);
+            case WAITING -> drawWaiting(graphics, panelX, panelY);
+            case SAVE -> drawSaveConfirmation(graphics, panelX, panelY, panelWidth);
+        }
+        drawText(graphics, LanguageManager.get("account.notice"), 146, 395, 5, 0xFFBCA9D8);
+        int mouseX = (int) ((graphics.mouseX() - panelLeft()) / scale);
+        int mouseY = (int) ((graphics.mouseY() - panelTop()) / scale);
+        for (Control control : controls) {
+            control.button.draw(graphics, control.left, control.top, mouseX, mouseY);
+        }
+        graphics.pose().popMatrix();
+    }
+
+    private float panelScale() {
+        return Math.min(1f, Math.min((width - 16f) / PANEL_WIDTH, (height - 16f) / PANEL_HEIGHT));
+    }
+
+    private float panelLeft() { return (width - PANEL_WIDTH * panelScale()) / 2; }
+    private float panelTop() { return (height - PANEL_HEIGHT * panelScale()) / 2; }
+
+    private void drawManager(GuiGraphicsExtractor graphics, int x, int y, int panelWidth) {
+        drawText(graphics, LanguageManager.get("account.current"), x + 24, y + 48, 6, Colors.PINK);
+        drawText(graphics, activeAccount == null ? LanguageManager.get("account.no_active") : LanguageManager.get("account.profile").formatted(activeAccount.username, activeAccount.kind.label()), x + 24, y + 66, 8, Colors.EXTREME_LIGHT_THEME);
+        drawText(graphics, LanguageManager.get("account.saved"), x + 24, y + 105, 8, Colors.EXTREME_LIGHT_THEME);
+        if (savedAccounts.isEmpty()) {
+            drawText(graphics, LanguageManager.get("account.empty"), x + 24, y + 138, 7, 0xFFD4C7E8);
+            return;
+        }
+        int visibleRows = Math.min(savedAccounts.size() - accountScroll, 5);
+        for (int index = 0; index < visibleRows; index++) {
+            AccountEntry account = savedAccounts.get(accountScroll + index);
+            int rowY = y + 128 + index * ROW_HEIGHT;
+            graphics.fill(x + 20, rowY, x + panelWidth - 20, rowY + 40, account == activeAccount ? 0xAA5A3A91 : 0x773A245B);
+            graphics.fill(x + 30, rowY + 7, x + 56, rowY + 33, 0xFF7E56CD);
+            drawText(graphics, account.username.substring(0, 1).toUpperCase(), x + 39, rowY + 14, 8, Colors.EXTREME_LIGHT_THEME);
+            drawText(graphics, account.username, x + 66, rowY + 8, 7, Colors.EXTREME_LIGHT_THEME);
+            drawText(graphics, account.kind.label(), x + 66, rowY + 23, 5, Colors.PINK);
+        }
+        if (savedAccounts.size() > 5) {
+            drawText(graphics, LanguageManager.get("account.scroll").formatted(accountScroll + 1, accountScroll + visibleRows, savedAccounts.size()), x + 24, y + 368, 5, 0xFFD4C7E8);
+        }
+    }
+
+    private void drawLogin(GuiGraphicsExtractor graphics, int x, int y, int panelWidth) {
+        drawText(graphics, LanguageManager.get("account.login"), x + 24, y + 54, 10, Colors.EXTREME_LIGHT_THEME);
+        if (loginKind == LoginKind.OFFLINE) {
+            drawText(graphics, LanguageManager.get("account.hint"), x + 24, y + 142, 6, Colors.PINK);
+            graphics.fill(x + 24, y + 164, x + panelWidth - 24, y + 192, usernameFocused ? 0xFF3D285C : 0xFF29183F);
+            drawText(graphics, username.isEmpty() ? LanguageManager.get("account.placeholder") : username + (usernameFocused ? "_" : ""), x + 34, y + 170, 7, username.isEmpty() ? 0xFF9E8AB8 : Colors.EXTREME_LIGHT_THEME);
+            if (!message.isEmpty()) drawText(graphics, message, x + 24, y + 262, 6, 0xFFFF8A9B);
+        } else {
+            graphics.fill(x + 24, y + 144, x + panelWidth - 24, y + 218, 0x553A245B);
+            drawText(graphics, LanguageManager.get("account.browser"), x + 36, y + 162, 7, Colors.EXTREME_LIGHT_THEME);
+            drawText(graphics, LanguageManager.get("account.privacy"), x + 36, y + 180, 6, Colors.PINK);
+        }
+    }
+
+    private void drawWaiting(GuiGraphicsExtractor graphics, int x, int y) {
+        drawText(graphics, LanguageManager.get(login == null ? "account.login" : "account.wait"), x + 24, y + 62, 12, Colors.EXTREME_LIGHT_THEME);
+        if (login != null) {
+            int step = (int) (Util.getMillis() / 150L % 4);
+            for (int index = 0; index < 4; index++) {
+                int left = x + 24 + index * 9;
+                graphics.fill(left, y + 114, left + 6, y + 120, index == step ? Colors.PINK : Colors.LIGHT_THEME);
+            }
+            drawText(graphics, LanguageManager.get("account.status"), x + 68, y + 112, 8, Colors.PINK);
+        }
+        drawText(graphics, LanguageManager.get("account.help"), x + 24, y + 137, 6, 0xFFD4C7E8);
+        if (!message.isEmpty()) drawText(graphics, message, x + 24, y + 268, 6, Colors.PINK);
+    }
+
+    private void drawSaveConfirmation(GuiGraphicsExtractor graphics, int x, int y, int panelWidth) {
+        drawText(graphics, LanguageManager.get("account.ready"), x + 24, y + 66, 14, Colors.EXTREME_LIGHT_THEME);
+        drawText(graphics, LanguageManager.get("account.prompt"), x + 24, y + 96, 7, Colors.PINK);
+        if (pendingAccount != null) {
+            graphics.fill(x + 24, y + 126, x + panelWidth - 24, y + 178, 0x773A245B);
+            drawText(graphics, pendingAccount.username, x + 40, y + 139, 9, Colors.EXTREME_LIGHT_THEME);
+            drawText(graphics, pendingAccount.kind.label(), x + 40, y + 157, 6, Colors.PINK);
+        }
+    }
+
+    private void drawText(GuiGraphicsExtractor graphics, String text, float x, float y, float size, int color) {
+        FontRegistry.GEIST.drawString(graphics, text, size, x, y, color, true);
+    }
+
+    private record Control(AnimatedButton button, int left, int top) { }
+
+    private void addButton(String key, int left, int top, int width, int height, boolean accent, Runnable action) {
+        AnimatedButton button = new AnimatedButton(key, width, height,
+                new Color(accent ? 0x5A3A9E : 0x29183F), new Color(accent ? Colors.PINK : Colors.LIGHT_THEME),
+                new Color(accent ? 0x7049B8 : 0x3D285C), new Color(Colors.EXTREME_LIGHT_THEME), action);
+        controls.add(new Control(button, left, top));
+    }
+
+    private void layoutButtons() {
+        controls.clear();
+        addButton(view == View.WAITING ? "account.cancel" : "account.back", 24, 386, 110, 28, false, this::onClose);
+        switch (view) {
+            case MANAGER -> {
+                addButton("account.add", 406, 40, 130, 30, true, () -> {
+                    username = "";
+                    selectKind(LoginKind.MICROSOFT);
+                });
+                for (int row = 0; row < Math.min(5, savedAccounts.size() - accountScroll); row++) {
+                    AccountEntry account = savedAccounts.get(accountScroll + row);
+                    int top = 135 + row * ROW_HEIGHT;
+                    boolean current = account == activeAccount;
+                    addButton(current ? "account.current" : "account.use", 404, top, 68, 26, !current, () -> activate(account));
+                    addButton("account.delete", 478, top, 58, 26, false, () -> {
+                        savedAccounts.remove(account);
+                        accountScroll = Math.clamp(savedAccounts.size() - 5, 0, accountScroll);
+                        if (account == activeAccount) activeAccount = savedAccounts.isEmpty() ? null : savedAccounts.getFirst();
+                        saveAccounts();
+                        layoutButtons();
+                    });
+                }
+            }
+            case LOGIN -> {
+                boolean offline = loginKind == LoginKind.OFFLINE;
+                addButton("account.offline", 24, 86, 126, 30, offline, () -> selectKind(LoginKind.OFFLINE));
+                addButton("account.microsoft", 158, 86, 126, 30, !offline, () -> selectKind(LoginKind.MICROSOFT));
+                if (offline) addButton("account.continue", 416, 212, 120, 32, true, this::submitOffline);
+                else addButton("account.open", 24, 238, 512, 34, true, this::authorize);
+            }
+            case WAITING -> {
+                addButton("account.retry", 24, 174, 252, 32, false, this::authorize);
+                if (login != null) addButton("account.copy", 284, 174, 252, 32, false, this::copyLink);
+                addButton("account.simulate", 24, 224, 512, 34, false, () ->
+                        confirm(LanguageManager.get("account.demo"), "NovaRunner-demo", LoginKind.MICROSOFT));
+            }
+            case SAVE -> {
+                addButton("account.save", 24, 204, 512, 34, true, () -> {
+                    savedAccounts.removeIf(entry -> entry.kind == pendingAccount.kind && (entry.kind == LoginKind.OFFLINE
+                            ? entry.username.equalsIgnoreCase(pendingAccount.username) : entry.uuid.equals(pendingAccount.uuid)));
+                    savedAccounts.addFirst(pendingAccount);
+                    accountScroll = 0;
+                    activate(pendingAccount);
+                });
+                addButton("account.once", 24, 250, 512, 34, false, () -> {
+                    temporaryAccount = pendingAccount;
+                    activeAccount = pendingAccount;
+                    show(View.MANAGER);
+                });
+            }
+        }
+    }
+
+    private void activate(AccountEntry account) {
+        activeAccount = account;
+        temporaryAccount = null;
+        saveAccounts();
+        show(View.MANAGER);
+    }
+
+    private void show(View next) {
+        stopLogin();
+        view = next;
+        message = "";
+        if (next != View.SAVE) pendingAccount = null;
+        usernameFocused = next == View.LOGIN && loginKind == LoginKind.OFFLINE;
+        layoutButtons();
+    }
+
+    private void selectKind(LoginKind kind) {
+        loginKind = kind;
+        show(View.LOGIN);
+    }
+
+    private void confirm(String name, String identity, LoginKind kind) {
+        String uuid = UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString();
+        pendingAccount = new AccountEntry(name, uuid, kind);
+        show(View.SAVE);
+    }
+
+    private void submitOffline() {
+        if (!username.matches("[A-Za-z0-9_]{3,16}")) {
+            message = LanguageManager.get("account.invalid");
+            usernameFocused = true;
+            return;
+        }
+        confirm(username, "OfflinePlayer:" + username, LoginKind.OFFLINE);
+    }
+
+    @Override
+    public boolean mouseClicked(@NotNull MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() != 1) return true;
+        double mouseX = (event.x() - panelLeft()) / panelScale();
+        double mouseY = (event.y() - panelTop()) / panelScale();
+        usernameFocused = view == View.LOGIN && loginKind == LoginKind.OFFLINE
+                && inside((int) mouseX, (int) mouseY, 24, 158, 512, 34);
+        for (Control control : List.copyOf(controls)) {
+            control.button.click(control.left, control.top, mouseX, mouseY);
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (view != View.MANAGER || savedAccounts.size() <= 5 || !inside((int) ((mouseX - panelLeft()) / panelScale()),
+                (int) ((mouseY - panelTop()) / panelScale()), 20, 128, 520, 240)) {
+            return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        }
+        accountScroll = Math.clamp(accountScroll - (int) Math.signum(scrollY), 0, savedAccounts.size() - 5);
+        layoutButtons();
+        return true;
+    }
+
+    @Override
+    public void onClose() {
+        if (view == View.MANAGER) super.onClose();
+        else show(view == View.LOGIN ? View.MANAGER : View.LOGIN);
+    }
+
+    @Override
+    public void removed() {
+        stopLogin();
+        super.removed();
+    }
+
+    private void stopLogin() {
+        if (login != null) {
+            MicrosoftLogin attempt = login;
+            login = null;
+            attempt.close();
+        }
+    }
+
+    @Override
+    public boolean keyPressed(@NotNull KeyEvent event) {
+        if (usernameFocused && view == View.LOGIN && loginKind == LoginKind.OFFLINE) {
+            if (event.key() == 256) { usernameFocused = false; return true; }
+            if (event.key() == 259 && !username.isEmpty()) { username = username.substring(0, username.length() - 1); return true; }
+            if (event.key() == 257 || event.key() == 335) { submitOffline(); return true; }
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean charTyped(@NotNull CharacterEvent event) {
+        if (usernameFocused && view == View.LOGIN && loginKind == LoginKind.OFFLINE) {
+            String character = Character.toString(event.codepoint());
+            if (username.length() < 16 && character.matches("[A-Za-z0-9_]")) {
+                username += character;
+                message = "";
+            } else message = LanguageManager.get("account.invalid");
+            return true;
+        }
+        return super.charTyped(event);
+    }
+
+    @Override
+    public boolean isPauseScreen() { return false; }
+
+    private void authorize() {
+        show(View.WAITING);
+        try {
+            MicrosoftLogin attempt = new MicrosoftLogin();
+            login = attempt;
+            layoutButtons();
+            attempt.result().whenComplete((profile, error) -> minecraft.execute(() -> {
+                if (login != attempt) return;
+                if (error == null) {
+                    confirm(profile.name(), profile.subject(), LoginKind.MICROSOFT);
+                } else {
+                    stopLogin();
+                    layoutButtons();
+                    message = LanguageManager.get(error instanceof java.util.concurrent.TimeoutException
+                            ? "account.timeout" : "account.failed");
+                }
+            }));
+            Blaze3D.openUri(attempt.link());
+        } catch (IOException exception) {
+            message = LanguageManager.get("account.unavailable");
+        }
+    }
+
+    private void copyLink() {
+        if (login == null) return;
+        try {
+            minecraft.keyboardHandler.setClipboard(login.link().toString());
+            message = LanguageManager.get("account.copied");
+        } catch (RuntimeException exception) {
+            message = LanguageManager.get("account.copy_error");
+        }
+    }
+
+    private void loadAccounts() {
+        try {
+            JsonObject config = ConfigManager.readConfig("accounts");
+            JsonArray accounts = config.has("accounts") ? config.getAsJsonArray("accounts") : new JsonArray();
+            for (JsonElement element : accounts) {
+                JsonObject json = element.getAsJsonObject();
+                LoginKind kind = LoginKind.valueOf(json.get("kind").getAsString());
+                savedAccounts.add(new AccountEntry(json.get("username").getAsString(), json.get("uuid").getAsString(), kind));
+            }
+            int activeIndex = config.has("activeIndex") ? config.get("activeIndex").getAsInt() : -1;
+            if (activeIndex >= 0 && activeIndex < savedAccounts.size()) activeAccount = savedAccounts.get(activeIndex);
+        } catch (RuntimeException ignored) {
+            savedAccounts.clear();
+            activeAccount = null;
+        }
+    }
+
+    private void saveAccounts() {
+        JsonArray accounts = new JsonArray();
+        for (AccountEntry account : savedAccounts) {
+            JsonObject json = new JsonObject();
+            json.addProperty("username", account.username);
+            json.addProperty("uuid", account.uuid);
+            json.addProperty("kind", account.kind.name());
+            accounts.add(json);
+        }
+        JsonObject config = new JsonObject();
+        config.add("accounts", accounts);
+        config.addProperty("activeIndex", savedAccounts.indexOf(activeAccount));
+        ConfigManager.writeConfig("accounts", config);
+    }
+
+    private static boolean inside(int mouseX, int mouseY, int x, int y, int targetWidth, int targetHeight) {
+        return mouseX >= x && mouseX < x + targetWidth && mouseY >= y && mouseY < y + targetHeight;
+    }
+
+    private enum View { MANAGER, LOGIN, WAITING, SAVE }
+    private enum LoginKind {
+        OFFLINE("account.offline"), MICROSOFT("account.microsoft");
+        private final String label;
+        LoginKind(String label) { this.label = label; }
+        String label() { return LanguageManager.get(label); }
+    }
+    private record AccountEntry(String username, String uuid, LoginKind kind) { }
+}

@@ -18,11 +18,14 @@
 
 package io.github.floatingpointmc.client.nextgen.ui.mainmenu;
 
+import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
+import io.github.floatingpointmc.client.nextgen.ui.account.AccountScreen;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
 import io.github.floatingpointmc.client.nextgen.util.math.FunctionUtil;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -41,6 +44,7 @@ public class FloatTitleScreen extends Screen {
     private static final Identifier ICON;
     private static final TitleButton SINGLEPLAYER;
     private static final TitleButton MULTIPLAYER;
+    private static final AccountButton ACCOUNT;
     private int fadingStage;
     private @Nullable FunctionUtil<Float> animation;
 
@@ -49,21 +53,28 @@ public class FloatTitleScreen extends Screen {
         ICON = Identifier.fromNamespaceAndPath("floatclient_nextgen", "icons/icon.png");
         SINGLEPLAYER = new TitleButton("menu.singleplayer",
                 160, 28,
-                () -> Minecraft.getInstance().gui.setScreen(new SelectWorldScreen(new FloatTitleScreen(false))),
-                Identifier.fromNamespaceAndPath("floatclient_nextgen", "mainmenu/singleplayer.png"),
                 new Color(Colors.MAIN_THEME),
                 new Color(MathUtil.reAlpha(Colors.LIGHT_THEME, 166)),
                 new Color(Colors.LIGHT_THEME),
-                new Color(MathUtil.reAlpha(Colors.LIGHT_THEME, 216))
+                new Color(MathUtil.reAlpha(Colors.LIGHT_THEME, 216)),
+                () -> Minecraft.getInstance().gui.setScreen(new SelectWorldScreen(new FloatTitleScreen(false))),
+                Identifier.fromNamespaceAndPath("floatclient_nextgen", "mainmenu/singleplayer.png")
         );
         MULTIPLAYER = new TitleButton("menu.multiplayer",
                 160, 28,
-                () -> Minecraft.getInstance().gui.setScreen(new JoinMultiplayerScreen(new FloatTitleScreen(false))),
-                Identifier.fromNamespaceAndPath("floatclient_nextgen", "mainmenu/multiplayer.png"),
                 new Color(MathUtil.reAlpha(Colors.EXTREME_DARK_THEME, 65)),
                 new Color(MathUtil.reAlpha(Colors.PINK, 166)),
                 new Color(MathUtil.reAlpha(Colors.DARK_THEME, 85)),
-                new Color(MathUtil.reAlpha(Colors.LIGHT_THEME, 166))
+                new Color(MathUtil.reAlpha(Colors.LIGHT_THEME, 166)),
+                () -> Minecraft.getInstance().gui.setScreen(new JoinMultiplayerScreen(new FloatTitleScreen(false))),
+                Identifier.fromNamespaceAndPath("floatclient_nextgen", "mainmenu/multiplayer.png")
+        );
+        ACCOUNT = new AccountButton("account", 0, 0,
+                new Color(MathUtil.reAlpha(Colors.EXTREME_DARK_THEME, 65)),
+                new Color(MathUtil.reAlpha(Colors.PINK, 166)),
+                new Color(MathUtil.reAlpha(Colors.DARK_THEME, 85)),
+                new Color(MathUtil.reAlpha(Colors.LIGHT_THEME, 166)),
+                () -> Minecraft.getInstance().gui.setScreen(new AccountScreen())
         );
     }
 
@@ -71,10 +82,6 @@ public class FloatTitleScreen extends Screen {
         super(Component.literal("Float Title Screen"));
         this.fadingStage = fading ? 0 : 2;
         animation = null;
-    }
-
-    @Override
-    protected void init() {
     }
 
     @Override
@@ -107,8 +114,13 @@ public class FloatTitleScreen extends Screen {
         RenderUtil.drawImage(graphics, ICON, 18, 8, 28, 28);
         FontRegistry.GEIST.drawString(graphics, "Float", 6, 46, 10, Colors.EXTREME_LIGHT_THEME, true);
         FontRegistry.SANS.drawString(graphics, "Nextgen", 3, 46.5f, 24, Colors.EXTREME_LIGHT_THEME, true);
+        ACCOUNT.draw(graphics, width - 18, 10, mouseX, mouseY);
         SINGLEPLAYER.draw(graphics, startX + 20, centerY - 60, mouseX, mouseY);
         MULTIPLAYER.draw(graphics, startX + 20, centerY - 20, mouseX, mouseY);
+        FontRegistry.SANS.drawString(graphics, "%s%s%s | Minecraft %s".formatted(FloatClientNextgen.NAME, FloatClientNextgen.EDITION, FloatClientNextgen.VERSION, SharedConstants.getCurrentVersion().name()), 3, 18, height - 30, Colors.EXTREME_LIGHT_THEME, true);
+        FontRegistry.SANS.drawString(graphics, "© 2026 FloatingPoint-MC", 3, 18, height - 20, Colors.EXTREME_LIGHT_THEME, true);
+        String mojang = Component.translatable("title.credits").getString();
+        FontRegistry.SANS.drawString(graphics, mojang, 3, width - FontRegistry.GEIST.width(mojang, 3) - 18, height - 20, Colors.EXTREME_LIGHT_THEME, true);
     }
 
     @Override
@@ -116,8 +128,15 @@ public class FloatTitleScreen extends Screen {
         double mouseX = event.x(), mouseY = event.y();
         int centerY = height / 2;
         if (fadingStage < 1 || animation == null) return true;
-        SINGLEPLAYER.click(animation.calculate() - 160, centerY - 60, mouseX, mouseY);
-        MULTIPLAYER.click(animation.calculate() - 160, centerY - 20, mouseX, mouseY);
+        ACCOUNT.click(width - 18, 10, mouseX, mouseY);
+        int startX = (int) (width * 0.05f + animation.calculate() - 200);
+        SINGLEPLAYER.click(startX + 20, centerY - 60, mouseX, mouseY);
+        MULTIPLAYER.click(startX + 20, centerY - 20, mouseX, mouseY);
         return true;
+    }
+
+    @Override
+    public boolean shouldCloseOnEsc() {
+        return false;
     }
 }

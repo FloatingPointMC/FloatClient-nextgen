@@ -57,4 +57,9 @@ public class GuiMixin {
         }
         KeyMapping.releaseAll();
     }
+
+    @ModifyVariable(method = "setScreen", at = @At(value = "STORE", ordinal = 0), name = "newScreen", argsOnly = true)
+    private Screen storeScreen(Screen newScreen) {
+        return new FloatTitleScreen(false);
+    }
 }
