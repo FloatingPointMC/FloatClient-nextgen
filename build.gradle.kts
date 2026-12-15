@@ -16,10 +16,8 @@ allprojects {
 
 
 subprojects {
-    apply(plugin = "dev.architectury.loom-no-remap")
-    apply(plugin = "architectury-plugin")
     apply(plugin = "maven-publish")
-    apply(plugin = "java")
+    apply(plugin = "java-library")
     apply(plugin = "base")
 
     configure<BasePluginExtension> {
@@ -41,9 +39,10 @@ subprojects {
     }
 
     dependencies {
-        add("minecraft", "net.minecraft:minecraft:${rootProject.property("minecraft_version")}")
         add("compileOnly", "org.projectlombok:lombok:1.18.46")
         add("annotationProcessor", "org.projectlombok:lombok:1.18.46")
+        add("compileOnly", "org.jetbrains:annotations:26.1.0")
+        add("annotationProcessor", "org.jetbrains:annotations:26.1.0")
     }
 
     configure<JavaPluginExtension> {

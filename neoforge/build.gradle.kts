@@ -2,6 +2,8 @@ import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 
 plugins {
     id("com.gradleup.shadow")
+    id("dev.architectury.loom-no-remap")
+    id("architectury-plugin")
 }
 
 architectury {
@@ -46,6 +48,7 @@ repositories {
 }
 
 dependencies {
+    minecraft("net.minecraft:minecraft:${rootProject.property("minecraft_version")}")
     add("neoForge", "net.neoforged:neoforge:${rootProject.property("neoforge_version")}")
 
     // Architectury API. This is optional, and you can comment it out if you don't need it.

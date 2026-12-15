@@ -2,6 +2,8 @@ import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 
 plugins {
     id("com.gradleup.shadow")
+    id("dev.architectury.loom-no-remap")
+    id("architectury-plugin")
 }
 
 architectury {
@@ -39,6 +41,7 @@ loom {
 }
 
 dependencies {
+    minecraft("net.minecraft:minecraft:${rootProject.property("minecraft_version")}")
     implementation("net.fabricmc:fabric-loader:${rootProject.property("fabric_loader_version")}")
     implementation("net.fabricmc.fabric-api:fabric-api:${rootProject.property("fabric_api_version")}")
     compileOnly("com.viaversion:viafabricplus-api:5.2.0")

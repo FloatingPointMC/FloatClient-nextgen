@@ -9,6 +9,9 @@ pluginManagement {
 
 rootProject.name = "floatclient-nextgen"
 
+include("irc-common")
+include("irc-client")
+include("irc-server")
 include("common")
 include("fabric")
 include("neoforge")

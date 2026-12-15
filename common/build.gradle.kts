@@ -1,3 +1,8 @@
+plugins {
+    id("dev.architectury.loom-no-remap")
+    id("architectury-plugin")
+}
+
 architectury {
     common(rootProject.property("enabled_platforms").toString().split(","))
     compileOnly()
@@ -15,6 +20,7 @@ loom {
 }
 
 dependencies {
+    minecraft("net.minecraft:minecraft:${rootProject.property("minecraft_version")}")
     compileOnly("net.fabricmc:fabric-loader:${rootProject.property("fabric_loader_version")}")
     compileOnly("com.viaversion:viaversion-common:5.13.1-SNAPSHOT")
     standaloneEventBundle("io.github.vlouboos:standaloneevent-common:1.7")
