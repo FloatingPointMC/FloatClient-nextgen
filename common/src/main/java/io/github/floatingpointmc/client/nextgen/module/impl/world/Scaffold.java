@@ -201,7 +201,8 @@ public class Scaffold extends Module {
                 if (!heldItem.isEmpty() && (heldItem.getCount() != oldCount || mc.player.hasInfiniteMaterials())) {
                     mc.player.itemUsed(hand);
                 }
-            } else FloatClientNextgen.client.getViaVersionAccessor().sendUsingSwingPacket();
+            }
+            FloatClientNextgen.client.getViaVersionAccessor().sendUsingSwingPacket();
         }
         if (picker.isCurrent("spoof")) {
             if (slot != oldSlot && slot != 40) {
