@@ -52,6 +52,13 @@ public class ReorderableList<T> extends Argument<List<ReorderableList.Element<T>
         validatorImplements.put(I18nString.class, _ -> {
             throw new UnsupportedOperationException("I18n Should not be modified.");
         });
+        validatorImplements.put(Integer.class, s -> {
+            try {
+                return Integer.parseInt(s);
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        });
         validatorImplements.put(Double.class, s -> {
             try {
                 double val = Double.parseDouble(s.trim());
@@ -67,6 +74,7 @@ public class ReorderableList<T> extends Argument<List<ReorderableList.Element<T>
         defaultValuesImplements.put(I18nString.class, () -> {
             throw new UnsupportedOperationException("I18n Should not be added or removed.");
         });
+        defaultValuesImplements.put(Integer.class, () -> 0);
         defaultValuesImplements.put(Double.class, () -> 0.0);
         defaultValues = Reference2ReferenceMaps.unmodifiable(defaultValuesImplements);
     }
