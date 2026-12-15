@@ -162,8 +162,6 @@ public class ModuleRegistry {
                                     }
                                     case ReorderableList<?> reorderableList when argumentJson.isJsonArray() -> {
                                         JsonArray reorderableArray = argumentJson.getAsJsonArray();
-                                        if (!reorderableList.isResizable() && reorderableArray.size() != reorderableList.getValue().size())
-                                            continue;
                                         applyJsonToReorderableList(reorderableList, reorderableArray);
                                     }
                                     default -> {
@@ -185,10 +183,10 @@ public class ModuleRegistry {
                 continue;
             }
             JsonObject elementJson = element.getAsJsonObject();
-            if (elementJson.has("element") && elementJson.has("enabled")) {
+            if (elementJson.has("raw") && elementJson.has("enabled")) {
                 ReorderableList.Element<T> e = ReorderableList.Element.newElement(list.getElementClass());
-                if (elementJson.get("element").isJsonPrimitive()) {
-                    e.setValue(elementJson.get("element").getAsString());
+                if (elementJson.get("raw").isJsonPrimitive()) {
+                    e.setValue(elementJson.get("raw").getAsString());
                 }
                 if (elementJson.get("enabled").isJsonPrimitive()) {
                     e.setEnabled(elementJson.get("enabled").getAsBoolean());
@@ -196,6 +194,7 @@ public class ModuleRegistry {
                 elements.add(e);
             }
         }
+        if (!list.isResizable() && elements.size() != list.getValue().size()) return;
         list.setValue(elements);
     }
 
