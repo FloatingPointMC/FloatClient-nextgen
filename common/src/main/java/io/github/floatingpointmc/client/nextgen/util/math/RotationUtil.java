@@ -65,7 +65,7 @@ public class RotationUtil {
 
     @EventHandler(-1)
     public static void onPreMotion(PreMotionEvent e) {
-        assert currentRotation != null;
+        if (currentRotation == null) return;
         e.yaw = currentRotation.yaw();
         e.pitch = currentRotation.pitch();
         prevRotation = currentRotation;

@@ -84,11 +84,11 @@ public class AntiBot extends Module {
         }
     }
 
-    private boolean isBot(Player player) {
+    public boolean isBot(Player player) {
         return switch (mode.getValue()) {
             case "watchdog" -> player.getSharedFlag(5) &&
                     player.tickCount >= 105 &&
-                    !tabList.contains(player);
+                    tabList != null && !tabList.contains(player);
             case "matrix" ->
                     lastDamageVl.getOrDefault(player.getId(), 0f) > 0 || duplicate.contains(player.getUUID());
             default -> throw new IllegalArgumentException("Won't happen");

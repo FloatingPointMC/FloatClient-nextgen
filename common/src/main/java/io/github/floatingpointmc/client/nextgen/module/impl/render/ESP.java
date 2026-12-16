@@ -51,7 +51,7 @@ public class ESP extends Module {
                     double centerX = interpolatedPosition.x - currentPosition.x;
                     double centerY = interpolatedPosition.y - currentPosition.y;
                     double centerZ = interpolatedPosition.z - currentPosition.z;
-                    RenderUtil.drawBoundingBox(box.move(centerX, centerY, centerZ), 0xFFFFFFFF, 0x3DFFFFFF);
+                    RenderUtil.drawESPBox(box.move(centerX, centerY, centerZ), 0xFFFFFFFF, 0x3DFFFFFF);
                 }
             }
             case "2d"-> {

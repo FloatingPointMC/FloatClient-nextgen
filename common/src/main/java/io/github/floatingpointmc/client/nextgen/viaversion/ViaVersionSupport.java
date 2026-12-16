@@ -18,9 +18,13 @@
 
 package io.github.floatingpointmc.client.nextgen.viaversion;
 
+import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Supplier;
 
 public interface ViaVersionSupport {
     Minecraft mc = Minecraft.getInstance();
@@ -29,5 +33,11 @@ public interface ViaVersionSupport {
 
     void sendUsingSwingPacket();
 
+    void sendStopSneaking();
+
+    void sendStartSneaking();
+
     @NotNull ProtocolVersion getClientVersion();
+
+    @NotNull Supplier<@Nullable UserConnection> getUserConnection();
 }

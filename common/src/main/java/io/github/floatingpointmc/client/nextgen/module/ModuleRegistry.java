@@ -27,13 +27,13 @@ import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
 import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.*;
-import io.github.floatingpointmc.client.nextgen.module.impl.combat.AntiBot;
-import io.github.floatingpointmc.client.nextgen.module.impl.combat.Criticals;
-import io.github.floatingpointmc.client.nextgen.module.impl.combat.KillAura;
-import io.github.floatingpointmc.client.nextgen.module.impl.combat.Velocity;
+import io.github.floatingpointmc.client.nextgen.module.impl.combat.*;
+import io.github.floatingpointmc.client.nextgen.module.impl.misc.Disabler;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.PingSpoof;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.Target;
+import io.github.floatingpointmc.client.nextgen.module.impl.misc.Team;
 import io.github.floatingpointmc.client.nextgen.module.impl.movement.*;
+import io.github.floatingpointmc.client.nextgen.module.impl.player.AutoTool;
 import io.github.floatingpointmc.client.nextgen.module.impl.player.InvManager;
 import io.github.floatingpointmc.client.nextgen.module.impl.player.NoFall;
 import io.github.floatingpointmc.client.nextgen.module.impl.player.NoRotate;
@@ -70,6 +70,7 @@ public class ModuleRegistry {
         var miscImplementations = new ReferenceLinkedOpenHashSet<Module>();
         add(implementations, combatImplementations,
                 new AntiBot(),
+                new AutoHeal(),
                 new Criticals(),
                 new KillAura(),
                 new Velocity()
@@ -93,10 +94,13 @@ public class ModuleRegistry {
                 new ESP(),
                 new HUD(),
                 new ModuleList(),
+                new NameTags(),
                 new NoHurtCam(),
-                new Rotation()
+                new Rotation(),
+                new Tracer()
         );
         add(implementations, playerImplementations,
+                new AutoTool(),
                 new InvManager(),
                 new NoFall(),
                 new NoRotate()
@@ -109,8 +113,10 @@ public class ModuleRegistry {
                 new Timer()
         );
         add(implementations, miscImplementations,
+                new Disabler(),
                 new PingSpoof(),
-                new Target()
+                new Target(),
+                new Team()
         );
         implementationsByCategory.put(Category.COMBAT, ReferenceSets.unmodifiable(combatImplementations));
         implementationsByCategory.put(Category.MOVEMENT, ReferenceSets.unmodifiable(movementImplementations));

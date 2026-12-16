@@ -202,6 +202,10 @@ public class RenderUtil {
         draw3DLine(d, h, lineColor);
     }
 
+    public static void drawESPBox(@NotNull AABB box, int lineColor, int fillColor) {
+        WORLD_OPERATIONS.add(() -> Gizmos.cuboid(box, GizmoStyle.strokeAndFill(lineColor, 3.0F, fillColor)).setAlwaysOnTop());
+    }
+
     public static void draw2DESPOnEntity(@NotNull Entity entity, int lineColor, int fillColor) {
         AABB box = entity.getBoundingBox();
         float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -227,11 +231,7 @@ public class RenderUtil {
         Vec3 b = center.add(halfHorizontal).subtract(vertical);
         Vec3 c = center.add(halfHorizontal).add(vertical);
         Vec3 d = center.subtract(halfHorizontal).add(vertical);
-        draw3DRect(a, b, c, d, fillColor);
-        draw3DLine(a, b, lineColor);
-        draw3DLine(b, c, lineColor);
-        draw3DLine(c, d, lineColor);
-        draw3DLine(d, a, lineColor);
+        WORLD_OPERATIONS.add(() -> Gizmos.rect(a, b, c, d, GizmoStyle.strokeAndFill(lineColor, 3.0F, fillColor)).setAlwaysOnTop());
     }
 
     public static void draw3DRect(@NotNull Vec3 a, @NotNull Vec3 b, @NotNull Vec3 c, @NotNull Vec3 d, int color) {

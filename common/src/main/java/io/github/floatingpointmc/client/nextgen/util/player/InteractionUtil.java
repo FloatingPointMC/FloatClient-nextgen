@@ -18,6 +18,8 @@
 
 package io.github.floatingpointmc.client.nextgen.util.player;
 
+import io.github.floatingpointmc.client.nextgen.event.impl.client.PacketReceiveEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.client.PacketSendEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.util.container.Rotation;
@@ -27,6 +29,8 @@ import lombok.Getter;
 import lombok.experimental.UtilityClass;
 import lombok.extern.log4j.Log4j2;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -44,6 +48,7 @@ public class InteractionUtil {
     @Getter
     private static boolean usingItem;
     private static boolean lastUsingItem;
+    private static int actualSlot = 0;
 
     static {
         StandaloneEventAPI.getApi().register(InteractionUtil.class);
@@ -70,7 +75,7 @@ public class InteractionUtil {
         mc.gameMode.startPrediction(mc.level, sequence -> {
             assert mc.gameMode != null && mc.level != null && mc.player != null;
             ServerboundUseItemPacket packet = new ServerboundUseItemPacket(hand, sequence, rotation.yaw(), rotation.pitch());
-            ItemStack itemStack = mc.player.getItemInHand(hand);
+            ItemStack itemStack = hand == InteractionHand.OFF_HAND ? mc.player.getItemInHand(hand) : mc.player.getInventory().getItem(actualSlot);
             if (mc.player.getCooldowns().isOnCooldown(itemStack)) {
                 interactionResult.setValue(InteractionResult.PASS);
                 return packet;
@@ -81,14 +86,18 @@ public class InteractionUtil {
             if (resultHolder instanceof InteractionResult.Success success) {
                 result = Objects.requireNonNullElseGet(success.heldItemTransformedTo(), () -> {
                     assert mc.player != null;
-                    return mc.player.getItemInHand(hand);
+                    return hand == InteractionHand.OFF_HAND ? mc.player.getItemInHand(hand) : mc.player.getInventory().getItem(actualSlot);
                 });
             } else {
-                result = mc.player.getItemInHand(hand);
+                result = hand == InteractionHand.OFF_HAND ? mc.player.getItemInHand(hand) : mc.player.getInventory().getItem(actualSlot);
             }
 
             if (result != itemStack) {
-                mc.player.setItemInHand(hand, result);
+                if (hand == InteractionHand.OFF_HAND) {
+                    mc.player.setItemInHand(hand, itemStack);
+                } else {
+                    mc.player.getInventory().setItem(actualSlot, result);
+                }
             }
 
             interactionResult.setValue(resultHolder);
@@ -113,5 +122,19 @@ public class InteractionUtil {
             }
         }
         lastUsingItem = usingItem;
+    }
+
+    @EventHandler
+    public static void onPacketSend(PacketSendEvent e) {
+        if (e.packet instanceof ServerboundSetCarriedItemPacket packet) {
+            actualSlot = packet.getSlot();
+        }
+    }
+
+    @EventHandler
+    public static void onPacketReceive(PacketReceiveEvent e) {
+        if (e.packet instanceof ClientboundSetHeldSlotPacket(int slot)) {
+            actualSlot = slot;
+        }
     }
 }

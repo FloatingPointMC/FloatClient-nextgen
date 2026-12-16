@@ -75,7 +75,8 @@ public class SelectionListComponent extends ArgumentComponent<SelectionList> {
             if (expand) {
                 for (int i = 0; i < argument.getModes().size(); i++) {
                     if (MathUtil.isHovered(x + 3, y + 18 * i + 3, x + 69, y + 18 * i + 21, mouseX, mouseY)) {
-                        argument.setValue(argument.getModes().get(i));
+                        String newMode = argument.getModes().get(i);
+                        if (!argument.isCurrent(newMode)) argument.setValue(newMode);
                         break;
                     }
                 }

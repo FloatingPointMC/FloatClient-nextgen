@@ -20,6 +20,7 @@ package io.github.floatingpointmc.client.nextgen.ui.font;
 
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.impl.TextRenderState;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 
@@ -51,6 +52,10 @@ public final class Font {
                                 float x, float y, int color, boolean shadow) {
         return new TextRenderState(graphics, GuiTextLayout.measure(text, face, toLayoutSize(size)),
                 x, y, color, shadow);
+    }
+
+    public GuiTextLayout layout(Component text, float size) {
+        return GuiTextLayout.measure(text, face, toLayoutSize(size));
     }
 
     public float width(String text, float size) {

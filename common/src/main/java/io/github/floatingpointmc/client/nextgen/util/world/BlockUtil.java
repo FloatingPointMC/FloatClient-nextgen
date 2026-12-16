@@ -21,19 +21,59 @@ package io.github.floatingpointmc.client.nextgen.util.world;
 import lombok.experimental.UtilityClass;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @UtilityClass
 public class BlockUtil {
-    public static final List<Block> PROHIBITED = List.of(
-            Blocks.AIR,
-            Blocks.CAKE // To be filled.
-    );
+    public static final List<Block> PROHIBITED = createProhibitedBlocks();
+
+    private static List<Block> createProhibitedBlocks() {
+        List<Block> blocks = new ArrayList<>(List.of(
+                Blocks.AIR, Blocks.CRAFTING_TABLE, Blocks.ENCHANTING_TABLE, Blocks.CARTOGRAPHY_TABLE,
+                Blocks.SMITHING_TABLE, Blocks.STONECUTTER, Blocks.GRINDSTONE, Blocks.LOOM, Blocks.ANVIL,
+                Blocks.CHIPPED_ANVIL, Blocks.DAMAGED_ANVIL, Blocks.BREWING_STAND, Blocks.FURNACE,
+                Blocks.BLAST_FURNACE, Blocks.SMOKER, Blocks.BEACON, Blocks.LECTERN,
+
+                Blocks.CHEST, Blocks.TRAPPED_CHEST, Blocks.ENDER_CHEST, Blocks.BARREL, Blocks.SHULKER_BOX,
+                Blocks.HOPPER, Blocks.DISPENSER, Blocks.DROPPER, Blocks.CRAFTER, Blocks.CHISELED_BOOKSHELF,
+                Blocks.DECORATED_POT, Blocks.VAULT,
+
+                Blocks.LEVER, Blocks.REPEATER, Blocks.COMPARATOR, Blocks.REDSTONE_WIRE, Blocks.DAYLIGHT_DETECTOR,
+                Blocks.NOTE_BLOCK, Blocks.JUKEBOX, Blocks.BELL, Blocks.TNT, Blocks.REDSTONE_ORE,
+                Blocks.DEEPSLATE_REDSTONE_ORE, Blocks.MOVING_PISTON,
+
+                Blocks.STRAW_BED, Blocks.RESPAWN_ANCHOR, Blocks.DRAGON_EGG, Blocks.CAKE, Blocks.CANDLE,
+                Blocks.CANDLE_CAKE, Blocks.CAMPFIRE, Blocks.SOUL_CAMPFIRE, Blocks.CAULDRON, Blocks.WATER_CAULDRON,
+                Blocks.LAVA_CAULDRON, Blocks.POWDER_SNOW_CAULDRON, Blocks.COMPOSTER, Blocks.BEE_NEST, Blocks.BEEHIVE,
+                /*Blocks.PUMPKIN, */Blocks.SWEET_BERRY_BUSH, Blocks.CAVE_VINES, Blocks.CAVE_VINES_PLANT,
+
+                Blocks.COMMAND_BLOCK, Blocks.REPEATING_COMMAND_BLOCK, Blocks.CHAIN_COMMAND_BLOCK,
+                Blocks.STRUCTURE_BLOCK, Blocks.JIGSAW, Blocks.LIGHT, Blocks.TEST_BLOCK, Blocks.TEST_INSTANCE_BLOCK
+        ));
+        blocks.addAll(Blocks.BED.asList());
+        blocks.addAll(Blocks.DYED_SHULKER_BOX.asList());
+        blocks.addAll(Blocks.DYED_CANDLE.asList());
+        blocks.addAll(Blocks.DYED_CANDLE_CAKE.asList());
+        blocks.addAll(Blocks.COPPER_CHEST.asList());
+        blocks.addAll(Blocks.COPPER_GOLEM_STATUE.asList());
+        for (Block block : BuiltInRegistries.BLOCK) {
+            if (block instanceof SignBlock || block instanceof ShelfBlock || block instanceof FlowerPotBlock
+                    || block instanceof ButtonBlock || block instanceof FenceBlock || block instanceof FenceGateBlock
+                    || block instanceof DoorBlock door && door.type().canOpenByHand()
+                    || block instanceof TrapDoorBlock && block != Blocks.IRON_TRAPDOOR) {
+                Identifier id = BuiltInRegistries.BLOCK.getKey(block);
+                if (Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace())) blocks.add(block);
+            }
+        }
+        return List.copyOf(blocks);
+    }
 
     public static @NotNull BlockState getBlockState(@NotNull BlockPos pos) {
         if (Minecraft.getInstance().level == null) throw new IllegalStateException("Minecraft.getInstance().level == null");

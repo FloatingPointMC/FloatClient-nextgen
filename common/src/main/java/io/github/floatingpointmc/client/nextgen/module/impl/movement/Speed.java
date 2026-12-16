@@ -22,7 +22,6 @@ import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyboardInputE
 import io.github.floatingpointmc.client.nextgen.event.impl.client.PacketReceiveEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.MoveEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
-import io.github.floatingpointmc.client.nextgen.event.impl.player.StepEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
@@ -107,7 +106,10 @@ public class Speed extends Module {
                 }
                 case "custom" -> {
                     if (mode.isCurrent("custom") && mc.player.onGround()) {
-                        movement = new Vec3(movement.x, PlayerUtil.getJumpPower(verticalAmplifier.getValue()), movement.z);
+                        double jumpFactor =PlayerUtil.getJumpPower(verticalAmplifier.getValue());
+                        if (mc.player.horizontalCollision)
+                            jumpFactor = Math.max(PlayerUtil.getJumpPower(1), jumpFactor);
+                        movement = new Vec3(movement.x, jumpFactor, movement.z);
                     }
                     mc.player.setDeltaMovement(movement);
                 }

@@ -18,6 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.module.impl.combat;
 
+import io.github.floatingpointmc.client.nextgen.event.impl.client.PacketSendEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.AttackEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
@@ -34,7 +35,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
 
 public class Criticals extends Module {
-    private static final SelectionList mode = new SelectionList("mode", "packet", "packet", "minis");
+    private static final SelectionList mode = new SelectionList("mode", "packet", "packet", "minis", "noground");
     private static final Slider hurtTime = new Slider("hurttime", 10, 1, 10, 1);
     private static final double[] mysteriousOffsets = new double[]{0.0042, 0.0011};
     public static boolean enabled;
@@ -68,6 +69,7 @@ public class Criticals extends Module {
         if (!(entity instanceof LivingEntity living)) return;
         if (living.hurtTime > hurtTime.getValue()) return;
         assert mc.player != null;
+        if (mc.player.input.keyPresses.jump() || Speed.enabled || Fly.enabled) return;
         switch (mode.getValue()) {
             case "packet" -> {
                 if (mc.player.onGround()) {
@@ -78,10 +80,27 @@ public class Criticals extends Module {
                 }
             }
             case "minis" -> {
-                if (!mc.player.input.keyPresses.jump() && !Speed.enabled && !Fly.enabled) {
-                    if (mc.player.onGround()) {
-                        mc.player.setPos(mc.player.getX(), mc.player.getY() + 0.25, mc.player.getZ());
-                    }
+                if (mc.player.onGround()) {
+                    mc.player.setPos(mc.player.getX(), mc.player.getY() + 0.25, mc.player.getZ());
+                }
+            }
+        }
+    }
+
+    @EventHandler
+    public void onPacketSend(PacketSendEvent e) {
+        if (mode.isCurrent("noground")) {
+            if (e.packet instanceof ServerboundMovePlayerPacket packet) {
+                switch (packet) {
+                    case ServerboundMovePlayerPacket.Pos pos ->
+                            e.packet = new ServerboundMovePlayerPacket.Pos(pos.getX(0), pos.getY(0), pos.getZ(0), false, pos.horizontalCollision());
+                    case ServerboundMovePlayerPacket.Rot rot ->
+                            e.packet = new ServerboundMovePlayerPacket.Rot(rot.getYRot(0), rot.getXRot(0), false, rot.horizontalCollision());
+                    case ServerboundMovePlayerPacket.PosRot posRot ->
+                            e.packet = new ServerboundMovePlayerPacket.PosRot(posRot.getX(0), posRot.getY(0), posRot.getZ(0), posRot.getYRot(0), posRot.getXRot(0), false, posRot.horizontalCollision());
+                    case ServerboundMovePlayerPacket.StatusOnly statusOnly ->
+                            e.packet = new ServerboundMovePlayerPacket.StatusOnly(false, statusOnly.horizontalCollision());
+                    default -> throw new IllegalStateException("Unexpected value: " + packet);
                 }
             }
         }
