@@ -23,8 +23,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -32,9 +34,10 @@ import java.util.List;
 
 @UtilityClass
 public class BlockUtil {
-    public static final List<Block> PROHIBITED = createProhibitedBlocks();
+    private final Minecraft mc = Minecraft.getInstance();
+    public final List<Block> PROHIBITED = createProhibitedBlocks();
 
-    private static List<Block> createProhibitedBlocks() {
+    private List<Block> createProhibitedBlocks() {
         List<Block> blocks = new ArrayList<>(List.of(
                 Blocks.AIR, Blocks.CRAFTING_TABLE, Blocks.ENCHANTING_TABLE, Blocks.CARTOGRAPHY_TABLE,
                 Blocks.SMITHING_TABLE, Blocks.STONECUTTER, Blocks.GRINDSTONE, Blocks.LOOM, Blocks.ANVIL,
@@ -75,25 +78,43 @@ public class BlockUtil {
         return List.copyOf(blocks);
     }
 
-    public static @NotNull BlockState getBlockState(@NotNull BlockPos pos) {
-        if (Minecraft.getInstance().level == null) throw new IllegalStateException("Minecraft.getInstance().level == null");
-        return Minecraft.getInstance().level.getBlockState(pos);
+    public @NotNull BlockState getBlockState(@NotNull BlockPos pos) {
+        if (mc.level == null)
+            throw new IllegalStateException("Minecraft.getInstance().level == null");
+        return mc.level.getBlockState(pos);
     }
 
-    public static @NotNull Block getBlock(@NotNull BlockPos pos) {
+    public @NotNull Block getBlock(@NotNull BlockPos pos) {
         return getBlockState(pos).getBlock();
     }
 
-    public static boolean isBlockReplaceable(@NotNull BlockPos pos) {
+    public boolean isBlockReplaceable(@NotNull BlockPos pos) {
         return getBlockState(pos).canBeReplaced();
     }
 
-    public static boolean isBelowVoid(@NotNull BlockPos pos) {
-        assert Minecraft.getInstance().level != null;
-        int lowest = Minecraft.getInstance().level.getMinY();
+    public boolean isBelowVoid(@NotNull BlockPos pos) {
+        assert mc.level != null;
+        int lowest = mc.level.getMinY();
         for (int y = lowest; y < pos.getY(); y++) {
             if (!isBlockReplaceable(new BlockPos(pos.getX(), y, pos.getZ()))) return false;
         }
         return true;
+    }
+
+    public boolean collideBlockIntersects(AABB aabb) {
+        assert mc.player != null && mc.level != null;
+        for (int x = Mth.floor(mc.player.getBoundingBox().minX); x < Mth.floor(mc.player.getBoundingBox().maxX) + 1; x++) {
+            for (int z = Mth.floor(mc.player.getBoundingBox().minX); z < Mth.floor(mc.player.getBoundingBox().maxX) + 1; z++) {
+                BlockPos blockPos = new BlockPos(x, (int) aabb.minY, z);
+                BlockState block = getBlockState(blockPos);
+                if (!(block.getBlock() instanceof AirBlock)) {
+                    AABB boundingBox = block.getCollisionShape(mc.level, blockPos).bounds();
+                    if (mc.player.getBoundingBox().intersects(boundingBox)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 }

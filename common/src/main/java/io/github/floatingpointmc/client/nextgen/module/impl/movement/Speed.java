@@ -33,6 +33,7 @@ import io.github.floatingpointmc.client.nextgen.util.player.SprintUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.TimerUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.Block;
@@ -49,6 +50,8 @@ public class Speed extends Module {
     private int stage;
     private double moveSpeed;
     private boolean slow;
+    private double lastY, currentY;
+    private boolean slowHop, lastSlowHop;
 
     public Speed() {
         super("speed", Category.MOVEMENT);
@@ -59,6 +62,7 @@ public class Speed extends Module {
     protected void onEnable() {
         stage = 0;
         enabled = true;
+        slowHop = !PlayerUtil.isMoving();
     }
 
     @Override
@@ -91,22 +95,36 @@ public class Speed extends Module {
                 }
                 case "watchdog" -> {
                     stage++;
-                    if (mc.level.getCollisions(mc.player, mc.player.getBoundingBox().move(0, -0.01, 0)).iterator().hasNext()) {
-                        movement = new Vec3(movement.x, PlayerUtil.getJumpPower(slow ? 1 : 0.969047), movement.z);
+                    if (mc.level.getCollisions(mc.player, mc.player.getBoundingBox().move(0, -0.001, 0)).iterator().hasNext()) {
+                        currentY = mc.player.getY();
+                        if (lastY > currentY) {
+                            slowHop = true;
+                        }
+                        if (stage < 0) {
+                            if (mc.player.hurtTime == 0) return;
+                        }
                         stage = 0;
+                        slow = mc.player.horizontalCollision;
+                        movement = new Vec3(movement.x, PlayerUtil.getJumpPower(slow ? 1 : 0.969047), movement.z);
                         mc.player.setDeltaMovement(movement);
-                        slow = false;
+                        lastSlowHop = slowHop;
+                        slowHop = false;
                     }
                     if (mc.player.horizontalCollision) {
                         slow = true;
                     }
-                    if (stage <= 3) {
-                        TimerUtil.append(1.2f);
+                    if (mc.player.hurtTime > 0) slow = false;
+                    if (!slow) {
+                        switch (stage) {
+                            case 0 -> TimerUtil.append(1.89f);
+                            case 1 -> TimerUtil.append(1.5f);
+                            case 2 -> TimerUtil.append(1.2f);
+                        }
                     }
                 }
                 case "custom" -> {
                     if (mode.isCurrent("custom") && mc.player.onGround()) {
-                        double jumpFactor =PlayerUtil.getJumpPower(verticalAmplifier.getValue());
+                        double jumpFactor = PlayerUtil.getJumpPower(verticalAmplifier.getValue());
                         if (mc.player.horizontalCollision)
                             jumpFactor = Math.max(PlayerUtil.getJumpPower(1), jumpFactor);
                         movement = new Vec3(movement.x, jumpFactor, movement.z);
@@ -129,8 +147,10 @@ public class Speed extends Module {
 
     @EventHandler
     public void onPacketReceived(PacketReceiveEvent e) {
-        if (e.packet instanceof ClientboundTeleportEntityPacket) {
+        if (mc.player == null) return;
+        if ((e.packet instanceof ClientboundTeleportEntityPacket packet && packet.id() == mc.player.getId()) || e.packet instanceof ClientboundPlayerPositionPacket) {
             stage = -10;
+            slow = true;
         }
     }
 
@@ -157,22 +177,34 @@ public class Speed extends Module {
                 }
                 case "watchdog" -> {
                     switch (stage) {
-                        case 0 -> moveSpeed = PlayerUtil.getBaseMovementSpeed() * 2.2565;
+                        case 0 -> {
+                            moveSpeed = PlayerUtil.getBaseMovementSpeed();
+                            if (lastY == currentY) {
+                                moveSpeed *= 2.2565;
+                            }
+                            lastY = currentY;
+                        }
                         case 1 -> moveSpeed = PlayerUtil.getBaseMovementSpeed() * 1.4428;
                         case 2 -> moveSpeed = PlayerUtil.getBaseMovementSpeed() * 1.435;
                         default -> moveSpeed -= 0.002192;
                     }
+                    if (lastSlowHop) moveSpeed *= 0.91;
                     moveSpeed = Math.max(moveSpeed, PlayerUtil.getBaseMovementSpeed());
                     if (slow) {
                         moveSpeed = PlayerUtil.getBaseMovementSpeed();
                         SprintUtil.requestStopSprinting();
                     }
-                    e.setSpeed(moveSpeed);
+                    if (stage == 0 || !mc.player.onGround()) {
+                        e.setSpeed(moveSpeed);
+                    }
                 }
                 case "onground", "custom" -> e.setSpeed(PlayerUtil.getBaseMovementSpeed() * amplifier.getValue());
             }
-        } else if (immediatelyStop.getValue()) {
-            e.setSpeed(moveSpeed = 0);
+        } else {
+            slowHop = true;
+            if (immediatelyStop.getValue()) {
+                e.setSpeed(moveSpeed = 0);
+            }
         }
     }
 }

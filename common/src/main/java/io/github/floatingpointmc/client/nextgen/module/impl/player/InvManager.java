@@ -90,6 +90,9 @@ public class InvManager extends Module {
             if (firstItem.is(Items.COMPASS) && firstItem.getDisplayName().getString().equals("[Teleporter (Right Click)]")) {
                 return; // Died, u noob
             }
+            if (firstItem.is(Items.BED.red()) && firstItem.getDisplayName().getString().contains("(Right Click)")) {
+                return;
+            }
         }
         action:
         {
@@ -110,7 +113,6 @@ public class InvManager extends Module {
                         ArmorType type = InventoryUtil.getArmorType(stack);
                         if (type == null) continue;
                         double value = InventoryUtil.getArmorReduction(type, stack);
-                        if (i < 9) i += 36;
                         if (value > maxArmor.get(type).armor) maxArmor.put(type, new ArmorItem(value, i));
                     }
                     for (ArmorType type : ArmorType.values()) {
@@ -118,13 +120,13 @@ public class InvManager extends Module {
                         int slot = type.getSlot().getIndex(36);
                         if (maxArmor.get(type).slotIndex != -1 && maxArmor.get(type).slotIndex != slot) {
                             if (!mc.player.getInventory().getItem(slot).isEmpty()) {
-                                mc.gameMode.handleContainerInput(0, 44 - slot, 0, ContainerInput.THROW, mc.player);
+                                InventoryUtil.click(0, slot, 0, ContainerInput.THROW);
                                 if (delay.getValue() != 0) {
                                     timer.reset();
                                     break action;
                                 }
                             }
-                            mc.gameMode.handleContainerInput(0, maxArmor.get(type).slotIndex, 0, ContainerInput.QUICK_MOVE, mc.player);
+                            InventoryUtil.click(0, maxArmor.get(type).slotIndex, 0, ContainerInput.QUICK_MOVE);
                             if (delay.getValue() != 0) {
                                 timer.reset();
                                 break action;
@@ -157,10 +159,7 @@ public class InvManager extends Module {
                             default -> throw new IllegalStateException("Unexpected value: " + i.getValue());
                         };
                         if (j != bestSlot && bestSlot != -1) {
-                            if (bestSlot < 9) {
-                                bestSlot += 36;
-                            }
-                            mc.gameMode.handleContainerInput(0, bestSlot, j, ContainerInput.SWAP, mc.player);
+                            InventoryUtil.click(0, bestSlot, j, ContainerInput.SWAP);
                             if (delay.getValue() != 0) {
                                 timer.reset();
                                 break action;
@@ -183,10 +182,7 @@ public class InvManager extends Module {
                         blockCounts += stack.getCount();
                     }
                     if (garbage) {
-                        if (i < 9) {
-                            i += 36;
-                        }
-                        mc.gameMode.handleContainerInput(0, i, 1, ContainerInput.THROW, mc.player);
+                        InventoryUtil.click(0, i, 1, ContainerInput.THROW);
                         if (delay.getValue() != 0) {
                             timer.reset();
                             break action;

@@ -117,7 +117,7 @@ public class Scaffold extends Module {
                     if (pickFromInventory.isCurrent("silent")) {
                         int freeSlot = InventoryUtil.findFreeSlot();
                         mc.player.sendOpenInventory();
-                        mc.gameMode.handleContainerInput(0, slot, freeSlot, ContainerInput.SWAP, mc.player);
+                        InventoryUtil.click(0, slot, freeSlot, ContainerInput.SWAP);
                         mc.player.connection.send(new ServerboundContainerClosePacket(0));
                         slot = freeSlot;
                     } else if (pickFromInventory.isCurrent("invonly") && mc.gui.screen() instanceof AbstractContainerScreen<?>) {

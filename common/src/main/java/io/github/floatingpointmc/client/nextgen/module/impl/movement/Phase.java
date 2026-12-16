@@ -18,9 +18,15 @@
 
 package io.github.floatingpointmc.client.nextgen.module.impl.movement;
 
+import io.github.floatingpointmc.client.nextgen.event.impl.player.PreMotionEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
+import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
+import io.github.vlouboos.standaloneevent.api.EventHandler;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec2;
 
 public class Phase extends Module {
     private final SelectionList mode = new SelectionList("mode", "vanilla", "vanilla", "watchdog");
@@ -30,12 +36,28 @@ public class Phase extends Module {
         addArguments(mode);
     }
 
-    @Override
-    protected void onEnable() {
+    @EventHandler
+    public void onPreMotion(PreMotionEvent e) {
         assert mc.player != null;
         if (mode.isCurrent("watchdog")) {
-            mc.player.setPos(mc.player.position().add(0, -3, 0));
-            setEnabled(false, false);
+            boolean isInsideBlock = BlockUtil.collideBlockIntersects(mc.player.getBoundingBox());
+            if (isInsideBlock) {
+                mc.player.noPhysics = true;
+                mc.player.setDeltaMovement(mc.player.getDeltaMovement().multiply(1, 0, 1));
+                mc.player.setOnGround(true);
+            }
+
+            if (!mc.player.onGround() || mc.player.tickCount % 2 == 0 || !mc.player.horizontalCollision || !(!isInsideBlock || mc.player.isShiftKeyDown())) {
+                return;
+            }
+            Vec2 moveVec = new Vec2(0.02f, 0.02f).rotate(mc.player.getYRot() * Mth.DEG_TO_RAD);
+            float posX = moveVec.x, posZ = moveVec.y;
+            for (int i = 0; i < 3; ++i) {
+                mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), mc.player.getY() + 0.06, mc.player.getZ(), true, true));
+                mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.getX() + posX * i, mc.player.getY(), mc.player.getZ() + posZ * i, true, true));
+            }
+            mc.player.setBoundingBox(mc.player.getBoundingBox().move(posX, 0.0, posZ));
+            mc.player.setPos(mc.player.position().add(posX, 0, posZ));
         }
     }
 }

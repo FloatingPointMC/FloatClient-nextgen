@@ -22,6 +22,7 @@ import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
 import lombok.experimental.UtilityClass;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.equipment.ArmorMaterial;
@@ -463,6 +464,13 @@ public class InventoryUtil {
             return i;
         }
         return -1; // Never achieve
+    }
+
+    public static void click(int containerId, int slot, int button, @NotNull ContainerInput containerInput) {
+        assert mc.gameMode != null && mc.player != null;
+        if (slot < 9) slot += 36;
+        else if (slot >= 36) slot = 44 - slot;
+        mc.gameMode.handleContainerInput(containerId, slot, button, containerInput, mc.player);
     }
 
     private record Armor(List<Item> items, ArmorMaterial material) {
