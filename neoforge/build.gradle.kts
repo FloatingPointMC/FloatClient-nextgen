@@ -4,12 +4,6 @@ plugins {
     id("com.gradleup.shadow")
 }
 
-architectury {
-    platformSetupLoomIde()
-    compileOnly()
-    neoForge()
-}
-
 configurations {
     create("common") {
         isCanBeResolved = true
@@ -17,7 +11,6 @@ configurations {
     }
     compileClasspath { extendsFrom(configurations["common"]) }
     runtimeClasspath { extendsFrom(configurations["common"]) }
-    // named("developmentNeoForge") { extendsFrom(configurations["common"]) }
 
     // Files in this configuration will be bundled into your mod using the Shadow plugin.
     // Don't use the `shadow` configuration from the plugin itself as it's meant for excluding files.
@@ -29,10 +22,10 @@ configurations {
 
 loom {
     accessWidenerPath = project(":common").loom.accessWidenerPath
+    runs.configureEach { generateRunConfig.set(true) }
 
     mods {
-        register("floatclient_nextgen") {
-            sourceSet(project.sourceSets.main.get())
+        named("main") {
             sourceSet(project(":common").sourceSets.main.get())
         }
     }
@@ -47,13 +40,9 @@ repositories {
 
 dependencies {
     add("neoForge", "net.neoforged:neoforge:${rootProject.property("neoforge_version")}")
-
-    // Architectury API. This is optional, and you can comment it out if you don't need it.
-    implementation("dev.architectury:architectury-neoforge:${rootProject.property("architectury_api_version")}")
-
     add("common", project(":common"))
     add("common", project(mapOf("path" to ":common", "configuration" to "standaloneEventRuntime")))
-    add("shadowBundle", project(mapOf("path" to ":common", "configuration" to "transformProductionNeoForge")))
+    add("shadowBundle", project(":common")) { isTransitive = false }
     add("shadowBundle", project(mapOf("path" to ":common", "configuration" to "standaloneEventRuntime")))
 }
 
@@ -75,6 +64,8 @@ tasks.named<ShadowJar>("shadowJar") {
     configurations = listOf(project.configurations["shadowBundle"])
     archiveClassifier.set(null)
 }
+
+loom.neoForge.convertAccessWideners(tasks.named<ShadowJar>("shadowJar"), "floatclient_nextgen.accesswidener")
 
 tasks.named("assemble") {
     dependsOn(tasks.named("shadowJar"))

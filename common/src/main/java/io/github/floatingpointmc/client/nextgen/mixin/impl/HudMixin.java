@@ -29,7 +29,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Hud.class)
 public class HudMixin {
-    @Inject(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractBossOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", shift = At.Shift.AFTER))
+    @Inject(method = "extractBossOverlay", at = @At("RETURN"))
     public void onRender2D(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         StandaloneEventAPI.getApi().call(new Render2DEvent(graphics));
     }

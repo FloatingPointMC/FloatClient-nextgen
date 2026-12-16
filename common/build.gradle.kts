@@ -1,8 +1,3 @@
-architectury {
-    common(rootProject.property("enabled_platforms").toString().split(","))
-    compileOnly()
-}
-
 // The upstream API and provider share a Java package and must enter JPMS as one module.
 val standaloneEventBundle = configurations.create("standaloneEventBundle") {
     isCanBeConsumed = false

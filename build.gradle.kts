@@ -1,12 +1,7 @@
 plugins {
     // This version of Minecraft is not obfuscated, so Loom is set up without remapping.
     id("dev.architectury.loom-no-remap") version "1.17-SNAPSHOT" apply false
-    id("architectury-plugin") version "3.5-SNAPSHOT"
     id("com.gradleup.shadow") version "9.6.1" apply false
-}
-
-architectury {
-    minecraft = rootProject.property("minecraft_version").toString()
 }
 
 allprojects {
@@ -17,7 +12,6 @@ allprojects {
 
 subprojects {
     apply(plugin = "dev.architectury.loom-no-remap")
-    apply(plugin = "architectury-plugin")
     apply(plugin = "maven-publish")
     apply(plugin = "java")
     apply(plugin = "base")
