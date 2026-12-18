@@ -23,7 +23,7 @@ import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.RangeSlider;
-import io.github.floatingpointmc.client.nextgen.module.impl.player.InvFilter;
+import io.github.floatingpointmc.client.nextgen.module.impl.misc.InvFilter;
 import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;

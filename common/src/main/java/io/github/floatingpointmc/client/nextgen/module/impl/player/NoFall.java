@@ -20,12 +20,14 @@ package io.github.floatingpointmc.client.nextgen.module.impl.player;
 
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PreMotionEvent;
+import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
+import io.github.floatingpointmc.client.nextgen.module.impl.render.Notification;
 import io.github.floatingpointmc.client.nextgen.util.container.Rotation;
 import io.github.floatingpointmc.client.nextgen.util.io.KeyboardUtil;
 import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
@@ -168,8 +170,10 @@ public class NoFall extends Module {
                         }
                     } else if (!warned) {
                         warned = true;
-                        // Notification
-                        PlayerUtil.addMessage(Component.literal("no water bucket"));
+                        String warning = LanguageManager.get("notification.nofall.nowater");
+                        if (!Notification.add(getName(), warning, Notification.Type.WARNING)) {
+                            PlayerUtil.addMessage(Component.literal(warning));
+                        }
                     }
                 }
             }

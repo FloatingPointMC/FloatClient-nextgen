@@ -68,6 +68,8 @@ public class AccountScreen extends Screen {
     private String username = "";
     private String message = "";
     private boolean usernameFocused;
+    private boolean progressDrawn;
+    private long profileDeadline;
     private int accountScroll;
 
     public AccountScreen() {
@@ -98,8 +100,9 @@ public class AccountScreen extends Screen {
         graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 2, Colors.LIGHT_THEME);
         drawText(graphics, LanguageManager.get("account.title"), panelX + 24, panelY + 20, 7, Colors.PINK);
 
-        if (login != null) {
+        if (login != null || view == View.LOGGING_IN) {
             drawLoginProgress(graphics);
+            progressDrawn = true;
         } else {
             switch (view) {
                 case MANAGER -> drawManager(graphics, panelX, panelY, panelWidth);
@@ -176,15 +179,15 @@ public class AccountScreen extends Screen {
 
     private void drawLoginProgress(GuiGraphicsExtractor graphics) {
         RenderUtil.drawRoundedRect(graphics, 24, 100, PANEL_WIDTH - 24, 328, 12, 0xFF39245C);
-        String status = view == View.MANAGER ? "account.refreshing" : "account.status";
-        drawCentered(graphics, "account.signing_in", 136, 12, 0xFFFFFFFF);
-        drawCentered(graphics, status, 182, 8, Colors.EXTREME_LIGHT_THEME);
+        boolean saved = view == View.LOGGING_IN;
+        drawCentered(graphics, saved ? "account.logging_in" : "account.signing_in", 136, 12, 0xFFFFFFFF);
+        drawCentered(graphics, saved ? "account.please_wait" : "account.status", 182, 8, Colors.EXTREME_LIGHT_THEME);
         int step = (int) (Util.getMillis() / 150L % 4);
         for (int index = 0; index < 4; index++) {
             int left = PANEL_WIDTH / 2 - 29 + index * 16;
             graphics.fill(left, 220, left + 10, 230, index == step ? 0xFFFFFFFF : Colors.LIGHT_THEME);
         }
-        drawCentered(graphics, "account.locked", 253, 6, Colors.PINK);
+        if (!saved) drawCentered(graphics, "account.locked", 253, 6, Colors.PINK);
     }
 
     private void drawCentered(GuiGraphicsExtractor graphics, String key, int top, float size, int color) {
@@ -218,6 +221,7 @@ public class AccountScreen extends Screen {
 
     private void layoutButtons() {
         controls.clear();
+        if (view == View.LOGGING_IN) return;
         if (login != null) {
             addButton("account.cancel", 200, 282, 160, 32, true, this::onClose);
             return;
@@ -264,30 +268,56 @@ public class AccountScreen extends Screen {
     }
 
     private void loginSaved(Account account) {
+        if (view != View.MANAGER || isCurrent(account)) return;
+        show(View.LOGGING_IN);
+        pendingAccount = account;
+        progressDrawn = false;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        // Even a cached or offline account must display the locked view before switching.
+        if (view != View.LOGGING_IN || !progressDrawn || login != null) return;
+        if (pendingAccount != null) {
+            Account account = pendingAccount;
+            pendingAccount = null;
+            startSavedLogin(account);
+            return;
+        }
+        // Profile enrichment is optional. A slow service must not trap the user here.
+        if (activeAccount.offline() || UserWrapper.getProfileFuture().isDone() || Util.getMillis() >= profileDeadline) {
+            view = View.MANAGER;
+            layoutButtons();
+        }
+    }
+
+    private void startSavedLogin(Account account) {
         if (!account.needsRefresh()) {
             activate(account, true);
             return;
         }
         if (account.refreshToken() == null || account.refreshToken().isBlank()) {
+            show(View.MANAGER);
             message = LanguageManager.get("account.reauthorize");
             return;
         }
         try {
             MicrosoftLogin attempt = MicrosoftLogin.refresh(account);
             login = attempt;
-            layoutButtons();
             attempt.result().whenComplete((refreshed, error) -> minecraft.execute(() -> {
                 if (login != attempt) return;
                 stopLogin();
                 if (error != null) {
-                    layoutButtons();
+                    show(View.MANAGER);
                     message = LanguageManager.get("account.refresh_failed");
                     return;
                 }
                 savedAccounts.set(savedAccounts.indexOf(account), refreshed);
                 activate(refreshed, true);
             }));
-        } catch (IOException exception) {
+        } catch (IOException | RuntimeException exception) {
+            show(View.MANAGER);
             message = LanguageManager.get("account.refresh_failed");
         }
     }
@@ -295,7 +325,8 @@ public class AccountScreen extends Screen {
     private void activate(Account account, boolean save) {
         UserWrapper.set(new User(account.username(), account.uuid(), account.accessToken(), Optional.empty(), Optional.empty()));
         activeAccount = account;
-        show(View.MANAGER);
+        if (view == View.LOGGING_IN) profileDeadline = Util.getMillis() + 15_000L;
+        else show(View.MANAGER);
         if (save) {
             if (!AccountCredentials.store(account)) message = LanguageManager.get("account.memory_only");
             saveAccounts();
@@ -334,7 +365,7 @@ public class AccountScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() != 1) return true;
+        if (view == View.LOGGING_IN || event.button() != 1) return true;
         double mouseX = (event.x() - panelLeft()) / panelScale();
         double mouseY = (event.y() - panelTop()) / panelScale();
         Account previous = lastClickedAccount;
@@ -358,8 +389,18 @@ public class AccountScreen extends Screen {
     }
 
     @Override
+    public boolean mouseReleased(@NotNull MouseButtonEvent event) {
+        return view == View.LOGGING_IN || super.mouseReleased(event);
+    }
+
+    @Override
+    public boolean mouseDragged(@NotNull MouseButtonEvent event, double dx, double dy) {
+        return view == View.LOGGING_IN || super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (login != null) return true;
+        if (view == View.LOGGING_IN || login != null) return true;
         if (view != View.MANAGER || savedAccounts.size() <= 5 || !inside((int) ((mouseX - panelLeft()) / panelScale()),
                 (int) ((mouseY - panelTop()) / panelScale()), 20, 128, 520, 240)) {
             return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
@@ -370,7 +411,18 @@ public class AccountScreen extends Screen {
     }
 
     @Override
+    public boolean isInputCaptured() {
+        return view == View.LOGGING_IN || super.isInputCaptured();
+    }
+
+    @Override
+    public boolean shouldCloseOnEsc() {
+        return view != View.LOGGING_IN && super.shouldCloseOnEsc();
+    }
+
+    @Override
     public void onClose() {
+        if (view == View.LOGGING_IN) return;
         if (login != null) {
             stopLogin();
             super.onClose();
@@ -396,6 +448,7 @@ public class AccountScreen extends Screen {
 
     @Override
     public boolean keyPressed(@NotNull KeyEvent event) {
+        if (view == View.LOGGING_IN) return true;
         if (login != null) {
             if (event.isEscape()) onClose();
             return true;
@@ -418,8 +471,13 @@ public class AccountScreen extends Screen {
     }
 
     @Override
+    public boolean keyReleased(@NotNull KeyEvent event) {
+        return view == View.LOGGING_IN || super.keyReleased(event);
+    }
+
+    @Override
     public boolean charTyped(@NotNull CharacterEvent event) {
-        if (login != null) return true;
+        if (view == View.LOGGING_IN || login != null) return true;
         if (usernameFocused && view == View.LOGIN && loginKind == LoginKind.OFFLINE) {
             String character = Character.toString(event.codepoint());
             if (username.length() < 16 && character.matches("[A-Za-z0-9_]")) {
@@ -488,7 +546,7 @@ public class AccountScreen extends Screen {
         return mouseX >= x && mouseX < x + targetWidth && mouseY >= y && mouseY < y + targetHeight;
     }
 
-    private enum View {MANAGER, LOGIN, WAITING, SAVE}
+    private enum View {MANAGER, LOGGING_IN, LOGIN, WAITING, SAVE}
 
     private enum LoginKind {
         OFFLINE("account.offline"), MICROSOFT("account.microsoft");

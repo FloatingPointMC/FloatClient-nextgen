@@ -23,6 +23,7 @@ import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.*;
+import io.github.floatingpointmc.client.nextgen.module.impl.misc.InvFilter;
 import io.github.floatingpointmc.client.nextgen.util.container.I18nString;
 import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.floatingpointmc.client.nextgen.util.player.InventoryUtil;
@@ -150,9 +151,9 @@ public class InvManager extends Module {
                             case 5 ->
                                     InventoryUtil.isInvalidBlock(mc.player.getInventory().getItem(j)) ? InventoryUtil.findBlockSlot() : j;
                             case 6 ->
-                                    InvFilter.keepFood(mc.player.getInventory().getItem(j)) ? j : InventoryUtil.findFoodSlot(InvFilter::keepFood);
+                                    InvFilter.keepFood(mc.player.getInventory().getItem(j)) ? j : InventoryUtil.findSlot(InvFilter::keepFood);
                             case 7 ->
-                                    InventoryUtil.isInvalidPotion(mc.player.getInventory().getItem(j)) ? InventoryUtil.findPotionSlot() : j;
+                                    InvFilter.keepPotion(mc.player.getInventory().getItem(j)) ? j : InventoryUtil.findSlot(InvFilter::keepPotion);
                             case 8 ->
                                     InventoryUtil.isInvalidThrowable(mc.player.getInventory().getItem(j)) ? InventoryUtil.findThrowableSlot() : j;
                             default -> throw new IllegalStateException("Unexpected value: " + i.getValue());

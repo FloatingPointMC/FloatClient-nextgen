@@ -54,8 +54,7 @@ public final class FunctionUtil<T extends Number> {
             float x = (float) elapsedTime / duration;
             if (x >= 1.0f) return target;
             if (x <= 0.0f) return start;
-            float t = getBezierTForX(x, x1, x2);
-            float progress = calcBezier(t, y1, y2);
+            float progress = bezierProgress(x, x1, y1, x2, y2);
             return start + progress * (target - start);
         });
     }
@@ -72,8 +71,7 @@ public final class FunctionUtil<T extends Number> {
             float x = (float) elapsedTime / duration;
             if (x >= 1.0f) return target;
             if (x <= 0.0f) return start;
-            float t = getBezierTForX(x, x1, x2);
-            float progress = calcBezier(t, y1, y2);
+            float progress = bezierProgress(x, x1, y1, x2, y2);
             return Math.round(start + progress * (target - start));
         });
     }
@@ -93,6 +91,10 @@ public final class FunctionUtil<T extends Number> {
             return target;
         }
         return function.apply(System.currentTimeMillis() - startTime);
+    }
+
+    public static float bezierProgress(float x, float x1, float y1, float x2, float y2) {
+        return calcBezier(getBezierTForX(x, x1, x2), y1, y2);
     }
 
     private static float calcBezier(float t, float p1, float p2) {

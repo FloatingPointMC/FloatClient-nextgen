@@ -28,16 +28,14 @@ import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
 import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.*;
 import io.github.floatingpointmc.client.nextgen.module.impl.combat.*;
+import io.github.floatingpointmc.client.nextgen.module.impl.misc.AutoPlay;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.Disabler;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.PingSpoof;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.Target;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.Team;
 import io.github.floatingpointmc.client.nextgen.module.impl.movement.*;
-import io.github.floatingpointmc.client.nextgen.module.impl.player.AutoTool;
-import io.github.floatingpointmc.client.nextgen.module.impl.player.InvFilter;
-import io.github.floatingpointmc.client.nextgen.module.impl.player.InvManager;
-import io.github.floatingpointmc.client.nextgen.module.impl.player.NoFall;
-import io.github.floatingpointmc.client.nextgen.module.impl.player.NoRotate;
+import io.github.floatingpointmc.client.nextgen.module.impl.player.*;
+import io.github.floatingpointmc.client.nextgen.module.impl.misc.InvFilter;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.*;
 import io.github.floatingpointmc.client.nextgen.module.impl.world.*;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
@@ -98,13 +96,15 @@ public class ModuleRegistry {
                 new ModuleList(),
                 new NameTags(),
                 new NoHurtCam(),
+                new Notification(),
                 new Rotation(),
+                new SessionInfo(),
                 new Tracer(),
                 new XRay()
         );
         add(implementations, playerImplementations,
                 new AutoTool(),
-                new InvFilter(),
+                new FastEat(),
                 new InvManager(),
                 new NoFall(),
                 new NoRotate()
@@ -117,7 +117,9 @@ public class ModuleRegistry {
                 new Timer()
         );
         add(implementations, miscImplementations,
+                new AutoPlay(),
                 new Disabler(),
+                new InvFilter(),
                 new PingSpoof(),
                 new Target(),
                 new Team()

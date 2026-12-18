@@ -377,38 +377,15 @@ public class InventoryUtil {
         return -1;
     }
 
-    public int findFoodSlot(Predicate<ItemStack> keepFood) {
-        assert mc.player != null && mc.level != null;
-        ItemStack stack;
+    public int findSlot(Predicate<ItemStack> matches) {
+        assert mc.player != null;
+        var inventory = mc.player.getInventory();
         for (int i = 0; i < 9; i++) {
-            stack = mc.player.getInventory().getItem(i);
-            if (!keepFood.test(stack)) continue;
-            return i;
+            if (matches.test(inventory.getItem(i))) return i;
         }
-        stack = mc.player.getInventory().getItem(40);
-        if (keepFood.test(stack)) return 40;
+        if (matches.test(inventory.getItem(40))) return 40;
         for (int i = 9; i < 36; i++) {
-            stack = mc.player.getInventory().getItem(i);
-            if (!keepFood.test(stack)) continue;
-            return i;
-        }
-        return -1;
-    }
-
-    public int findPotionSlot() {
-        assert mc.player != null && mc.level != null;
-        ItemStack stack;
-        for (int i = 0; i < 9; i++) {
-            stack = mc.player.getInventory().getItem(i);
-            if (isInvalidPotion(stack)) continue;
-            return i;
-        }
-        stack = mc.player.getInventory().getItem(40);
-        if (!isInvalidPotion(stack)) return 40;
-        for (int i = 9; i < 36; i++) {
-            stack = mc.player.getInventory().getItem(i);
-            if (isInvalidPotion(stack)) continue;
-            return i;
+            if (matches.test(inventory.getItem(i))) return i;
         }
         return -1;
     }
@@ -431,17 +408,6 @@ public class InventoryUtil {
         return -1;
     }
 
-    public boolean garbage(@NotNull ItemStack stack) {
-        return !stack.isEmpty()
-                && isInvalidBlock(stack)
-                && isInvalidThrowable(stack)
-                && isInvalidPotion(stack)
-                && isInvalidFood(stack)
-                && !stack.is(ARROW)
-                && !stack.is(SPECTRAL_ARROW)
-                && !stack.is(TIPPED_ARROW);
-    }
-
     public boolean isInvalidBlock(ItemStack stack) {
         return stack.isEmpty() || !(stack.getItem() instanceof BlockItem block) || BlockUtil.PROHIBITED.contains(block.getBlock());
     }
@@ -451,7 +417,7 @@ public class InventoryUtil {
     }
 
     public boolean isInvalidPotion(ItemStack stack) {
-        return stack.isEmpty() || !(stack.getItem() instanceof PotionItem potion);
+        return stack.isEmpty() || !(stack.getItem() instanceof PotionItem);
     }
 
     public boolean isInvalidThrowable(ItemStack stack) {
