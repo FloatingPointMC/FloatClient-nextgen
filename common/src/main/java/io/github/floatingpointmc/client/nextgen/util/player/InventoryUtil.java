@@ -32,6 +32,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 import static net.minecraft.tags.ItemTags.*;
 import static net.minecraft.world.item.Items.*;
@@ -282,20 +283,25 @@ public class InventoryUtil {
         if (start != -1) {
             ItemStack stack = mc.player.getInventory().getItem(start);
             if (isBow(stack)) {
-                currentPower = EnchantmentHelper.getItemEnchantmentLevel(mc.level.registryAccess().getOrThrow(POWER), stack);
+                currentPower = getBowPower(stack);
                 res = start;
             }
         }
         for (int i = 0; i < 36; i++) {
             ItemStack stack = mc.player.getInventory().getItem(i);
             if (!isBow(stack)) continue;
-            double newPower = EnchantmentHelper.getItemEnchantmentLevel(mc.level.registryAccess().getOrThrow(POWER), stack);
+            double newPower = getBowPower(stack);
             if (newPower > currentPower) {
                 currentPower = newPower;
                 res = i;
             }
         }
         return res;
+    }
+
+    public int getBowPower(ItemStack stack) {
+        assert mc.level != null;
+        return EnchantmentHelper.getItemEnchantmentLevel(mc.level.registryAccess().getOrThrow(POWER), stack);
     }
 
     public boolean isSword(@NotNull ItemStack stack) {
@@ -371,19 +377,19 @@ public class InventoryUtil {
         return -1;
     }
 
-    public int findFoodSlot() {
+    public int findFoodSlot(Predicate<ItemStack> keepFood) {
         assert mc.player != null && mc.level != null;
         ItemStack stack;
         for (int i = 0; i < 9; i++) {
             stack = mc.player.getInventory().getItem(i);
-            if (isInvalidFood(stack)) continue;
+            if (!keepFood.test(stack)) continue;
             return i;
         }
         stack = mc.player.getInventory().getItem(40);
-        if (!isInvalidFood(stack)) return 40;
+        if (keepFood.test(stack)) return 40;
         for (int i = 9; i < 36; i++) {
             stack = mc.player.getInventory().getItem(i);
-            if (isInvalidFood(stack)) continue;
+            if (!keepFood.test(stack)) continue;
             return i;
         }
         return -1;
@@ -469,6 +475,7 @@ public class InventoryUtil {
     public static void click(int containerId, int slot, int button, @NotNull ContainerInput containerInput) {
         assert mc.gameMode != null && mc.player != null;
         if (slot < 9) slot += 36;
+        else if (slot == 40) slot = 45; // Offhand in the player inventory menu
         else if (slot >= 36) slot = 44 - slot;
         mc.gameMode.handleContainerInput(containerId, slot, button, containerInput, mc.player);
     }

@@ -27,6 +27,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -58,7 +59,9 @@ public class BlockUtil {
                 /*Blocks.PUMPKIN, */Blocks.SWEET_BERRY_BUSH, Blocks.CAVE_VINES, Blocks.CAVE_VINES_PLANT,
 
                 Blocks.COMMAND_BLOCK, Blocks.REPEATING_COMMAND_BLOCK, Blocks.CHAIN_COMMAND_BLOCK,
-                Blocks.STRUCTURE_BLOCK, Blocks.JIGSAW, Blocks.LIGHT, Blocks.TEST_BLOCK, Blocks.TEST_INSTANCE_BLOCK
+                Blocks.STRUCTURE_BLOCK, Blocks.JIGSAW, Blocks.LIGHT, Blocks.TEST_BLOCK, Blocks.TEST_INSTANCE_BLOCK,
+
+                Blocks.PLAYER_HEAD, Blocks.PLAYER_WALL_HEAD, Blocks.TORCH, Blocks.REDSTONE_TORCH, Blocks.WALL_TORCH, Blocks.REDSTONE_WALL_TORCH
         ));
         blocks.addAll(Blocks.BED.asList());
         blocks.addAll(Blocks.DYED_SHULKER_BOX.asList());
@@ -108,7 +111,9 @@ public class BlockUtil {
                 BlockPos blockPos = new BlockPos(x, (int) aabb.minY, z);
                 BlockState block = getBlockState(blockPos);
                 if (!(block.getBlock() instanceof AirBlock)) {
-                    AABB boundingBox = block.getCollisionShape(mc.level, blockPos).bounds();
+                    VoxelShape shape = block.getCollisionShape(mc.level, blockPos);
+                    if (shape.isEmpty()) continue;
+                    AABB boundingBox = shape.bounds();
                     if (mc.player.getBoundingBox().intersects(boundingBox)) {
                         return true;
                     }

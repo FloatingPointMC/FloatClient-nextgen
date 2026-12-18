@@ -168,45 +168,14 @@ public class RenderUtil {
     }
 
     public static void drawBlock(@NotNull BlockPos blockPos, int lineColor, int fillColor) {
-        drawBoundingBox(new AABB(blockPos), lineColor, fillColor);
-    }
-
-    public static void drawBoundingBox(@NotNull AABB boundingBox, int lineColor, int fillColor) {
-        Vec3 a = new Vec3(boundingBox.minX, boundingBox.minY, boundingBox.minZ);
-        Vec3 b = new Vec3(boundingBox.maxX, boundingBox.minY, boundingBox.minZ);
-        Vec3 c = new Vec3(boundingBox.maxX, boundingBox.maxY, boundingBox.minZ);
-        Vec3 d = new Vec3(boundingBox.minX, boundingBox.maxY, boundingBox.minZ);
-        Vec3 e = new Vec3(boundingBox.minX, boundingBox.minY, boundingBox.maxZ);
-        Vec3 f = new Vec3(boundingBox.maxX, boundingBox.minY, boundingBox.maxZ);
-        Vec3 g = new Vec3(boundingBox.maxX, boundingBox.maxY, boundingBox.maxZ);
-        Vec3 h = new Vec3(boundingBox.minX, boundingBox.maxY, boundingBox.maxZ);
-
-        draw3DRect(a, b, c, d, fillColor);
-        draw3DRect(e, h, g, f, fillColor);
-        draw3DRect(a, e, f, b, fillColor);
-        draw3DRect(d, c, g, h, fillColor);
-        draw3DRect(a, d, h, e, fillColor);
-        draw3DRect(b, f, g, c, fillColor);
-
-        draw3DLine(a, b, lineColor);
-        draw3DLine(b, c, lineColor);
-        draw3DLine(c, d, lineColor);
-        draw3DLine(d, a, lineColor);
-        draw3DLine(e, f, lineColor);
-        draw3DLine(f, g, lineColor);
-        draw3DLine(g, h, lineColor);
-        draw3DLine(h, e, lineColor);
-        draw3DLine(a, e, lineColor);
-        draw3DLine(b, f, lineColor);
-        draw3DLine(c, g, lineColor);
-        draw3DLine(d, h, lineColor);
+        drawESPBox(new AABB(blockPos), lineColor, fillColor);
     }
 
     public static void drawESPBox(@NotNull AABB box, int lineColor, int fillColor) {
         WORLD_OPERATIONS.add(() -> Gizmos.cuboid(box, GizmoStyle.strokeAndFill(lineColor, 3.0F, fillColor)).setAlwaysOnTop());
     }
 
-    public static void draw2DESPOnEntity(@NotNull Entity entity, int lineColor, int fillColor) {
+    public static void draw2DESPOnEntity(@NotNull Entity entity, int lineColor, int fillColor, boolean followCamera) {
         AABB box = entity.getBoundingBox();
         float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
         Vec3 interpolatedPosition = entity.getPosition(partialTick);
@@ -215,31 +184,22 @@ public class RenderUtil {
         double centerX = interpolatedPosition.x + (box.minX - currentPosition.x) + box.getXsize() * 0.5D;
         double centerY = interpolatedPosition.y + (box.minY - currentPosition.y) + box.getYsize() * 0.5D;
         double centerZ = interpolatedPosition.z + (box.minZ - currentPosition.z) + box.getZsize() * 0.5D;
-        double halfWidth = Math.max(box.getXsize(), box.getZsize()) * 0.5D;
         double halfHeight = box.getYsize() * 0.5D;
-
-        var camera = Minecraft.getInstance().gameRenderer.mainCamera();
-        Vector3fc cameraLeft = camera.leftVector();
-        Vector3fc cameraUp = camera.upVector();
-        Vec3 horizontal = new Vec3(cameraLeft.x(), cameraLeft.y(), cameraLeft.z()).normalize();
-        Vec3 verticalAxis = new Vec3(cameraUp.x(), cameraUp.y(), cameraUp.z()).normalize();
-
         Vec3 center = new Vec3(centerX, centerY, centerZ);
-        Vec3 halfHorizontal = horizontal.scale(halfWidth);
-        Vec3 vertical = verticalAxis.scale(halfHeight);
+        var camera = Minecraft.getInstance().gameRenderer.mainCamera();
+        double halfWidth = Math.max(box.getXsize(), box.getZsize()) * 0.5D;
+        Vector3fc left = camera.leftVector();
+        Vector3fc up = camera.upVector();
+        Vec3 halfHorizontal = new Vec3(left.x(), followCamera ? left.y() : 0, left.z()).normalize().scale(halfWidth);
+        Vec3 vertical = followCamera
+                ? new Vec3(up.x(), up.y(), up.z()).normalize().scale(halfHeight)
+                : new Vec3(0, halfHeight, 0);
+
         Vec3 a = center.subtract(halfHorizontal).subtract(vertical);
         Vec3 b = center.add(halfHorizontal).subtract(vertical);
         Vec3 c = center.add(halfHorizontal).add(vertical);
         Vec3 d = center.subtract(halfHorizontal).add(vertical);
         WORLD_OPERATIONS.add(() -> Gizmos.rect(a, b, c, d, GizmoStyle.strokeAndFill(lineColor, 3.0F, fillColor)).setAlwaysOnTop());
-    }
-
-    public static void draw3DRect(@NotNull Vec3 a, @NotNull Vec3 b, @NotNull Vec3 c, @NotNull Vec3 d, int color) {
-        WORLD_OPERATIONS.add(new RectOperation(a, b, c, d, color));
-    }
-
-    public static void draw3DLine(@NotNull Vec3 start, @NotNull Vec3 end, int color) {
-        WORLD_OPERATIONS.add(new LineOperation(start, end, color));
     }
 
     /** Called from LevelRenderer while its render-thread GizmoCollector is active. */
@@ -253,19 +213,5 @@ public class RenderUtil {
 
     private interface WorldOperation {
         void submit();
-    }
-
-    private record RectOperation(Vec3 a, Vec3 b, Vec3 c, Vec3 d, int color) implements WorldOperation {
-        @Override
-        public void submit() {
-            Gizmos.rect(a, b, c, d, GizmoStyle.fill(color));
-        }
-    }
-
-    private record LineOperation(Vec3 start, Vec3 end, int color) implements WorldOperation {
-        @Override
-        public void submit() {
-            Gizmos.line(start, end, color);
-        }
     }
 }

@@ -63,6 +63,9 @@ public class Speed extends Module {
         stage = 0;
         enabled = true;
         slowHop = !PlayerUtil.isMoving();
+        if (mc.player != null) {
+            lastY = mc.player.getY();
+        }
     }
 
     @Override

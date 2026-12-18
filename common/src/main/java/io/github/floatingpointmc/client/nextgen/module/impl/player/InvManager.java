@@ -54,14 +54,13 @@ public class InvManager extends Module {
             ReorderableList.Element.of(new I18nString("inventory.potion"), true),
             ReorderableList.Element.of(new I18nString("inventory.throwable"), true)
     ), sorting::getValue);
-    private final Slider maxBlocks = new Slider("maxblocks", 64, 64, 1024, 64);
     private final HashMap<ArmorType, ArmorItem> maxArmor = new HashMap<>();
     private final Timer timer = new Timer();
     private boolean invOpened;
 
     public InvManager() {
         super("invmanager", Category.PLAYER);
-        addArguments(delay, autoArmor, invOnly, sorting, hotbarOrder, maxBlocks);
+        addArguments(delay, autoArmor, invOnly, sorting, hotbarOrder);
     }
 
     @Override
@@ -143,15 +142,15 @@ public class InvManager extends Module {
                             continue;
                         }
                         int bestSlot = switch (i.getValue()) {
-                            case 0 -> InventoryUtil.findBestSword(j);
-                            case 1 -> InventoryUtil.findBestBow(j);
-                            case 2 -> InventoryUtil.findBestAxe(j);
-                            case 3 -> InventoryUtil.findBestPickaxe(j);
+                            case 0 -> InvFilter.keepSword.getValue() ? InventoryUtil.findBestSword(j) : -1;
+                            case 1 -> InvFilter.keepBow.getValue() ? InventoryUtil.findBestBow(j) : -1;
+                            case 2 -> InvFilter.keepAxe.getValue() ? InventoryUtil.findBestAxe(j) : -1;
+                            case 3 -> InvFilter.keepPickaxe.getValue() ? InventoryUtil.findBestPickaxe(j) : -1;
                             case 4 -> InventoryUtil.findBestShovel(j);
                             case 5 ->
                                     InventoryUtil.isInvalidBlock(mc.player.getInventory().getItem(j)) ? InventoryUtil.findBlockSlot() : j;
                             case 6 ->
-                                    InventoryUtil.isInvalidFood(mc.player.getInventory().getItem(j)) ? InventoryUtil.findFoodSlot() : j;
+                                    InvFilter.keepFood(mc.player.getInventory().getItem(j)) ? j : InventoryUtil.findFoodSlot(InvFilter::keepFood);
                             case 7 ->
                                     InventoryUtil.isInvalidPotion(mc.player.getInventory().getItem(j)) ? InventoryUtil.findPotionSlot() : j;
                             case 8 ->
@@ -168,25 +167,24 @@ public class InvManager extends Module {
                         j++;
                     }
                 }
-                int blockCounts = 0;
+                int remainingBlocks = InvFilter.remainingBlocks(0);
                 for (int i = 0; i < 36; i++) {
                     ItemStack stack = mc.player.getInventory().getItem(i);
-                    if (InventoryUtil.isSword(stack) && i == InventoryUtil.findBestSword(-1)) continue;
-                    if (InventoryUtil.isBow(stack) && i == InventoryUtil.findBestBow(-1)) continue;
-                    if (InventoryUtil.isAxe(stack) && i == InventoryUtil.findBestAxe(-1)) continue;
-                    if (InventoryUtil.isPickaxe(stack) && i == InventoryUtil.findBestPickaxe(-1)) continue;
-                    if (InventoryUtil.isShovel(stack) && i == InventoryUtil.findBestShovel(-1)) continue;
-                    boolean garbage = InventoryUtil.garbage(stack);
+                    if (stack.isEmpty()) continue;
+                    int dropButton = 1;
                     if (!InventoryUtil.isInvalidBlock(stack)) {
-                        if (blockCounts > maxBlocks.getValue()) garbage = true;
-                        blockCounts += stack.getCount();
+                        int kept = Math.min(remainingBlocks, stack.getCount());
+                        remainingBlocks -= kept;
+                        if (kept == stack.getCount()) continue;
+                        // THROW with button 0 trims a partial stack without discarding the kept portion.
+                        if (kept > 0) dropButton = 0;
+                    } else if (InvFilter.shouldKeep(stack, i)) {
+                        continue;
                     }
-                    if (garbage) {
-                        InventoryUtil.click(0, i, 1, ContainerInput.THROW);
-                        if (delay.getValue() != 0) {
-                            timer.reset();
-                            break action;
-                        }
+                    InventoryUtil.click(0, i, dropButton, ContainerInput.THROW);
+                    if (delay.getValue() != 0) {
+                        timer.reset();
+                        break action;
                     }
                 }
             }

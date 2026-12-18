@@ -21,6 +21,7 @@ package io.github.floatingpointmc.client.nextgen.module.impl.render;
 import io.github.floatingpointmc.client.nextgen.event.impl.render.Render3DEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.Target;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
@@ -31,10 +32,11 @@ import net.minecraft.world.phys.Vec3;
 
 public class ESP extends Module {
     private final SelectionList mode = new SelectionList("mode", "box", "box", "2d");
+    private final CheckBox followCamera = new CheckBox("followcamera", false, () -> mode.isCurrent("2d"));
 
     public ESP() {
         super("esp", Category.RENDER);
-        addArguments(mode);
+        addArguments(mode, followCamera);
     }
 
     @EventHandler
@@ -57,7 +59,7 @@ public class ESP extends Module {
             case "2d"-> {
                 for (Entity entity : mc.level.entitiesForRendering()) {
                     if (Target.notQualified(entity)) continue;
-                    RenderUtil.draw2DESPOnEntity(entity, 0xFFFFFFFF, 0);
+                    RenderUtil.draw2DESPOnEntity(entity, 0xFFFFFFFF, 0, followCamera.getValue());
                 }
             }
         }

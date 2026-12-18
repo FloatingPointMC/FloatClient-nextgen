@@ -5,6 +5,7 @@
   "minVersion": "0.8",
   "client": [
     "AbstractClientPlayerMixin",
+    "BlockMixin",
     "BlurLifecycleMixin",
     "ChatScreenMixin",
     "ClientLevelMixin",
@@ -18,9 +19,12 @@
     "KeyboardInputMixin",
     "KeyMappingMixin",
     "LevelRendererMixin",
+    "LightmapRenderStateExtractorMixin",
     "LivingEntityRendererMixin",
     "LocalPlayerMixin",
     "MinecraftMixin",
+    "SectionCompilerMixin",
+    "ShaderManagerMixin",
     "TimerMixin"
   ],
   "mixins": [

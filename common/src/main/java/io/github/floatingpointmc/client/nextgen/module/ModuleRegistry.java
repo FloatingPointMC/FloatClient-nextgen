@@ -34,6 +34,7 @@ import io.github.floatingpointmc.client.nextgen.module.impl.misc.Target;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.Team;
 import io.github.floatingpointmc.client.nextgen.module.impl.movement.*;
 import io.github.floatingpointmc.client.nextgen.module.impl.player.AutoTool;
+import io.github.floatingpointmc.client.nextgen.module.impl.player.InvFilter;
 import io.github.floatingpointmc.client.nextgen.module.impl.player.InvManager;
 import io.github.floatingpointmc.client.nextgen.module.impl.player.NoFall;
 import io.github.floatingpointmc.client.nextgen.module.impl.player.NoRotate;
@@ -92,15 +93,18 @@ public class ModuleRegistry {
                 new Animation(),
                 new ClickGUI(),
                 new ESP(),
+                new FullBright(),
                 new HUD(),
                 new ModuleList(),
                 new NameTags(),
                 new NoHurtCam(),
                 new Rotation(),
-                new Tracer()
+                new Tracer(),
+                new XRay()
         );
         add(implementations, playerImplementations,
                 new AutoTool(),
+                new InvFilter(),
                 new InvManager(),
                 new NoFall(),
                 new NoRotate()
@@ -132,6 +136,14 @@ public class ModuleRegistry {
 
     public static void init() {
         JsonObject json = ConfigManager.readConfig("module");
+        if (!json.has("invfilter") && json.get("invmanager") instanceof JsonObject manager
+                && manager.get("arguments") instanceof JsonObject arguments && arguments.has("maxblocks")) {
+            JsonObject filter = new JsonObject();
+            JsonObject filterArguments = new JsonObject();
+            filterArguments.add("maxblocks", arguments.get("maxblocks"));
+            filter.add("arguments", filterArguments);
+            json.add("invfilter", filter);
+        }
         for (Module module : modules.values()) {
             if (json.has(module.getIdentity())) {
                 JsonElement moduleElement = json.getAsJsonObject(module.getIdentity());
