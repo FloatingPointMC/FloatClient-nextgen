@@ -45,6 +45,12 @@ public final class MicrosoftLogin implements AutoCloseable {
     private final CompletableFuture<String> authorization = new CompletableFuture<>();
     private final CompletableFuture<Account> result = new CompletableFuture<>();
 
+    private volatile String statusKey = "account.status";
+
+    public String statusKey() {
+        return statusKey;
+    }
+
     public MicrosoftLogin() throws IOException {
         client = createClient();
         server = HttpServer.create(new InetSocketAddress(REDIRECT.getHost(), REDIRECT.getPort()), 0);
@@ -58,6 +64,7 @@ public final class MicrosoftLogin implements AutoCloseable {
     }
 
     private MicrosoftLogin(Account account) throws IOException {
+        statusKey = "account.refreshing";
         client = createClient();
         server = null;
         result.completeAsync(() -> {
@@ -131,16 +138,21 @@ public final class MicrosoftLogin implements AutoCloseable {
     private Account authenticate(JsonObject tokens, String previousRefreshToken) {
         String refreshToken = previousRefreshToken != null && !tokens.has("refresh_token")
                 ? previousRefreshToken : required(tokens, "refresh_token");
+        statusKey = "account.auth_xbl";
         String userToken = authXBL(required(tokens, "access_token"));
+        statusKey = "account.auth_xsts";
         JsonObject xsts = authXSTS(userToken);
+        statusKey = "account.auth_minecraft";
         long issuedAt = System.currentTimeMillis();
         JsonObject minecraft = authMinecraft(xsts);
         long lifetime = Long.parseLong(required(minecraft, "expires_in"));
         if (lifetime <= 0) throw new IllegalStateException("Invalid token lifetime");
+        statusKey = "account.fetching_profile";
         return getProfile(required(minecraft, "access_token"), refreshToken, issuedAt + TimeUnit.SECONDS.toMillis(lifetime));
     }
 
     private JsonObject codeToToken(String code) {
+        statusKey = "account.auth_microsoft";
         return exchangeToken("grant_type=authorization_code&code=" + encode(code)
                 + "&redirect_uri=" + encode(REDIRECT.toString()) + "&code_verifier=" + verifier);
     }

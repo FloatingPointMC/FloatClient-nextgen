@@ -29,25 +29,31 @@ import io.github.floatingpointmc.client.nextgen.account.UserWrapper;
 import io.github.floatingpointmc.client.nextgen.config.ConfigManager;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.ui.component.impl.AnimatedButton;
+import io.github.floatingpointmc.client.nextgen.ui.component.impl.InputField;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import net.minecraft.client.User;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
+import net.minecraft.world.item.component.ResolvableProfile;
 import org.jetbrains.annotations.NotNull;
 
 import java.awt.Color;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -60,20 +66,24 @@ public class AccountScreen extends Screen {
     private static final int ROW_HEIGHT = 48;
 
     private final List<Account> savedAccounts = new ArrayList<>();
+    private final Map<UUID, ResolvableProfile> profiles = new HashMap<>();
     private View view = View.MANAGER;
     private LoginKind loginKind = LoginKind.MICROSOFT;
     private Account activeAccount;
     private Account pendingAccount;
     private Account lastClickedAccount;
-    private String username = "";
+    private static final int USERNAME_X = 24, USERNAME_Y = 164;
+    private final InputField usernameField = new InputField("account.placeholder", PANEL_WIDTH - 48, 28, 16,
+            text -> text.matches("[A-Za-z0-9_]+"));
     private String message = "";
-    private boolean usernameFocused;
     private boolean progressDrawn;
     private long profileDeadline;
     private int accountScroll;
 
     public AccountScreen() {
         super(Component.literal(LanguageManager.get("account.title")));
+        usernameField.setResponder(value -> message = "");
+        usernameField.setOnRejected(() -> message = LanguageManager.get("account.invalid"));
         loadAccounts();
         User user = UserWrapper.getHoldingUser();
         if (!user.getName().isBlank()) {
@@ -149,8 +159,12 @@ public class AccountScreen extends Screen {
             int rowY = y + 128 + index * ROW_HEIGHT;
             boolean current = isCurrent(account);
             graphics.fill(x + 20, rowY, x + panelWidth - 20, rowY + 40, current ? 0xAA5A3A91 : 0x773A245B);
-            graphics.fill(x + 30, rowY + 7, x + 56, rowY + 33, 0xFF7E56CD);
-            drawText(graphics, account.username().substring(0, 1).toUpperCase(), x + 39, rowY + 14, 8, Colors.EXTREME_LIGHT_THEME);
+            if (account.offline()) {
+                PlayerFaceExtractor.extractRenderState(graphics, DefaultPlayerSkin.get(account.uuid()), x + 30, rowY + 7, 26);
+            } else {
+                var profile = profiles.computeIfAbsent(account.uuid(), ResolvableProfile::createUnresolved);
+                PlayerFaceExtractor.extractRenderState(graphics, profile, x + 30, rowY + 7, 26);
+            }
             drawText(graphics, account.username(), x + 66, rowY + 8, 7, Colors.EXTREME_LIGHT_THEME);
             drawText(graphics, LoginKind.of(account).label(), x + 66, rowY + 23, 5, Colors.PINK);
             if (current) {
@@ -167,8 +181,9 @@ public class AccountScreen extends Screen {
         drawText(graphics, LanguageManager.get("account.login"), x + 24, y + 54, 10, Colors.EXTREME_LIGHT_THEME);
         if (loginKind == LoginKind.OFFLINE) {
             drawText(graphics, LanguageManager.get("account.hint"), x + 24, y + 142, 6, Colors.PINK);
-            graphics.fill(x + 24, y + 164, x + panelWidth - 24, y + 192, usernameFocused ? 0xFF3D285C : 0xFF29183F);
-            drawText(graphics, username.isEmpty() ? LanguageManager.get("account.placeholder") : username + (usernameFocused ? "_" : ""), x + 34, y + 170, 7, username.isEmpty() ? 0xFF9E8AB8 : Colors.EXTREME_LIGHT_THEME);
+            usernameField.draw(graphics, x + USERNAME_X, y + USERNAME_Y,
+                    (int) ((graphics.mouseX() - panelLeft()) / panelScale()),
+                    (int) ((graphics.mouseY() - panelTop()) / panelScale()));
             if (!message.isEmpty()) drawText(graphics, message, x + 24, y + 262, 6, 0xFFFF8A9B);
         } else {
             graphics.fill(x + 24, y + 144, x + panelWidth - 24, y + 218, 0x553A245B);
@@ -177,11 +192,17 @@ public class AccountScreen extends Screen {
         }
     }
 
+    private String loginStatusKey() {
+        if (login != null) return login.statusKey();
+        if (pendingAccount == null) return "account.loading_profile";
+        return pendingAccount.needsRefresh() ? "account.refreshing" : "account.please_wait";
+    }
+
     private void drawLoginProgress(GuiGraphicsExtractor graphics) {
         RenderUtil.drawRoundedRect(graphics, 24, 100, PANEL_WIDTH - 24, 328, 12, 0xFF39245C);
         boolean saved = view == View.LOGGING_IN;
         drawCentered(graphics, saved ? "account.logging_in" : "account.signing_in", 136, 12, 0xFFFFFFFF);
-        drawCentered(graphics, saved ? "account.please_wait" : "account.status", 182, 8, Colors.EXTREME_LIGHT_THEME);
+        drawCentered(graphics, loginStatusKey(), 182, 8, Colors.EXTREME_LIGHT_THEME);
         int step = (int) (Util.getMillis() / 150L % 4);
         for (int index = 0; index < 4; index++) {
             int left = PANEL_WIDTH / 2 - 29 + index * 16;
@@ -230,7 +251,7 @@ public class AccountScreen extends Screen {
         switch (view) {
             case MANAGER -> {
                 addButton("account.add", 406, 40, 130, 30, true, () -> {
-                    username = "";
+                    usernameField.setValue("");
                     selectKind(LoginKind.MICROSOFT);
                 });
                 for (int row = 0; row < Math.min(5, savedAccounts.size() - accountScroll); row++) {
@@ -239,6 +260,7 @@ public class AccountScreen extends Screen {
                     if (!isCurrent(account)) addButton("account.use", 404, top, 68, 26, true, () -> loginSaved(account));
                     addButton("account.delete", 478, top, 58, 26, false, () -> {
                         savedAccounts.remove(account);
+                        profiles.remove(account.uuid());
                         AccountCredentials.remove(account);
                         accountScroll = Math.clamp(savedAccounts.size() - 5, 0, accountScroll);
                         saveAccounts();
@@ -339,7 +361,7 @@ public class AccountScreen extends Screen {
         lastClickedAccount = null;
         message = "";
         if (next != View.SAVE) pendingAccount = null;
-        usernameFocused = next == View.LOGIN && loginKind == LoginKind.OFFLINE;
+        usernameField.setFocused(next == View.LOGIN && loginKind == LoginKind.OFFLINE);
         layoutButtons();
     }
 
@@ -354,9 +376,10 @@ public class AccountScreen extends Screen {
     }
 
     private void submitOffline() {
+        String username = usernameField.getValue();
         if (!username.matches("[A-Za-z0-9_]{3,16}")) {
             message = LanguageManager.get("account.invalid");
-            usernameFocused = true;
+            usernameField.setFocused(true);
             return;
         }
         UUID uuid = UUID.nameUUIDFromBytes(("OfflinePlayer:" + username).getBytes(StandardCharsets.UTF_8));
@@ -365,7 +388,7 @@ public class AccountScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent event, boolean doubleClick) {
-        if (view == View.LOGGING_IN || event.button() != 1) return true;
+        if (view == View.LOGGING_IN || !event.isLeftMouse()) return true;
         double mouseX = (event.x() - panelLeft()) / panelScale();
         double mouseY = (event.y() - panelTop()) / panelScale();
         Account previous = lastClickedAccount;
@@ -380,8 +403,10 @@ public class AccountScreen extends Screen {
                 return true;
             }
         }
-        usernameFocused = view == View.LOGIN && loginKind == LoginKind.OFFLINE
-                && inside((int) mouseX, (int) mouseY, 24, 158, 512, 34);
+        if (view == View.LOGIN && loginKind == LoginKind.OFFLINE) {
+            usernameField.click(USERNAME_X, USERNAME_Y, mouseX, mouseY, doubleClick);
+            if (usernameField.isFocused()) return true;
+        }
         for (Control control : List.copyOf(controls)) {
             control.button.click(control.left, control.top, mouseX, mouseY);
         }
@@ -395,6 +420,10 @@ public class AccountScreen extends Screen {
 
     @Override
     public boolean mouseDragged(@NotNull MouseButtonEvent event, double dx, double dy) {
+        if (usernameField.isFocused() && event.isLeftMouse()) {
+            usernameField.drag(USERNAME_X, (event.x() - panelLeft()) / panelScale());
+            return true;
+        }
         return view == View.LOGGING_IN || super.mouseDragged(event, dx, dy);
     }
 
@@ -412,12 +441,12 @@ public class AccountScreen extends Screen {
 
     @Override
     public boolean isInputCaptured() {
-        return view == View.LOGGING_IN || super.isInputCaptured();
+        return view == View.LOGGING_IN || usernameField.isFocused() || super.isInputCaptured();
     }
 
     @Override
     public boolean shouldCloseOnEsc() {
-        return view != View.LOGGING_IN && super.shouldCloseOnEsc();
+        return view != View.LOGGING_IN && !usernameField.isFocused() && super.shouldCloseOnEsc();
     }
 
     @Override
@@ -434,6 +463,7 @@ public class AccountScreen extends Screen {
 
     @Override
     public void removed() {
+        usernameField.setFocused(false);
         stopLogin();
         super.removed();
     }
@@ -453,19 +483,11 @@ public class AccountScreen extends Screen {
             if (event.isEscape()) onClose();
             return true;
         }
-        if (usernameFocused && view == View.LOGIN && loginKind == LoginKind.OFFLINE) {
-            if (event.key() == 256) {
-                usernameFocused = false;
-                return true;
-            }
-            if (event.key() == 259 && !username.isEmpty()) {
-                username = username.substring(0, username.length() - 1);
-                return true;
-            }
-            if (event.key() == 257 || event.key() == 335) {
-                submitOffline();
-                return true;
-            }
+        if (usernameField.isFocused()) {
+            if (event.isEscape()) usernameField.setFocused(false);
+            else if (event.isConfirmation()) submitOffline();
+            else return usernameField.keyPressed(event);
+            return true;
         }
         return super.keyPressed(event);
     }
@@ -478,14 +500,7 @@ public class AccountScreen extends Screen {
     @Override
     public boolean charTyped(@NotNull CharacterEvent event) {
         if (view == View.LOGGING_IN || login != null) return true;
-        if (usernameFocused && view == View.LOGIN && loginKind == LoginKind.OFFLINE) {
-            String character = Character.toString(event.codepoint());
-            if (username.length() < 16 && character.matches("[A-Za-z0-9_]")) {
-                username += character;
-                message = "";
-            } else message = LanguageManager.get("account.invalid");
-            return true;
-        }
+        if (usernameField.isFocused()) return usernameField.charTyped(event);
         return super.charTyped(event);
     }
 
