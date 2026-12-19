@@ -133,7 +133,14 @@ public class Scaffold extends Module {
         }
         if (mc.player.input.keyPresses.jump() && tower.getValue()) {
             if (towerMove.getValue() || !PlayerUtil.isMoving()) {
-                mc.player.setDeltaMovement(mc.player.getDeltaMovement().with(Direction.Axis.Y, PlayerUtil.getJumpPower(1)));
+                if (PlayerUtil.touchGround(0.76) && !PlayerUtil.touchGround(0.75) && mc.player.getDeltaMovement().get(Direction.Axis.Y) > 0.23 && mc.player.getDeltaMovement().get(Direction.Axis.Y) < 0.25) {
+                    mc.player.setDeltaMovement(mc.player.getDeltaMovement().with(Direction.Axis.Y, Math.round(mc.player.getY()) - mc.player.getY()));
+                }
+                if (PlayerUtil.touchGround(1e-4)) {
+                    mc.player.setDeltaMovement(mc.player.getDeltaMovement().with(Direction.Axis.Y, PlayerUtil.getJumpPower(1)));
+                } else if (Math.round(mc.player.getY()) - mc.player.getY() <= 1e-4 && mc.player.getY() - Math.round(mc.player.getY()) <= 1.0E-4) {
+                    mc.player.setDeltaMovement(mc.player.getDeltaMovement().with(Direction.Axis.Y, 0));
+                }
             }
         }
         BlockPos under = mc.player.blockPosition().below();

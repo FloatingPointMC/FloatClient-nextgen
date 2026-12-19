@@ -168,21 +168,18 @@ public class InvManager extends Module {
                         j++;
                     }
                 }
-                int remainingBlocks = InvFilter.remainingBlocks(0);
+                int blockCounts = 0;
                 for (int i = 0; i < 36; i++) {
                     ItemStack stack = mc.player.getInventory().getItem(i);
                     if (stack.isEmpty()) continue;
-                    int dropButton = 1;
                     if (!InventoryUtil.isInvalidBlock(stack)) {
-                        int kept = Math.min(remainingBlocks, stack.getCount());
-                        remainingBlocks -= kept;
-                        if (kept == stack.getCount()) continue;
-                        // THROW with button 0 trims a partial stack without discarding the kept portion.
-                        if (kept > 0) dropButton = 0;
+                        boolean excess = blockCounts > InvFilter.getMaxBlocks();
+                        blockCounts += stack.getCount();
+                        if (!excess) continue;
                     } else if (InvFilter.shouldKeep(stack, i)) {
                         continue;
                     }
-                    InventoryUtil.click(0, i, dropButton, ContainerInput.THROW);
+                    InventoryUtil.click(0, i, 1, ContainerInput.THROW);
                     if (delay.getValue() != 0) {
                         timer.reset();
                         break action;

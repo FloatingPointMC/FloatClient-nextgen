@@ -19,13 +19,23 @@
 package io.github.floatingpointmc.client.nextgen.module.impl.render;
 
 import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.client.WorldLoadEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
+import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ObjectSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Set;
 
@@ -43,12 +53,41 @@ public class XRay extends Module {
     );
     private static volatile int fade;
     private final Slider opacity = new Slider("opacity", 0.8, 0, 1, 0.01);
+    private final CheckBox click = new CheckBox("click", false);
+    private final Slider range = new Slider("range", 4, click::getValue, 0, 8, 0.01);
     private int pendingFade;
     private int stableTicks;
+    private final ObjectSet<BlockPos> clicked = new ObjectOpenHashSet<>();
 
     public XRay() {
         super("xray", Category.RENDER);
-        addArguments(opacity);
+        addArguments(opacity, click, range);
+    }
+
+    @EventHandler
+    public void onWorldLoad(WorldLoadEvent e) {
+        clicked.clear();
+    }
+
+    @EventHandler
+    public void onPlayerTicked(PlayerTickedEvent e) {
+        assert mc.player != null;
+        double r = range.getValue();
+        r *= r;
+        BlockPos self = mc.player.blockPosition();
+        for (int x = -6; x < 6; x++) {
+            for (int z = -6; z < 6; z++) {
+                for (int y = -6; y < 6; y++) {
+                    BlockPos pos = self.offset(x, y, z);
+                    if (mc.player.getEyePosition().distanceToSqr(new Vec3(pos)) > r) continue;
+                    if (clicked.contains(pos)) continue;
+                    clicked.add(pos);
+                    if (BlockUtil.getBlock(pos) == Blocks.AIR) continue;
+                    mc.player.connection.send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, pos, Direction.DOWN));
+                    mc.player.connection.send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, pos, Direction.DOWN));
+                }
+            }
+        }
     }
 
     // Each worker uses one opacity snapshot for the entire section.

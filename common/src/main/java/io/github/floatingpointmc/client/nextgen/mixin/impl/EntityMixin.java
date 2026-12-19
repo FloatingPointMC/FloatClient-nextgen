@@ -113,7 +113,7 @@ public abstract class EntityMixin {
     @Redirect(method = "collide", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;horizontalDistanceSqr()D", ordinal = 0))
     private double onStep(Vec3 stepFromGround, @Local(name = "movementStep") Vec3 movementStep, @Local(name = "aabb") AABB aabb, @Local(name = "groundedAABB") AABB groundedAABB) {
         double sqr = stepFromGround.horizontalDistanceSqr();
-        if (sqr >= movementStep.horizontalDistanceSqr()) return sqr;
+        if (sqr <= movementStep.horizontalDistanceSqr()) return sqr;
         double distanceToGround = aabb.minY - groundedAABB.minY;
 
         StepEvent stepEvent = new StepEvent(distanceToGround);

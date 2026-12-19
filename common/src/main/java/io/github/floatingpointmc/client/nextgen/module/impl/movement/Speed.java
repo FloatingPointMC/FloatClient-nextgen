@@ -98,7 +98,7 @@ public class Speed extends Module {
                 }
                 case "watchdog" -> {
                     stage++;
-                    if (mc.level.getCollisions(mc.player, mc.player.getBoundingBox().move(0, -0.001, 0)).iterator().hasNext()) {
+                    if (PlayerUtil.touchGround(1e-3)) {
                         currentY = mc.player.getY();
                         if (lastY > currentY) {
                             slowHop = true;
