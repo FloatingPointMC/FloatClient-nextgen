@@ -93,12 +93,10 @@ public class ModuleRegistry {
                 new ESP(),
                 new FullBright(),
                 new HUD(),
-                new ModuleList(),
                 new NameTags(),
                 new NoHurtCam(),
                 new Notification(),
                 new Rotation(),
-                new SessionInfo(),
                 new Tracer(),
                 new XRay()
         );
@@ -136,8 +134,25 @@ public class ModuleRegistry {
         StandaloneEventAPI.getApi().register(ModuleRegistry.class);
     }
 
+    private static void migrateHudSettings(JsonObject json) {
+        if (!json.has("modulelist") && !json.has("sessioninfo")) return;
+        JsonObject hud = json.get("hud") instanceof JsonObject existing ? existing : new JsonObject();
+        JsonObject settings = hud.get("arguments") instanceof JsonObject args ? args : new JsonObject();
+        for (String id : List.of("modulelist", "sessioninfo")) {
+            if (!(json.get(id) instanceof JsonObject old)) continue;
+            if (!settings.has(id) && old.has("enabled")) settings.add(id, old.get("enabled"));
+            if (id.equals("modulelist") && old.get("arguments") instanceof JsonObject options
+                    && !settings.has("norendermodule") && options.has("norendermodule")) {
+                settings.add("norendermodule", options.get("norendermodule"));
+            }
+        }
+        hud.add("arguments", settings);
+        json.add("hud", hud);
+    }
+
     public static void init() {
         JsonObject json = ConfigManager.readConfig("module");
+        migrateHudSettings(json);
         if (!json.has("invfilter") && json.get("invmanager") instanceof JsonObject manager
                 && manager.get("arguments") instanceof JsonObject arguments && arguments.has("maxblocks")) {
             JsonObject filter = new JsonObject();
@@ -238,7 +253,7 @@ public class ModuleRegistry {
         JsonObject argumentsJson = new JsonObject();
         for (Argument<?> argument : module.getArguments()) {
             switch (argument) {
-                case CheckBox checkBox -> argumentsJson.addProperty(checkBox.identity, checkBox.getValue());
+                case CheckBox checkBox -> argumentsJson.addProperty(checkBox.identity, checkBox.getConfiguredValue());
                 case Slider slider -> argumentsJson.addProperty(slider.identity, slider.getValue());
                 case SelectionList selectionList ->
                         argumentsJson.addProperty(selectionList.identity, selectionList.getValue());

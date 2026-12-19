@@ -28,6 +28,7 @@ import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionLi
 import io.github.floatingpointmc.client.nextgen.util.container.Rotation;
 import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
 import io.github.floatingpointmc.client.nextgen.util.player.InventoryUtil;
+import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
 import io.github.floatingpointmc.client.nextgen.util.player.SprintUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.RayTraceUtil;
@@ -59,6 +60,8 @@ public class Scaffold extends Module {
     private final CheckBox raytrace = new CheckBox("raytrace", false, () -> !rotation.isCurrent("off"));
     private final CheckBox down = new CheckBox("down", false, () -> !raytrace.getValue());
     private final CheckBox slow = new CheckBox("slow", false, down::getValue);
+    private final CheckBox tower = new CheckBox("tower", false);
+    private final CheckBox towerMove = new CheckBox("towermove", false, tower::getValue);
     private final SelectionList picker = new SelectionList("picker", "spoof", "off", "spoof", "switch");
     private final SelectionList pickFromInventory = new SelectionList("pickfrominventory", "silent", () -> !picker.isCurrent("off"), "off", "silent", "invonly");
     private final CheckBox swing = new CheckBox("swing", true);
@@ -69,7 +72,7 @@ public class Scaffold extends Module {
 
     public Scaffold() {
         super("scaffold", Category.WORLD);
-        addArguments(rotation, keepRotation, raytrace, down, slow, picker, pickFromInventory, swing);
+        addArguments(rotation, keepRotation, raytrace, down, slow, tower, towerMove, picker, pickFromInventory, swing);
     }
 
     @Override
@@ -126,6 +129,11 @@ public class Scaffold extends Module {
                         slot = freeSlot;
                     } else return;
                 }
+            }
+        }
+        if (mc.player.input.keyPresses.jump() && tower.getValue()) {
+            if (towerMove.getValue() || !PlayerUtil.isMoving()) {
+                mc.player.setDeltaMovement(mc.player.getDeltaMovement().with(Direction.Axis.Y, PlayerUtil.getJumpPower(1)));
             }
         }
         BlockPos under = mc.player.blockPosition().below();

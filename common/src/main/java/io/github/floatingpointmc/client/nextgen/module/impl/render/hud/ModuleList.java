@@ -1,7 +1,5 @@
-package io.github.floatingpointmc.client.nextgen.module.impl.render;
+package io.github.floatingpointmc.client.nextgen.module.impl.render.hud;
 
-import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
-import io.github.floatingpointmc.client.nextgen.event.impl.render.Render2DEvent;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
@@ -17,49 +15,32 @@ import io.github.floatingpointmc.client.nextgen.util.math.FunctionUtil;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.BlurUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
-import io.github.vlouboos.standaloneevent.api.EventHandler;
 import lombok.RequiredArgsConstructor;
-import org.jetbrains.annotations.NotNull;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
 
-public class ModuleList extends Module {
+public final class ModuleList {
+    private static final float FONT_SIZE = 4.8f;
     private static final DecimalFormat formatter = new DecimalFormat("#.####");
-    private final CheckBox noRenderModule = new CheckBox("norendermodule", true);
-    private ArrayList<RenderEntry> renderModules;
+    private final ArrayList<RenderEntry> renderModules = new ArrayList<>();
 
-    public ModuleList() {
-        super("modulelist", Category.RENDER);
-        addArguments(noRenderModule);
-        ModuleRegistry.enable(this);
+    public void reset() {
+        renderModules.clear();
     }
 
-    @Override
-    protected void onEnable() {
-        if (renderModules == null) {
-            renderModules = new ArrayList<>();
-            for (Module m : ModuleRegistry.all()) {
-                renderModules.add(new RenderEntry(m));
-            }
+    public void update(boolean hideRenderModules) {
+        // The registry is still being built when HUD is constructed.
+        if (renderModules.isEmpty()) {
+            for (Module module : ModuleRegistry.all()) renderModules.add(new RenderEntry(module));
         }
+        for (RenderEntry entry : renderModules) entry.update(hideRenderModules);
+        renderModules.sort(Comparator.comparingDouble(entry -> -entry.width));
     }
 
-    @EventHandler
-    public void onUpdate(@NotNull PlayerTickedEvent e) {
-        for (RenderEntry renderEntry : renderModules) {
-            renderEntry.update();
-        }
-        renderModules.sort(Comparator.comparing(module -> -module.width));
-    }
-
-
-    @EventHandler
-    public void onRender2D(@NotNull Render2DEvent e) {
-        if (renderModules == null || !this.isEnabled()) {
-            return;
-        }
+    public void draw(GuiGraphicsExtractor graphics) {
         int currentY = 5;
         for (RenderEntry entry : renderModules) {
             float progress = entry.opacity.calculate() / 255.0f;
@@ -67,7 +48,7 @@ public class ModuleList extends Module {
             int bgHeight = 18;
             int slideOffset = (int) ((1 - progress) * 15);
 
-            int x2 = mc.getWindow().getGuiScaledWidth() - 4 + slideOffset;
+            int x2 = graphics.guiWidth() - 4 + slideOffset;
             float x1 = x2 - entry.width;
             int y1 = currentY + 1;
             float y2 = y1 + bgHeight;
@@ -78,26 +59,26 @@ public class ModuleList extends Module {
             int accentColor = MathUtil.reAlpha(Colors.MAIN_THEME, expectedAlpha);
             int nameColor = MathUtil.reAlpha(Colors.PINK, expectedAlpha);
             int modeColor = MathUtil.reAlpha(0x9696A0, expectedAlpha);
-            BlurUtil.bloomKawase(e.graphics, 3, 1, RenderUtil.roundedRect(e.graphics, x1, y1, x2, y2, 2, 0xFF000000));
-            RenderUtil.drawRoundedRect(e.graphics, x1, y1, x2, y2, 2, bgColor);
+            BlurUtil.bloomKawase(graphics, 3, 1, RenderUtil.roundedRect(graphics, x1, y1, x2, y2, 2, 0xFF000000));
+            RenderUtil.drawRoundedRect(graphics, x1, y1, x2, y2, 2, bgColor);
             if (x2 > 2) {
-                e.graphics.enableScissor(x2 - 2, y1, Math.min(mc.getWindow().getGuiScaledWidth(), x2), y1 + bgHeight);
-                RenderUtil.drawRoundedRect(e.graphics, x2 - 4, y1, x2, y2, 2, accentColor);
-                e.graphics.disableScissor();
+                graphics.enableScissor(x2 - 2, y1, Math.min(graphics.guiWidth(), x2), y1 + bgHeight);
+                RenderUtil.drawRoundedRect(graphics, x2 - 4, y1, x2, y2, 2, accentColor);
+                graphics.disableScissor();
             }
 
             float textX = x1 + 8;
-            float textY = y1 + 1;
-            FontRegistry.GEIST_BOLD.drawString(e.graphics, entry.name, 6, textX, textY, nameColor);
+            float textY = y1 + (bgHeight - FontRegistry.GEIST_BOLD.height(entry.name, FONT_SIZE)) / 2;
+            FontRegistry.GEIST_BOLD.drawString(graphics, entry.name, FONT_SIZE, textX, textY, nameColor);
             if (entry.suffix != null && !entry.suffix.isEmpty()) {
-                FontRegistry.GEIST_BOLD.drawString(e.graphics, entry.suffix, 6, textX + entry.suffixWidth, textY, modeColor);
+                FontRegistry.GEIST_BOLD.drawString(graphics, entry.suffix, FONT_SIZE, textX + entry.suffixWidth, textY, modeColor);
             }
             currentY += (int) ((bgHeight + 2) * progress);
         }
     }
 
     @RequiredArgsConstructor
-    private class RenderEntry {
+    private static class RenderEntry {
         private final Module module;
         private String name;
         private String suffix;
@@ -106,16 +87,16 @@ public class ModuleList extends Module {
         private boolean enabled = false;
         private FunctionUtil<Integer> opacity = FunctionUtil.done(0);
 
-        private void update() {
-            name = module.getName();
-            if (enabled && (!module.isEnabled() || (module.getCategory().equals(Category.RENDER) && noRenderModule.getValue()))) {
-                opacity = FunctionUtil.linear(255, 0, 200);
-                enabled = false;
-            } else if (!enabled && (module.isEnabled() && (!module.getCategory().equals(Category.RENDER) || !noRenderModule.getValue()))) {
-                opacity = FunctionUtil.linear(0, 255, 200);
-                enabled = true;
+        private void update(boolean hideRenderModules) {
+            boolean visible = module.isEnabled() && !(hideRenderModules && module.getCategory() == Category.RENDER);
+            if (enabled != visible) {
+                opacity = FunctionUtil.linear(opacity.calculate(), visible ? 255 : 0, 200);
+                enabled = visible;
             }
-            float moduleWidth = FontRegistry.GEIST_BOLD.width(name, 6) + 16;
+            if (!visible) return;
+            name = module.getName();
+            float moduleWidth = FontRegistry.GEIST_BOLD.width(name, FONT_SIZE) + 16;
+            this.suffix = null;
             Argument<?> suffix = module.getSuffix();
             if (suffix != null) {
                 switch (suffix) {
@@ -128,7 +109,7 @@ public class ModuleList extends Module {
                     }
                 }
                 suffixWidth = moduleWidth - 11;
-                moduleWidth += FontRegistry.GEIST_BOLD.width(this.suffix, 6) + 6;
+                moduleWidth += FontRegistry.GEIST_BOLD.width(this.suffix, FONT_SIZE) + 6;
             } else suffixWidth = 0;
             width = moduleWidth;
         }

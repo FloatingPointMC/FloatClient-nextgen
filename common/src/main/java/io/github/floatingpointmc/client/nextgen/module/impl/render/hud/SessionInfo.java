@@ -16,26 +16,24 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.github.floatingpointmc.client.nextgen.module.impl.render;
+package io.github.floatingpointmc.client.nextgen.module.impl.render.hud;
 
-import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
-import io.github.floatingpointmc.client.nextgen.event.impl.render.Render2DEvent;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
-import io.github.floatingpointmc.client.nextgen.module.Category;
-import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
+import io.github.floatingpointmc.client.nextgen.util.render.BlurUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
-import io.github.vlouboos.standaloneevent.api.EventHandler;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.util.Util;
 
+import java.awt.*;
 import java.util.Locale;
 
-public class SessionInfo extends Module {
+public final class SessionInfo {
     private static final int LEFT = 6;
-    private static final int TOP = 32;
+    private static final int TOP = 40;
     private static final int WIDTH = 128;
     private static final float ROW_SIZE = 5f;
     private ClientPacketListener connection;
@@ -43,17 +41,11 @@ public class SessionInfo extends Module {
     private long elapsedSeconds = -1;
     private String playTime = "00:00:00";
 
-    public SessionInfo() {
-        super("sessioninfo", Category.RENDER);
-    }
-
-    @Override
-    protected void onDisable() {
+    public void reset() {
         connection = null;
     }
 
-    @EventHandler
-    public void onTick(TickEvent event) {
+    public void update(Minecraft mc) {
         ClientPacketListener current = mc.getConnection();
         if (current == null) {
             connection = null;
@@ -72,16 +64,16 @@ public class SessionInfo extends Module {
         }
     }
 
-    @EventHandler
-    public void onRender2D(Render2DEvent event) {
-        if (mc.player == null || connection == null) return;
-        GuiGraphicsExtractor graphics = event.graphics;
-        RenderUtil.drawRoundedRect(graphics, LEFT, TOP, LEFT + WIDTH, TOP + 56, 4, 0xCE0F0F14);
+    public void draw(GuiGraphicsExtractor graphics) {
+        if (connection == null) return;
+        BlurUtil.bloomKawase(graphics, 3, 2,
+                RenderUtil.roundedRect(graphics, LEFT, TOP, LEFT + WIDTH, TOP + 56, 4, Colors.MAIN_THEME));
+        RenderUtil.drawRoundedRect(graphics, LEFT, TOP, LEFT + WIDTH, TOP + 56, 4, new Color(15, 15, 20, 121).getRGB());
         RenderUtil.drawRoundedRect(graphics, LEFT + 7, TOP + 6, LEFT + 10, TOP + 16, 1.5f, Colors.MAIN_THEME);
-        FontRegistry.GEIST_BOLD.drawString(graphics, getName(), 5.5f, LEFT + 15, TOP + 4, Colors.PINK);
+        FontRegistry.GEIST_BOLD.drawString(graphics, LanguageManager.get("module.hud.sessioninfo"), 5.5f, LEFT + 15, TOP + 4, Colors.PINK);
         graphics.fill(LEFT + 7, TOP + 20, LEFT + WIDTH - 7, TOP + 21, 0x24FFFFFF);
-        drawRow(graphics, TOP + 23, LanguageManager.get("module.sessioninfo.kills"), Integer.toString(kills()));
-        drawRow(graphics, TOP + 38, LanguageManager.get("module.sessioninfo.playtime"), playTime);
+        drawRow(graphics, TOP + 23, LanguageManager.get("module.hud.sessioninfo.kills"), Integer.toString(kills()));
+        drawRow(graphics, TOP + 38, LanguageManager.get("module.hud.sessioninfo.playtime"), playTime);
     }
 
     private static void drawRow(GuiGraphicsExtractor graphics, int y, String label, String value) {
