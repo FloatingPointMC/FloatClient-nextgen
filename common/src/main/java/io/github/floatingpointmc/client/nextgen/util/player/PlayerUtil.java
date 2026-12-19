@@ -78,10 +78,6 @@ public class PlayerUtil {
                 * scale;
     }
 
-    public boolean isUsingItemServerSide() {
-        return true;
-    }
-
     public double getBaseMovementSpeed() {
         assert mc.player != null;
         double base = mc.player.isSprinting() ? 0.2873 : 0.215859;

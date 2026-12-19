@@ -28,8 +28,8 @@ import io.github.floatingpointmc.client.nextgen.module.ModuleRegistry;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
+import io.github.floatingpointmc.client.nextgen.util.player.InteractionUtil;
 import io.github.floatingpointmc.client.nextgen.util.player.InventoryUtil;
-import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.BlurUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.TimerUtil;
@@ -84,7 +84,7 @@ public class HUD extends Module {
         if (blockStates[mc.player.tickCount % 20]) {
             totalBlockTicks--;
         }
-        boolean isUsingItem = blockStates[mc.player.tickCount % 20] = PlayerUtil.isUsingItemServerSide() && InventoryUtil.isSword(mc.player.getActiveItem());
+        boolean isUsingItem = blockStates[mc.player.tickCount % 20] = InteractionUtil.isUsingItem() && InventoryUtil.isSword(mc.player.getActiveItem());
         if (isUsingItem) {
             totalBlockTicks++;
         }
