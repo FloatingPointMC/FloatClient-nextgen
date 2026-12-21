@@ -21,14 +21,13 @@ package io.github.floatingpointmc.client.nextgen.module.impl.render.hud;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
-import io.github.floatingpointmc.client.nextgen.util.render.BlurUtil;
+import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationRenderState;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.util.Util;
 
-import java.awt.*;
 import java.util.Locale;
 
 public final class SessionInfo {
@@ -64,22 +63,24 @@ public final class SessionInfo {
         }
     }
 
+    public OperationRenderState mask(GuiGraphicsExtractor graphics) {
+        return RenderUtil.glassMask(graphics, LEFT, TOP, LEFT + WIDTH, TOP + 56, 12, 255);
+    }
+
     public void draw(GuiGraphicsExtractor graphics) {
         if (connection == null) return;
-        BlurUtil.bloomKawase(graphics, 3, 2,
-                RenderUtil.roundedRect(graphics, LEFT, TOP, LEFT + WIDTH, TOP + 56, 4, Colors.MAIN_THEME));
-        RenderUtil.drawRoundedRect(graphics, LEFT, TOP, LEFT + WIDTH, TOP + 56, 4, new Color(15, 15, 20, 121).getRGB());
-        RenderUtil.drawRoundedRect(graphics, LEFT + 7, TOP + 6, LEFT + 10, TOP + 16, 1.5f, Colors.MAIN_THEME);
+        RenderUtil.glass(graphics, LEFT, TOP, LEFT + WIDTH, TOP + 56, 12, Colors.HUD);
+        RenderUtil.drawRoundedRect(graphics, LEFT + 7, TOP + 9, LEFT + 11, TOP + 13, 2, Colors.PINK);
         FontRegistry.GEIST_BOLD.drawString(graphics, LanguageManager.get("module.hud.sessioninfo"), 5.5f, LEFT + 15, TOP + 4, Colors.PINK);
-        graphics.fill(LEFT + 7, TOP + 20, LEFT + WIDTH - 7, TOP + 21, 0x24FFFFFF);
+        graphics.fill(LEFT + 7, TOP + 20, LEFT + WIDTH - 7, TOP + 21, 0x18FFFFFF);
         drawRow(graphics, TOP + 23, LanguageManager.get("module.hud.sessioninfo.kills"), Integer.toString(kills()));
         drawRow(graphics, TOP + 38, LanguageManager.get("module.hud.sessioninfo.playtime"), playTime);
     }
 
     private static void drawRow(GuiGraphicsExtractor graphics, int y, String label, String value) {
-        FontRegistry.GEIST.drawString(graphics, label, ROW_SIZE, LEFT + 7, y, 0xFFB4B4C0);
+        FontRegistry.GEIST.drawString(graphics, label, ROW_SIZE, LEFT + 7, y, Colors.SECONDARY);
         float x = LEFT + WIDTH - 7 - FontRegistry.GEIST_BOLD.width(value, ROW_SIZE);
-        FontRegistry.GEIST_BOLD.drawString(graphics, value, ROW_SIZE, x, y, 0xFFF5F5FA);
+        FontRegistry.GEIST_BOLD.drawString(graphics, value, ROW_SIZE, x, y, Colors.PRIMARY);
     }
 
     private int kills() {

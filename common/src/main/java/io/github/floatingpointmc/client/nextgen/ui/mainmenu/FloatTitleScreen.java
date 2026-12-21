@@ -22,22 +22,20 @@ import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.ui.account.AccountScreen;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
-import io.github.floatingpointmc.client.nextgen.util.math.FunctionUtil;
-import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
+import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
+import io.github.floatingpointmc.client.nextgen.util.render.BlurUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-
-import java.awt.*;
 
 public class FloatTitleScreen extends Screen {
     private static final Identifier BACKGROUND;
@@ -45,93 +43,83 @@ public class FloatTitleScreen extends Screen {
     private static final TitleButton SINGLEPLAYER;
     private static final TitleButton MULTIPLAYER;
     private static final AccountButton ACCOUNT;
-    private int fadingStage;
-    private @Nullable FunctionUtil<Float> animation;
+    private static final int PANEL_WIDTH = 160;
+    private static final int PANEL_HEIGHT = 143;
+    private static final int PANEL_RADIUS = 20;
+    private static final int BUTTON_WIDTH = 140;
+    private static final int BUTTON_X = (PANEL_WIDTH - BUTTON_WIDTH) / 2;
+    private static final int PLAY_Y = 44;
+    private static final int MULTIPLAYER_Y = PLAY_Y + 33;
+    private static final int ACTION_Y = MULTIPLAYER_Y + 33;
+    private static final int QUIT_X = BUTTON_X + (BUTTON_WIDTH + 8) / 2;
+    private final TitleButton settings = new TitleButton("menu.options",
+            () -> minecraft.gui.setScreen(new OptionsScreen(this, minecraft.options)));
+    private final TitleButton quit = new TitleButton("menu.quit", () -> minecraft.stop());
+    private final Spring entrance;
+    private int menuX;
 
     static {
         BACKGROUND = Identifier.fromNamespaceAndPath("floatclient_nextgen", "mainmenu/background.png");
         ICON = Identifier.fromNamespaceAndPath("floatclient_nextgen", "icons/icon.png");
         SINGLEPLAYER = new TitleButton("menu.singleplayer",
-                160, 28,
-                new Color(Colors.MAIN_THEME),
-                new Color(MathUtil.reAlpha(Colors.LIGHT_THEME, 166)),
-                new Color(Colors.LIGHT_THEME),
-                new Color(MathUtil.reAlpha(Colors.LIGHT_THEME, 216)),
+                BUTTON_WIDTH, 26, true,
                 () -> Minecraft.getInstance().gui.setScreen(new SelectWorldScreen(new FloatTitleScreen(false))),
                 Identifier.fromNamespaceAndPath("floatclient_nextgen", "mainmenu/singleplayer.png")
         );
         MULTIPLAYER = new TitleButton("menu.multiplayer",
-                160, 28,
-                new Color(MathUtil.reAlpha(Colors.EXTREME_DARK_THEME, 65)),
-                new Color(MathUtil.reAlpha(Colors.PINK, 166)),
-                new Color(MathUtil.reAlpha(Colors.DARK_THEME, 85)),
-                new Color(MathUtil.reAlpha(Colors.LIGHT_THEME, 166)),
+                BUTTON_WIDTH, 26, false,
                 () -> Minecraft.getInstance().gui.setScreen(new JoinMultiplayerScreen(new FloatTitleScreen(false))),
                 Identifier.fromNamespaceAndPath("floatclient_nextgen", "mainmenu/multiplayer.png")
         );
-        ACCOUNT = new AccountButton("account", 0, 0,
-                new Color(MathUtil.reAlpha(Colors.EXTREME_DARK_THEME, 65)),
-                new Color(MathUtil.reAlpha(Colors.PINK, 166)),
-                new Color(MathUtil.reAlpha(Colors.DARK_THEME, 85)),
-                new Color(MathUtil.reAlpha(Colors.LIGHT_THEME, 166)),
+        ACCOUNT = new AccountButton("account", 0, 0, false,
                 () -> Minecraft.getInstance().gui.setScreen(new AccountScreen())
         );
     }
 
     public FloatTitleScreen(boolean fading) {
         super(Component.literal("Float Title Screen"));
-        this.fadingStage = fading ? 0 : 2;
-        animation = null;
+        entrance = new Spring(fading ? 0 : 1);
     }
 
     @Override
     public void extractRenderState(@NotNull GuiGraphicsExtractor graphics) {
-        RenderUtil.drawImage(graphics, BACKGROUND, 0, 0, graphics.guiWidth(), graphics.guiHeight());
-        switch (fadingStage) {
-            case 0 -> {
-                if (animation == null) animation = FunctionUtil.linear(0f, 1, 200);
-                else if (Math.abs(animation.calculate() - 1) < 1e-4) {
-                    animation = null;
-                    fadingStage = 1;
-                }
-            }
-            case 1 -> {
-                if (animation == null) animation = FunctionUtil.cubicBezier(0f, 200, 600, 0.39f, 1.5f, 0.68f, 1);
-                else if (Math.abs(animation.calculate() - 200) < 1e-4) {
-                    fadingStage = 2;
-                }
-            }
-            case 2 -> {
-                animation = FunctionUtil.done(200f);
-                fadingStage = 3;
-            }
-        }
-        if (fadingStage < 1 || animation == null) return;
-        int centerY = height / 2;
-        int startX = (int) (width * 0.05f + animation.calculate() - 200);
-        int mouseX = (int) minecraft.mouseHandler.getScaledXPos(minecraft.getWindow());
-        int mouseY = (int) minecraft.mouseHandler.getScaledYPos(minecraft.getWindow());
-        RenderUtil.drawImage(graphics, ICON, 18, 8, 28, 28);
-        FontRegistry.GEIST.drawString(graphics, "Float", 6, 46, 10, Colors.EXTREME_LIGHT_THEME, true);
-        FontRegistry.SANS.drawString(graphics, "Nextgen", 3, 46.5f, 24, Colors.EXTREME_LIGHT_THEME, true);
+        RenderUtil.drawImage(graphics, BACKGROUND, 0, 0, width, height);
+        graphics.fill(0, 0, width, height, 0x32100822);
+        float progress = entrance.approach(1);
+        menuX = Math.round(width * 0.09f - 16 * (1 - progress));
+        int top = (height - PANEL_HEIGHT) / 2;
+        int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+        float profileWidth = ACCOUNT.profileWidth();
+        BlurUtil.blurKawase(graphics, 2, 2,
+                RenderUtil.glassMask(graphics, menuX, top, menuX + PANEL_WIDTH, top + PANEL_HEIGHT, PANEL_RADIUS, 255),
+                RenderUtil.glassMask(graphics, width - 18 - profileWidth, 10, width - 18, 38, 14, 255));
+        RenderUtil.glass(graphics, menuX, top, menuX + PANEL_WIDTH, top + PANEL_HEIGHT, PANEL_RADIUS, Colors.PANEL);
+        RenderUtil.drawImage(graphics, ICON, menuX + 13, top + 10, 26, 26);
+        FontRegistry.GEIST_BOLD.drawString(graphics, "Float", 7.5f, menuX + 42, top + 6, Colors.MENU_TITLE);
+        FontRegistry.SANS.drawString(graphics, "Nextgen", 3.5f, menuX + 43, top + 25, Colors.MENU_CAPTION);
         ACCOUNT.draw(graphics, width - 18, 10, mouseX, mouseY);
-        SINGLEPLAYER.draw(graphics, startX + 20, centerY - 60, mouseX, mouseY);
-        MULTIPLAYER.draw(graphics, startX + 20, centerY - 20, mouseX, mouseY);
-        FontRegistry.SANS.drawString(graphics, "%s%s%s | Minecraft %s".formatted(FloatClientNextgen.NAME, FloatClientNextgen.EDITION, FloatClientNextgen.VERSION, SharedConstants.getCurrentVersion().name()), 3, 18, height - 30, Colors.EXTREME_LIGHT_THEME, true);
-        FontRegistry.SANS.drawString(graphics, "© 2026 FloatingPoint-MC", 3, 18, height - 20, Colors.EXTREME_LIGHT_THEME, true);
-        String mojang = Component.translatable("title.credits").getString();
-        FontRegistry.SANS.drawString(graphics, mojang, 3, width - FontRegistry.GEIST.width(mojang, 3) - 18, height - 20, Colors.EXTREME_LIGHT_THEME, true);
+        SINGLEPLAYER.draw(graphics, menuX + BUTTON_X, top + PLAY_Y, mouseX, mouseY);
+        MULTIPLAYER.draw(graphics, menuX + BUTTON_X, top + MULTIPLAYER_Y, mouseX, mouseY);
+        settings.draw(graphics, menuX + BUTTON_X, top + ACTION_Y, mouseX, mouseY);
+        quit.draw(graphics, menuX + QUIT_X, top + ACTION_Y, mouseX, mouseY);
+        String version = "%s%s%s  ·  Minecraft %s".formatted(FloatClientNextgen.NAME, FloatClientNextgen.EDITION,
+                FloatClientNextgen.VERSION, SharedConstants.getCurrentVersion().name());
+        FontRegistry.SANS.drawString(graphics, version, 3, 16, height - 29, Colors.MENU_CAPTION, true);
+        FontRegistry.SANS.drawString(graphics, "© 2026 FloatingPoint-MC", 3, 16, height - 19, Colors.MENU_CAPTION, true);
+        String credits = Component.translatable("title.credits").getString();
+        FontRegistry.SANS.drawString(graphics, credits, 3, width - FontRegistry.SANS.width(credits, 3) - 16,
+                height - 19, Colors.MENU_CAPTION, true);
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double mouseX = event.x(), mouseY = event.y();
-        int centerY = height / 2;
-        if (fadingStage < 1 || animation == null) return true;
-        ACCOUNT.click(width - 18, 10, mouseX, mouseY);
-        int startX = (int) (width * 0.05f + animation.calculate() - 200);
-        SINGLEPLAYER.click(startX + 20, centerY - 60, mouseX, mouseY);
-        MULTIPLAYER.click(startX + 20, centerY - 20, mouseX, mouseY);
+        int top = (height - PANEL_HEIGHT) / 2;
+        if (event.button() != 1) return false;
+        ACCOUNT.click(width - 18, 10, event.x(), event.y());
+        SINGLEPLAYER.click(menuX + BUTTON_X, top + PLAY_Y, event.x(), event.y());
+        MULTIPLAYER.click(menuX + BUTTON_X, top + MULTIPLAYER_Y, event.x(), event.y());
+        settings.click(menuX + BUTTON_X, top + ACTION_Y, event.x(), event.y());
+        quit.click(menuX + QUIT_X, top + ACTION_Y, event.x(), event.y());
         return true;
     }
 

@@ -22,7 +22,7 @@ import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.component.FloatComponent;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
-import io.github.floatingpointmc.client.nextgen.util.math.FunctionUtil;
+import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import lombok.RequiredArgsConstructor;
@@ -35,10 +35,10 @@ import java.awt.*;
 public class AnimatedButton implements FloatComponent {
     protected final @NotNull String key;
     protected final int width, height;
-    protected final @NotNull Color unhoveredFill, unhoveredBorder, hoveredFill, hoveredBorder;
+    protected final boolean accent;
     protected final @NotNull Runnable clickListener;
-    protected @NotNull FunctionUtil<Float> animation = FunctionUtil.done(0f);
-    protected boolean hovered = false;
+    private final Spring highlight = new Spring(0);
+    protected boolean hovered;
 
     @Override
     public void draw(@NotNull GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
@@ -47,7 +47,7 @@ public class AnimatedButton implements FloatComponent {
         String text = LanguageManager.get(key);
         float fontWidth = FontRegistry.GEIST.width(text, 6);
         float fontHeight = FontRegistry.GEIST.height(text, 6);
-        FontRegistry.GEIST.drawString(graphics, text, 6, x + (width - fontWidth) / 2, y + (height - fontHeight) / 2, Colors.EXTREME_LIGHT_THEME, true);
+        FontRegistry.GEIST.drawString(graphics, text, 6, x + (width - fontWidth) / 2, y + (height - fontHeight) / 2, Colors.PRIMARY, false);
     }
 
     @Override
@@ -58,21 +58,13 @@ public class AnimatedButton implements FloatComponent {
     }
 
     protected void renderHovered(float x, float y, float mouseX, float mouseY) {
-        if (MathUtil.isHovered(x, y, x + width, y + height, mouseX, mouseY)) {
-            if (!hovered) {
-                hovered = true;
-                animation = FunctionUtil.linear(animation.calculate(), 1, 100);
-            }
-        } else if (hovered) {
-            hovered = false;
-            animation = FunctionUtil.linear(animation.calculate(), 0, 100);
-        }
+        hovered = MathUtil.isHovered(x, y, x + width, y + height, mouseX, mouseY);
     }
 
-    protected void renderBackground(@NotNull GuiGraphicsExtractor graphics, float x, float y, float width, float height) {
-        Color border = MathUtil.interpolate(unhoveredBorder, hoveredBorder, animation.calculate());
-        Color fill = MathUtil.interpolate(unhoveredFill, hoveredFill, animation.calculate());
-        RenderUtil.drawRoundedRect(graphics, x + 1, y + 1, x + width - 1, y + height - 1, 4.5f, fill.getRGB());
-        RenderUtil.drawRoundedOutline(graphics, x, y, x + width, y + height, 6, 1, border.getRGB());
+    protected void renderBackground(GuiGraphicsExtractor graphics, float x, float y, float width, float height) {
+        float amount = highlight.approach(hovered ? 1 : 0);
+        Color fill = MathUtil.interpolate(new Color(accent ? 0xDC704ABD : 0xA432284B, true),
+                new Color(accent ? 0xF58F68DC : 0xCE655088, true), amount);
+        RenderUtil.glass(graphics, x, y, x + width, y + height, height / 2, fill.getRGB());
     }
 }

@@ -35,6 +35,7 @@ import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
 import io.github.floatingpointmc.client.nextgen.util.math.FunctionUtil;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
+import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
 import lombok.Getter;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.jetbrains.annotations.NotNull;
@@ -46,11 +47,12 @@ public class ModuleComponent {
     private final ArrayList<ArgumentComponent<?>> components;
     @Getter
     private int expectHeight;
-    public boolean expanded = false, enabled = false, hovered = false;
+    private boolean expanded;
     @Getter
     private @NotNull FunctionUtil<Integer> height;
-    private @NotNull FunctionUtil<Integer> hint = FunctionUtil.done(0), angle = FunctionUtil.done(-90), textRed, textGreen, textBlue;
-    private @NotNull FunctionUtil<Float> argumentAlpha = FunctionUtil.done(0f), enabledMark;
+    private FunctionUtil<Integer> angle = FunctionUtil.done(-90);
+    private final Spring hover = new Spring(0);
+    private final Spring enabled;
 
     public ModuleComponent(Module module) {
         this.module = module;
@@ -67,48 +69,30 @@ public class ModuleComponent {
         }
         expectHeight = 20;
         height = FunctionUtil.done(20);
-        enabledMark = FunctionUtil.done(module.isEnabled() ? 6f : 0f);
-        textRed = FunctionUtil.done(module.isEnabled() ? 198 : 150);
-        textGreen = FunctionUtil.done(module.isEnabled() ? 172 : 150);
-        textBlue = FunctionUtil.done(module.isEnabled() ? 248 : 160);
+        enabled = new Spring(module.isEnabled() ? 1 : 0);
     }
 
     public void draw(@NotNull GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
-        int pureLight = MathUtil.reAlpha(Colors.LIGHT_THEME, ClickUI.alphaAnimation.calculate());
-        int pureWhite = MathUtil.reAlpha(0xFFFFFF, ClickUI.alphaAnimation.calculate());
-        int pureGrey = MathUtil.reAlpha(0xC3C3C3, ClickUI.alphaAnimation.calculate());
-        int nameColor = MathUtil.reAlpha(textRed.calculate() << 16 | textGreen.calculate() << 8 | textBlue.calculate(), ClickUI.alphaAnimation.calculate());
-        int mainShadow = MathUtil.reAlpha(Colors.MAIN_THEME, (int) (ClickUI.alphaAnimation.calculate() * 0.55f));
-        if (MathUtil.isHovered(x + 4, y, x + 96, y + 19, mouseX, mouseY)) {
-            if (!hovered) {
-                hint = FunctionUtil.linear(hint.calculate(), (int) (ClickUI.alphaAnimation.calculate() * 0.07f), 50);
-                hovered = true;
-            }
-        } else if (hovered) {
-            hint = FunctionUtil.linear(hint.calculate(), 0, 50);
-            hovered = false;
+        int alpha = ClickUI.alphaAnimation.calculate();
+        float active = enabled.approach(module.isEnabled() ? 1 : 0);
+        float focus = hover.approach(MathUtil.isHovered(x + 4, y, x + 96, y + 19, mouseX, mouseY) ? 1 : 0);
+        int nameColor = MathUtil.reAlpha(module.isEnabled() ? Colors.CLICK_ACTIVE : Colors.CLICK_LABEL, alpha);
+        if (focus > .01f) {
+            RenderUtil.drawRoundedRect(graphics, x + 4, y + 1, x + 96, y + 18, 5,
+                    MathUtil.reAlpha(Colors.CLICK_HEADING, (int) (alpha * focus * .07f)));
         }
-        if (enabled ^ module.isEnabled()) {
-            enabledMark = FunctionUtil.linear(enabledMark.calculate(), module.isEnabled() ? 6 : 0, 200);
-            textRed = FunctionUtil.linear(textRed.calculate(), module.isEnabled() ? 198 : 150, 200);
-            textGreen = FunctionUtil.linear(textGreen.calculate(), module.isEnabled() ? 172 : 150, 200);
-            textBlue = FunctionUtil.linear(textBlue.calculate(), module.isEnabled() ? 248 : 160, 200);
-            enabled = module.isEnabled();
-        }
-        if (hint.calculate() > 0) {
-            RenderUtil.drawRoundedRect(graphics, x + 4, y, x + 96, y + 19, 4, MathUtil.reAlpha(pureWhite, hint.calculate()));
-        }
-        if (enabledMark.calculate() > 0) {
-            RenderUtil.drawRoundedRect(graphics, x + 5, y + 10 - enabledMark.calculate(), x + 7.5f, y + 9 + enabledMark.calculate(), 1, pureLight);
-            FontRegistry.GEIST.drawString(graphics, module.getName(), 4f, x + 12.5f, y + 4.5f, mainShadow, false);
+        if (active > .01f) {
+            float half = 5 * active;
+            RenderUtil.drawRoundedRect(graphics, x + 3, y + 9.5f - half, x + 5, y + 9.5f + half, 1,
+                    MathUtil.reAlpha(Colors.CLICK_ACTIVE, (int) (alpha * active * .85f)));
         }
         FontRegistry.GEIST.drawString(graphics, module.getName(), 4f, x + 12, y + 4, nameColor, false);
         if (!module.getArguments().isEmpty()) {
-            RenderUtil.drawChevron(graphics, x + 85, y + 10, angle.calculate(), pureGrey);
+            RenderUtil.drawChevron(graphics, x + 88, y + 10, angle.calculate(), MathUtil.reAlpha(Colors.CLICK_ICON, alpha));
             if (expanded || height.calculate() != 20) {
                 int currentY = 28;
-                RenderUtil.drawRoundedRect(graphics, x + 10, y + 24, x + 90, y + expectHeight - 5, 5, MathUtil.reAlpha(0x0A0A0C, (int) (argumentAlpha.calculate() * 76.5f)));
-                RenderUtil.drawRoundedOutline(graphics, x + 10, y + 24, x + 90, y + expectHeight - 5, 5, 1, MathUtil.reAlpha(0xFFFFFF, (int) (argumentAlpha.calculate() * 12.75f)));
+                RenderUtil.glass(graphics, x + 8, y + 22, x + 92, y + height.calculate() - 3, 8,
+                        MathUtil.reAlpha(Colors.INSET, alpha * 116 / 255));
                 graphics.enableScissor(x + 4, y, x + 96, y + height.calculate());
                 for (ArgumentComponent<?> component : components) {
                     if (component.isDisplayable()) {
@@ -138,6 +122,7 @@ public class ModuleComponent {
                     }
                 }
             }
+            return true;
         }
         return false;
     }
@@ -160,7 +145,6 @@ public class ModuleComponent {
             expectHeight = currentY;
             height = FunctionUtil.easeOutQuad(height.calculate(), expectHeight, 200);
             angle = FunctionUtil.linear(angle.calculate(), expanded ? 90 : -90, 200);
-            argumentAlpha = FunctionUtil.linear(argumentAlpha.calculate(), expanded ? 1f : 0f, 200);
         }
     }
 }

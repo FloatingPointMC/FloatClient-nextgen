@@ -19,16 +19,31 @@
 package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
 import io.github.floatingpointmc.client.nextgen.event.impl.render.Render2DEvent;
+import io.github.floatingpointmc.client.nextgen.module.impl.render.hud.Sidebar;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerScoreEntry;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.Comparator;
+
 @Mixin(Hud.class)
 public class HudMixin {
+    @Shadow @Final private static Comparator<PlayerScoreEntry> SCORE_DISPLAY_ORDER;
+
+    @Inject(method = "displayScoreboardSidebar", at = @At("HEAD"), cancellable = true)
+    private void floatclient$sidebar(GuiGraphicsExtractor graphics, Objective objective, CallbackInfo ci) {
+        Sidebar.draw(graphics, objective, SCORE_DISPLAY_ORDER);
+        ci.cancel();
+    }
+
     @Inject(method = "extractBossOverlay", at = @At("RETURN"))
     public void onRender2D(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         StandaloneEventAPI.getApi().call(new Render2DEvent(graphics));

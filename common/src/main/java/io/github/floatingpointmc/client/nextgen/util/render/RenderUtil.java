@@ -42,12 +42,14 @@ import org.jetbrains.annotations.Nullable;
 @Log4j2
 @UtilityClass
 public class RenderUtil {
-    private static final Shader ROUNDED_RECT;
-    private static final Shader ROUNDED_OUTLINE;
-    private static final Shader ROUNDED_RECT_GRADIENT;
-    private static final Shader ROUNDED_RECT_GRADIENT_HORIZONTAL;
-    private static final Shader CHEVRON;
-    private static final ConcurrentLinkedQueue<WorldOperation> WORLD_OPERATIONS = new ConcurrentLinkedQueue<>();
+    private final Shader ROUNDED_RECT;
+    private final Shader ROUNDED_OUTLINE;
+    private final Shader ROUNDED_RECT_GRADIENT;
+    private final Shader ROUNDED_RECT_GRADIENT_HORIZONTAL;
+    private final Shader CHEVRON;
+    private final ConcurrentLinkedQueue<WorldOperation> WORLD_OPERATIONS = new ConcurrentLinkedQueue<>();
+
+    private final Shader GLASS = new Shader("liquid_glass");
 
     static {
         ROUNDED_RECT = new Shader("rounded_rect");
@@ -57,16 +59,49 @@ public class RenderUtil {
         CHEVRON = new Shader("chevron");
     }
 
-    public static void init() {
+    public void init() {
         log.info("Loaded render utilities.");
     }
 
-    public static void drawRoundedRect(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, int color) {
+    public void glass(GuiGraphicsExtractor graphics, float x, float y, float right, float bottom,
+                             float radius, int tint) {
+        var surface = glassState(graphics, x, y, right, bottom, radius, tint, false, null);
+        if (surface != null) surface.submit(graphics);
+    }
+
+    public @Nullable ShaderRenderState glassMask(GuiGraphicsExtractor graphics, float x, float y,
+                                                        float right, float bottom, float radius, int alpha) {
+        return glassState(graphics, x, y, right, bottom, radius, alpha << 24, true, null);
+    }
+
+    public @Nullable ShaderRenderState steppedGlass(GuiGraphicsExtractor graphics, float right, float top,
+                                                    float height, Shader.Row[] rows, float radius, int tint, boolean mask) {
+        return glassState(graphics, right - rows[0].width(), top, right, top + height, radius, tint, mask, rows);
+    }
+
+    private @Nullable ShaderRenderState glassState(GuiGraphicsExtractor graphics, float x, float y,
+                                                          float right, float bottom, float radius, int tint, boolean mask, Shader.Row @Nullable [] rows) {
+        float w = right - x, h = bottom - y;
+        if (w <= 0 || h <= 0 || (tint >>> 24) == 0) return null;
+        int left = (int) Math.floor(x), top = (int) Math.floor(y);
+        var bounds = new ScreenRectangle(left, top, (int) Math.ceil(right) - left,
+                (int) Math.ceil(bottom) - top).transformMaxBounds(graphics.pose());
+        var scissor = graphics.scissorStack.peek();
+        if (scissor != null) bounds = bounds.intersection(scissor);
+        if (bounds == null || bounds.width() <= 0 || bounds.height() <= 0) return null;
+        float r = Math.clamp(radius, 0f, Math.min(w, h) / 2);
+        if (rows != null) {
+            return GLASS.drawStepped(graphics, right, y, h, rows, r, scissor, bounds, w, h, r, tint, mask ? 1 : 0);
+        }
+        return GLASS.draw(graphics, x, y, right, bottom, scissor, bounds, w, h, r, tint, mask ? 1 : 0);
+    }
+
+    public void drawRoundedRect(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, int color) {
         var state = roundedRect(graphics, x, y, x1, y1, radius, color);
         if (state != null) state.submit(graphics);
     }
 
-    public static @Nullable ShaderRenderState roundedRect(GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, int color) {
+    public @Nullable ShaderRenderState roundedRect(GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, int color) {
         float width = x1 - x;
         float height = y1 - y;
         if (width <= 0 || height <= 0) return null;
@@ -86,7 +121,7 @@ public class RenderUtil {
                 fraction);
     }
 
-    public static void drawRoundedOutline(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x2, float y2, float radius, float thickness, int c) {
+    public void drawRoundedOutline(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x2, float y2, float radius, float thickness, int c) {
         float width = x2 - x;
         float height = y2 - y;
         if (width <= 0 || height <= 0 || thickness <= 0) return;
@@ -108,11 +143,11 @@ public class RenderUtil {
                 radiusFraction, thicknessFraction).submit(graphics);
     }
 
-    public static void drawRoundedGradientRect(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, int topColor, int bottomColor) {
+    public void drawRoundedGradientRect(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, int topColor, int bottomColor) {
         drawRoundedGradientRect(graphics, x, y, x1, y1, radius, y1 - y, topColor, bottomColor);
     }
 
-    public static void drawRoundedGradientRect(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, float y2, int topColor, int bottomColor) {
+    public void drawRoundedGradientRect(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, float y2, int topColor, int bottomColor) {
         float width = x1 - x;
         float height = y1 - y;
         if (width <= 0 || height <= 0) return;
@@ -126,7 +161,7 @@ public class RenderUtil {
                 width, height, cornerRadius, y2, topColor, bottomColor).submit(graphics);
     }
 
-    public static void drawRoundedGradientHorizontal(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, int y1, int radius, int leftColor, int rightColor) {
+    public void drawRoundedGradientHorizontal(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, int y1, int radius, int leftColor, int rightColor) {
         float width = x1 - x;
         float height = y1 - y;
         if (width <= 0 || height <= 0) return;
@@ -140,15 +175,15 @@ public class RenderUtil {
                 width, height, cornerRadius, leftColor, rightColor).submit(graphics);
     }
 
-    public static void drawImage(@NotNull GuiGraphicsExtractor graphics, @NotNull Identifier location, int x, int y, int width, int height) {
+    public void drawImage(@NotNull GuiGraphicsExtractor graphics, @NotNull Identifier location, int x, int y, int width, int height) {
         drawImage(graphics, location, x, y, width, height, -1);
     }
 
-    public static void drawImage(@NotNull GuiGraphicsExtractor graphics, @NotNull Identifier location, int x, int y, int width, int height, int color) {
+    public void drawImage(@NotNull GuiGraphicsExtractor graphics, @NotNull Identifier location, int x, int y, int width, int height, int color) {
         graphics.blit(GuiPipeline.TEXTURED, location, x, y, 0, 0, width, height, width, height, color);
     }
 
-    public static void drawChevron(@NotNull GuiGraphicsExtractor graphics, float centerX, float centerY,
+    public void drawChevron(@NotNull GuiGraphicsExtractor graphics, float centerX, float centerY,
                                    float angle, int color) {
         final float size = 5f;
         final float half = size * 0.5f;
@@ -167,15 +202,15 @@ public class RenderUtil {
                 angle, 0.5f, size, size).submit(graphics);
     }
 
-    public static void drawBlock(@NotNull BlockPos blockPos, int lineColor, int fillColor) {
+    public void drawBlock(@NotNull BlockPos blockPos, int lineColor, int fillColor) {
         drawESPBox(new AABB(blockPos), lineColor, fillColor);
     }
 
-    public static void drawESPBox(@NotNull AABB box, int lineColor, int fillColor) {
+    public void drawESPBox(@NotNull AABB box, int lineColor, int fillColor) {
         WORLD_OPERATIONS.add(() -> Gizmos.cuboid(box, GizmoStyle.strokeAndFill(lineColor, 3.0F, fillColor)).setAlwaysOnTop());
     }
 
-    public static void draw2DESPOnEntity(@NotNull Entity entity, int lineColor, int fillColor, boolean followCamera) {
+    public void draw2DESPOnEntity(@NotNull Entity entity, int lineColor, int fillColor, boolean followCamera) {
         AABB box = entity.getBoundingBox();
         float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
         Vec3 interpolatedPosition = entity.getPosition(partialTick);
@@ -203,7 +238,7 @@ public class RenderUtil {
     }
 
     /** Called from LevelRenderer while its render-thread GizmoCollector is active. */
-    public static void flushWorldOperations(@NotNull LevelRenderer levelRenderer) {
+    public void flushWorldOperations(@NotNull LevelRenderer levelRenderer) {
         if (WORLD_OPERATIONS.isEmpty()) return;
         try (var ignored = levelRenderer.collectPerFrameRenderThreadGizmos()) {
             WorldOperation operation;

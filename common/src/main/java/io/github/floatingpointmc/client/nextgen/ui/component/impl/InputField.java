@@ -122,8 +122,8 @@ public final class InputField extends EditBox implements FloatComponent {
     public void draw(@NotNull GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
         int right = x + getWidth();
         int bottom = y + getHeight();
-        RenderUtil.drawRoundedRect(graphics, x, y, right, bottom, 5, isFocused() ? 0xFF3D285C : 0xFF29183F);
-        if (isFocused()) RenderUtil.drawRoundedOutline(graphics, x, y, right, bottom, 5, 1, Colors.LIGHT_THEME);
+        RenderUtil.glass(graphics, x, y, right, bottom, 12, isFocused() ? 0xC532254C : Colors.INSET);
+        if (isFocused()) RenderUtil.drawRoundedOutline(graphics, x, y, right, bottom, 12, 1, Colors.PINK);
 
         int caret = offset(getCursorPosition());
         int available = Math.max(0, getWidth() - 2 * PADDING - 1);

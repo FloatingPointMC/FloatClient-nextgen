@@ -32,6 +32,7 @@ import io.github.floatingpointmc.client.nextgen.ui.component.impl.AnimatedButton
 import io.github.floatingpointmc.client.nextgen.ui.component.impl.InputField;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
+import io.github.floatingpointmc.client.nextgen.util.render.BlurUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import net.minecraft.client.User;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -106,8 +107,8 @@ public class AccountScreen extends Screen {
         graphics.pose().pushMatrix();
         graphics.pose().translate(panelLeft(), panelTop()).scale(scale);
         int panelX = 0, panelY = 0, panelWidth = PANEL_WIDTH;
-        graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 430, 0xE60F001B);
-        graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 2, Colors.LIGHT_THEME);
+        BlurUtil.blurKawase(graphics, 3, 2, RenderUtil.glassMask(graphics, 0, 0, PANEL_WIDTH, PANEL_HEIGHT, 30, 255));
+        RenderUtil.glass(graphics, 0, 0, PANEL_WIDTH, PANEL_HEIGHT, 30, Colors.PANEL);
         drawText(graphics, LanguageManager.get("account.title"), panelX + 24, panelY + 20, 7, Colors.PINK);
 
         if (login != null || view == View.LOGGING_IN) {
@@ -147,8 +148,8 @@ public class AccountScreen extends Screen {
 
     private void drawManager(GuiGraphicsExtractor graphics, int x, int y, int panelWidth) {
         drawText(graphics, LanguageManager.get("account.current"), x + 24, y + 48, 6, Colors.PINK);
-        drawText(graphics, activeAccount == null ? LanguageManager.get("account.no_active") : LanguageManager.get("account.profile").formatted(activeAccount.username(), LoginKind.of(activeAccount).label()), x + 24, y + 66, 8, Colors.EXTREME_LIGHT_THEME);
-        drawText(graphics, LanguageManager.get("account.saved"), x + 24, y + 105, 8, Colors.EXTREME_LIGHT_THEME);
+        drawText(graphics, activeAccount == null ? LanguageManager.get("account.no_active") : LanguageManager.get("account.profile").formatted(activeAccount.username(), LoginKind.of(activeAccount).label()), x + 24, y + 66, 8, Colors.PRIMARY);
+        drawText(graphics, LanguageManager.get("account.saved"), x + 24, y + 105, 8, Colors.PRIMARY);
         if (savedAccounts.isEmpty()) {
             drawText(graphics, LanguageManager.get("account.empty"), x + 24, y + 138, 7, 0xFFD4C7E8);
             return;
@@ -158,14 +159,14 @@ public class AccountScreen extends Screen {
             Account account = savedAccounts.get(accountScroll + index);
             int rowY = y + 128 + index * ROW_HEIGHT;
             boolean current = isCurrent(account);
-            graphics.fill(x + 20, rowY, x + panelWidth - 20, rowY + 40, current ? 0xAA5A3A91 : 0x773A245B);
+            RenderUtil.glass(graphics, x + 16, rowY, x + panelWidth - 16, rowY + 40, 17, current ? 0xA064469F : Colors.INSET);
             if (account.offline()) {
                 PlayerFaceExtractor.extractRenderState(graphics, DefaultPlayerSkin.get(account.uuid()), x + 30, rowY + 7, 26);
             } else {
                 var profile = profiles.computeIfAbsent(account.uuid(), ResolvableProfile::createUnresolved);
                 PlayerFaceExtractor.extractRenderState(graphics, profile, x + 30, rowY + 7, 26);
             }
-            drawText(graphics, account.username(), x + 66, rowY + 8, 7, Colors.EXTREME_LIGHT_THEME);
+            drawText(graphics, account.username(), x + 66, rowY + 8, 7, Colors.PRIMARY);
             drawText(graphics, LoginKind.of(account).label(), x + 66, rowY + 23, 5, Colors.PINK);
             if (current) {
                 String label = LanguageManager.get("account.current");
@@ -178,7 +179,7 @@ public class AccountScreen extends Screen {
     }
 
     private void drawLogin(GuiGraphicsExtractor graphics, int x, int y, int panelWidth) {
-        drawText(graphics, LanguageManager.get("account.login"), x + 24, y + 54, 10, Colors.EXTREME_LIGHT_THEME);
+        drawText(graphics, LanguageManager.get("account.login"), x + 24, y + 54, 10, Colors.PRIMARY);
         if (loginKind == LoginKind.OFFLINE) {
             drawText(graphics, LanguageManager.get("account.hint"), x + 24, y + 142, 6, Colors.PINK);
             usernameField.draw(graphics, x + USERNAME_X, y + USERNAME_Y,
@@ -186,8 +187,8 @@ public class AccountScreen extends Screen {
                     (int) ((graphics.mouseY() - panelTop()) / panelScale()));
             if (!message.isEmpty()) drawText(graphics, message, x + 24, y + 262, 6, 0xFFFF8A9B);
         } else {
-            graphics.fill(x + 24, y + 144, x + panelWidth - 24, y + 218, 0x553A245B);
-            drawText(graphics, LanguageManager.get("account.browser"), x + 36, y + 162, 7, Colors.EXTREME_LIGHT_THEME);
+            RenderUtil.glass(graphics, x + 24, y + 144, x + panelWidth - 24, y + 218, 16, Colors.INSET);
+            drawText(graphics, LanguageManager.get("account.browser"), x + 36, y + 162, 7, Colors.PRIMARY);
             drawText(graphics, LanguageManager.get("account.privacy"), x + 36, y + 180, 6, Colors.PINK);
         }
     }
@@ -199,14 +200,14 @@ public class AccountScreen extends Screen {
     }
 
     private void drawLoginProgress(GuiGraphicsExtractor graphics) {
-        RenderUtil.drawRoundedRect(graphics, 24, 100, PANEL_WIDTH - 24, 328, 12, 0xFF39245C);
+        RenderUtil.glass(graphics, 24, 100, PANEL_WIDTH - 24, 328, 22, Colors.INSET);
         boolean saved = view == View.LOGGING_IN;
         drawCentered(graphics, saved ? "account.logging_in" : "account.signing_in", 136, 12, 0xFFFFFFFF);
-        drawCentered(graphics, loginStatusKey(), 182, 8, Colors.EXTREME_LIGHT_THEME);
+        drawCentered(graphics, loginStatusKey(), 182, 8, Colors.PRIMARY);
         int step = (int) (Util.getMillis() / 150L % 4);
         for (int index = 0; index < 4; index++) {
             int left = PANEL_WIDTH / 2 - 29 + index * 16;
-            graphics.fill(left, 220, left + 10, 230, index == step ? 0xFFFFFFFF : Colors.LIGHT_THEME);
+            RenderUtil.drawRoundedRect(graphics, left, 220, left + 10, 230, 5, index == step ? 0xFFFFFFFF : Colors.LIGHT_THEME);
         }
         if (!saved) drawCentered(graphics, "account.locked", 253, 6, Colors.PINK);
     }
@@ -217,11 +218,11 @@ public class AccountScreen extends Screen {
     }
 
     private void drawSaveConfirmation(GuiGraphicsExtractor graphics, int x, int y, int panelWidth) {
-        drawText(graphics, LanguageManager.get("account.ready"), x + 24, y + 66, 14, Colors.EXTREME_LIGHT_THEME);
+        drawText(graphics, LanguageManager.get("account.ready"), x + 24, y + 66, 14, Colors.PRIMARY);
         drawText(graphics, LanguageManager.get("account.prompt"), x + 24, y + 96, 7, Colors.PINK);
         if (pendingAccount != null) {
-            graphics.fill(x + 24, y + 126, x + panelWidth - 24, y + 178, 0x773A245B);
-            drawText(graphics, pendingAccount.username(), x + 40, y + 139, 9, Colors.EXTREME_LIGHT_THEME);
+            RenderUtil.glass(graphics, x + 24, y + 126, x + panelWidth - 24, y + 178, 16, Colors.INSET);
+            drawText(graphics, pendingAccount.username(), x + 40, y + 139, 9, Colors.PRIMARY);
             drawText(graphics, LoginKind.of(pendingAccount).label(), x + 40, y + 157, 6, Colors.PINK);
         }
     }
@@ -234,9 +235,7 @@ public class AccountScreen extends Screen {
     }
 
     private void addButton(String key, int left, int top, int width, int height, boolean accent, Runnable action) {
-        AnimatedButton button = new AnimatedButton(key, width, height,
-                new Color(accent ? 0x5A3A9E : 0x29183F), new Color(accent ? Colors.PINK : Colors.LIGHT_THEME),
-                new Color(accent ? 0x7049B8 : 0x3D285C), new Color(Colors.EXTREME_LIGHT_THEME), action);
+        AnimatedButton button = new AnimatedButton(key, width, height, accent, action);
         controls.add(new Control(button, left, top));
     }
 

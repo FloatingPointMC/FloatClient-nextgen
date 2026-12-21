@@ -107,7 +107,7 @@ public class NameTags extends Module {
             float health = Math.clamp(player.getHealth() / Math.max(1f, player.getMaxHealth()), 0f, 1f);
             tags.add(new Tag(left, top, width, scale, distance, health, name, team, bot, meters));
             if (scale >= 0.25f && (blur.getValue() || bloom.getValue())) {
-                var mask = RenderUtil.roundedRect(graphics, left, top, left + width * scale, top + HEIGHT * scale, 5f * scale, 0xFF000000);
+                var mask = RenderUtil.roundedRect(graphics, left, top, left + width * scale, top + HEIGHT * scale, 7f * scale, 0xFF000000);
                 if (mask != null) masks.add(mask);
             }
         }
@@ -118,7 +118,7 @@ public class NameTags extends Module {
             if (bloom.getValue()) BlurUtil.bloomKawase(graphics, bloomValue.getValue().intValue(), 2, mask);
         }
         tags.sort(Comparator.comparingDouble(Tag::distance).reversed());
-        int background = backgroundAlpha.getValue().intValue() << 24;
+        int background = (backgroundAlpha.getValue().intValue() << 24) | 0x19142A;
         for (Tag tag : tags) tag.draw(graphics, background);
     }
 
@@ -133,10 +133,10 @@ public class NameTags extends Module {
             pose.pushMatrix();
             try {
                 pose.translate(left, top).scale(scale);
-                RenderUtil.drawRoundedRect(graphics, 0, 0, width, HEIGHT, 5, background);
-                float halfBar = (width - 6f) * health * 0.5f;
+                RenderUtil.glass(graphics, 0, 0, width, HEIGHT, 7, background);
+                float halfBar = (width - 12f) * health * 0.5f;
                 RenderUtil.drawRoundedRect(graphics, width * 0.5f - halfBar, HEIGHT - 2f,
-                        width * 0.5f + halfBar, HEIGHT - 0.5f, 0.75f, 0xF0D56AFF);
+                        width * 0.5f + halfBar, HEIGHT - 0.5f, 0.75f, 0xFFD4ACFF);
                 float textX = 5f;
                 if (!team.isEmpty()) {
                     FontRegistry.GEIST_BOLD.drawString(graphics, team, NAME_SIZE, textX, 1, 0xFF55FF55, true);

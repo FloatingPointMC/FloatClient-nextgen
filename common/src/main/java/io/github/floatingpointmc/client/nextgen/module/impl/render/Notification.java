@@ -26,20 +26,19 @@ import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.ModuleRegistry;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
-import io.github.floatingpointmc.client.nextgen.ui.shader.Shader;
+import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.util.math.FunctionUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 
 import java.util.ArrayList;
 
 public class Notification extends Module {
-    private static final Shader SIDE = new Shader("rounded_rect_side");
-    private static final float RADIUS = 5f;
+
+    private static final float RADIUS = 14f;
     private static final int MAX_ACTIVE = 3;
     private static final int SLIDE_MS = 200;
     private static final int EXIT_AT_MS = 1300;
@@ -120,18 +119,6 @@ public class Notification extends Module {
         }
     }
 
-    private static void drawSide(GuiGraphicsExtractor graphics, int x, int y, int right, int color) {
-        ScreenRectangle bounds = new ScreenRectangle(x, y, right - x, HEIGHT).transformMaxBounds(graphics.pose());
-        ScreenRectangle scissor = graphics.scissorStack.peek();
-        if (scissor != null) bounds = bounds.intersection(scissor);
-        if (bounds == null || bounds.width() <= 0 || bounds.height() <= 0) return;
-
-        // rounded_rect_side expects physical pixels and a packed ARGB color.
-        float scale = mc.getWindow().getGuiScale();
-        SIDE.draw(graphics, x, y, right, y + HEIGHT, scissor, bounds,
-                (right - x) * scale, HEIGHT * scale, color, RADIUS * scale, 1.5f * scale).submit(graphics);
-    }
-
     private record Toast(String title, String content, Type type, int width, long start, long exitAt) {
         Toast dismiss(long now) {
             return now >= exitAt ? this : new Toast(title, content, type, width, start, now);
@@ -146,15 +133,15 @@ public class Notification extends Module {
 
         void draw(GuiGraphicsExtractor graphics, int y, float progress) {
             int right = graphics.guiWidth();
-            int x = Math.max(4, right - Math.round(Math.min(width, right - 4) * progress));
+            int cardWidth = Math.min(width, right - 12);
+            int x = Math.max(6, right - Math.round((cardWidth + 6) * progress));
             if (x >= right || y < 0) return;
 
-            RenderUtil.drawRoundedRect(graphics, x, y, right + 30, y + HEIGHT, RADIUS, 0xCE0F0F14);
-            drawSide(graphics, x, y, right + 21, 0xFF000000 | type.rgb);
-            RenderUtil.drawRoundedRect(graphics, x + 8, y + 4, x + 36, y + 32, 5, 0x29000000 | type.rgb);
-            RenderUtil.drawImage(graphics, type.icon, x + 14, y + 10, 16, 16);
-            FontRegistry.GEIST_BOLD.drawString(graphics, title, TITLE_SIZE, x + TEXT_X, y + 6, 0xFFF5F5FA, true);
-            FontRegistry.GEIST.drawString(graphics, content, CONTENT_SIZE, x + TEXT_X, y + 20, 0xFFA5A5AF, true);
+            RenderUtil.glass(graphics, x, y, x + cardWidth, y + HEIGHT, RADIUS, 0xDA20182F);
+            RenderUtil.glass(graphics, x + 7, y + 5, x + 33, y + 31, 13, 0x65000000 | type.rgb);
+            RenderUtil.drawImage(graphics, type.icon, x + 12, y + 10, 16, 16);
+            FontRegistry.GEIST_BOLD.drawString(graphics, title, TITLE_SIZE, x + TEXT_X, y + 6, Colors.PRIMARY, false);
+            FontRegistry.GEIST.drawString(graphics, content, CONTENT_SIZE, x + TEXT_X, y + 20, Colors.SECONDARY, false);
         }
     }
 }

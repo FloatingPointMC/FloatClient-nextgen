@@ -40,38 +40,40 @@ public class SelectionListComponent extends ArgumentComponent<SelectionList> {
         private FunctionUtil<Integer> alpha;
         private FunctionUtil<Float> pos;
         private boolean expand = true;
+        private int triggerY;
 
         @Override
         public void init(int x, int y) {
-            super.init(x, y);
+            triggerY = y - 20;
+            int height = 18 * argument.getModes().size() + 6;
+            boolean above = y + height > ClickUI.viewportHeight() - 4;
+            super.init(x, above ? Math.max(4, triggerY - height - 2) : y);
             expand = true;
             alpha = FunctionUtil.cubicBezier(0, 255, 160, 0.25f, 1, 0.5f, 1);
-            pos = FunctionUtil.cubicBezier(-6.0f, 0, 160, 0.25f, 1, 0.5f, 1);
+            pos = FunctionUtil.cubicBezier(above ? 6f : -6f, 0, 160, 0.25f, 1, 0.5f, 1);
         }
 
         @Override
         public void draw(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
             int alpha = Math.min(this.alpha.calculate(), ClickUI.alphaAnimation.calculate());
             float offset = pos.calculate();
-            int bgColor = MathUtil.reAlpha(0x16121C, (int) (alpha * 0.92f));
-            int borderColor = MathUtil.reAlpha(Colors.MAIN_THEME, (int) (alpha * 0.48f));
-            RenderUtil.drawRoundedRect(graphics, x, y + offset, x + 72, y + 18 * argument.getModes().size() + 6 + offset, 2, bgColor);
-            RenderUtil.drawRoundedOutline(graphics, x, y + offset, x + 72, y + 18 * argument.getModes().size() + 6 + offset, 2, 1, borderColor);
+            RenderUtil.glass(graphics, x, y + offset, x + 72, y + 18 * argument.getModes().size() + 6 + offset,
+                    10, MathUtil.reAlpha(0x251A39, (int) (alpha * .97f)));
             for (int i = 0; i < argument.getModes().size(); i++) {
                 String mode = argument.getModes().get(i);
                 if (argument.isCurrent(mode)) {
-                    RenderUtil.drawRoundedRect(graphics, x + 3, y + 18 * i + 3 + offset, x + 69, y + 18 * i + 21 + offset, 2, MathUtil.reAlpha(Colors.MAIN_THEME, (int) (alpha * 0.28f)));
-                    FontRegistry.GEIST.drawString(graphics, getValue(mode), 3.5f, x + 10, y + 18 * i + 7 + offset, MathUtil.reAlpha(Colors.EXTREME_LIGHT_THEME, alpha));
-                    RenderUtil.drawImage(graphics, SELECTED, x + 56, (int) (y + 18 * i + 8 + offset), 8, 8, MathUtil.reAlpha(0xFFFFFFFF, alpha));
+                    RenderUtil.drawRoundedRect(graphics, x + 3, y + 18 * i + 3 + offset, x + 69, y + 18 * i + 21 + offset, 8, MathUtil.reAlpha(Colors.MAIN_THEME, (int) (alpha * 0.75f)));
+                    FontRegistry.GEIST.drawString(graphics, getValue(mode), 3.5f, x + 10, y + 18 * i + 7 + offset, MathUtil.reAlpha(Colors.CLICK_HEADING, alpha));
+                    RenderUtil.drawImage(graphics, SELECTED, x + 56, (int) (y + 18 * i + 8 + offset), 8, 8, MathUtil.reAlpha(Colors.CLICK_ACTIVE, alpha));
                 } else {
-                    FontRegistry.GEIST.drawString(graphics, getValue(mode), 3.5f, x + 10, y + 18 * i + 7 + offset, MathUtil.reAlpha(0x9696A0, alpha));
+                    FontRegistry.GEIST.drawString(graphics, getValue(mode), 3.5f, x + 10, y + 18 * i + 7 + offset, MathUtil.reAlpha(Colors.CLICK_LABEL, alpha));
                 }
             }
         }
 
         @Override
         public boolean onMouseClicked(double mouseX, double mouseY, int mouseButton) {
-            if (MathUtil.isHovered(x, y - 20, x + 72, y - 2, mouseX, mouseY)) return false;
+            if (MathUtil.isHovered(x, triggerY, x + 72, triggerY + 18, mouseX, mouseY)) return false;
             if (expand) {
                 for (int i = 0; i < argument.getModes().size(); i++) {
                     if (MathUtil.isHovered(x + 3, y + 18 * i + 3, x + 69, y + 18 * i + 21, mouseX, mouseY)) {
@@ -88,19 +90,12 @@ public class SelectionListComponent extends ArgumentComponent<SelectionList> {
 
         @Override
         public void finish() {
+            if (!expand) return;
             expand = false;
-            alpha = FunctionUtil.cubicBezier(255, 0, 160, 0.25f, 1, 0.5f, 1);
-            pos = FunctionUtil.cubicBezier(0, -6.0f, 160, 0.25f, 1, 0.5f, 1);
+            alpha = FunctionUtil.cubicBezier(alpha.calculate(), 0, 160, 0.25f, 1, 0.5f, 1);
+            pos = FunctionUtil.cubicBezier(pos.calculate(), y < triggerY ? 6f : -6f, 160, 0.25f, 1, 0.5f, 1);
             expanded = false;
             angle = FunctionUtil.linear(angle.calculate(), -90, 200);
-            borderRed = FunctionUtil.linear(borderRed.calculate(), 255, 200);
-            borderGreen = FunctionUtil.linear(borderGreen.calculate(), 255, 200);
-            borderBlue = FunctionUtil.linear(borderBlue.calculate(), 255, 200);
-            borderAlpha = FunctionUtil.linear(borderAlpha.calculate(), 15, 200);
-            bgRed = FunctionUtil.linear(bgRed.calculate(), 0, 200);
-            bgGreen = FunctionUtil.linear(bgGreen.calculate(), 0, 200);
-            bgBlue = FunctionUtil.linear(bgBlue.calculate(), 0, 200);
-            bgAlpha = FunctionUtil.linear(bgAlpha.calculate(), 89, 200);
         }
 
         @Override
@@ -108,7 +103,7 @@ public class SelectionListComponent extends ArgumentComponent<SelectionList> {
             return alpha.calculate() == 0 && !expand;
         }
     };
-    private @NotNull FunctionUtil<Integer> angle = FunctionUtil.done(-90), borderRed = FunctionUtil.done(255), borderGreen = FunctionUtil.done(255), borderBlue = FunctionUtil.done(255), borderAlpha = FunctionUtil.done(15), bgRed = FunctionUtil.done(0), bgGreen = FunctionUtil.done(0), bgBlue = FunctionUtil.done(0), bgAlpha = FunctionUtil.done(89);
+    private @NotNull FunctionUtil<Integer> angle = FunctionUtil.done(-90);
     public boolean expanded = false, currentExpanded;
 
     public SelectionListComponent(@NotNull Module parent, @NonNull SelectionList argument) {
@@ -117,19 +112,11 @@ public class SelectionListComponent extends ArgumentComponent<SelectionList> {
 
     @Override
     public void draw(@NotNull GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
-        int pureWhite = MathUtil.reAlpha(0xD8D8D8, ClickUI.alphaAnimation.calculate());
-        int pureGrey = MathUtil.reAlpha(0xC3C3C3, ClickUI.alphaAnimation.calculate());
+        int labelColor = MathUtil.reAlpha(Colors.CLICK_LABEL, ClickUI.alphaAnimation.calculate());
+        int iconColor = MathUtil.reAlpha(Colors.CLICK_ICON, ClickUI.alphaAnimation.calculate());
         if (currentExpanded != expanded) {
             currentExpanded = expanded;
             angle = FunctionUtil.linear(angle.calculate(), expanded ? 90 : -90, 200);
-            borderRed = FunctionUtil.linear(borderRed.calculate(), expanded ? 112 : 255, 200);
-            borderGreen = FunctionUtil.linear(borderGreen.calculate(), expanded ? 74 : 255, 200);
-            borderBlue = FunctionUtil.linear(borderBlue.calculate(), expanded ? 189 : 255, 200);
-            borderAlpha = FunctionUtil.linear(borderAlpha.calculate(), expanded ? 153 : 15, 200);
-            bgRed = FunctionUtil.linear(bgRed.calculate(), expanded ? 112 : 0, 200);
-            bgGreen = FunctionUtil.linear(bgGreen.calculate(), expanded ? 74 : 0, 200);
-            bgBlue = FunctionUtil.linear(bgBlue.calculate(), expanded ? 189 : 0, 200);
-            bgAlpha = FunctionUtil.linear(bgAlpha.calculate(), expanded ? 56 : 89, 200);
             if (expanded) {
                 layer.init(x, y + 32);
                 ClickUI.topLayer = layer;
@@ -137,12 +124,10 @@ public class SelectionListComponent extends ArgumentComponent<SelectionList> {
                 layer.finish();
             }
         }
-        FontRegistry.GEIST.drawString(graphics, getArgumentName(), 3.5f, x, y, pureWhite);
-        RenderUtil.drawRoundedRect(graphics, x, y + 12, x + 72, y + 30, 2, bgRed.calculate() << 16 | bgGreen.calculate() << 8 | bgBlue.calculate() | bgAlpha.calculate() << 24);
-        RenderUtil.drawRoundedOutline(graphics, x, y + 12, x + 72, y + 30, 2, 2f, borderRed.calculate() << 16 | borderGreen.calculate() << 8 | borderBlue.calculate() | borderAlpha.calculate() << 24);
-        FontRegistry.GEIST.drawString(graphics, getValue(argument.getValue()), 3.5f, x + 6.5f, y + 16.5f, MathUtil.reAlpha(Colors.MAIN_THEME, (int) (ClickUI.alphaAnimation.calculate() * 0.55f)));
-        FontRegistry.GEIST.drawString(graphics, getValue(argument.getValue()), 3.5f, x + 6, y + 16, MathUtil.reAlpha(Colors.EXTREME_LIGHT_THEME, ClickUI.alphaAnimation.calculate()));
-        RenderUtil.drawChevron(graphics, x + 64, y + 21, angle.calculate(), pureGrey);
+        FontRegistry.GEIST.drawString(graphics, getArgumentName(), 3.5f, x, y, labelColor);
+        RenderUtil.glass(graphics, x, y + 12, x + 72, y + 30, 9, expanded ? 0xB2704ABD : 0xA448395F);
+        FontRegistry.GEIST.drawString(graphics, getValue(argument.getValue()), 3.5f, x + 6, y + 16, MathUtil.reAlpha(Colors.CLICK_HEADING, ClickUI.alphaAnimation.calculate()));
+        RenderUtil.drawChevron(graphics, x + 64, y + 21, angle.calculate(), iconColor);
     }
 
     @Override

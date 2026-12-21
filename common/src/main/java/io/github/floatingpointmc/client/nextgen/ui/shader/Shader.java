@@ -85,6 +85,64 @@ public final class Shader {
         }, bundle(uniforms));
     }
 
+    public record Row(float width, float bottom) {}
+
+    public ShaderRenderState drawStepped(GuiGraphicsExtractor graphics, float right, float top, float height,
+                                         Row[] rows, float radius, @Nullable ScreenRectangle scissor,
+                                         ScreenRectangle bounds, Number... uniforms) {
+        Matrix3x2fc pose = new Matrix3x2f(graphics.pose());
+        return new ShaderRenderState(pipeline, TextureSetup.noTexture(), scissor, bounds, out -> {
+            float y = 0;
+            for (int i = 0; i < rows.length; i++) {
+                Row row = rows[i];
+                // The shader already rounds the last row. Interior arcs stop where
+                // they meet the next row so narrow steps never cut into it.
+                float drop = i + 1 < rows.length ? row.width - rows[i + 1].width : 0;
+                float r = drop > 0 ? Math.min(radius, row.bottom - y) : 0;
+                float straight = row.bottom - r;
+                if (straight > y) {
+                    glassBand(out, pose, right, top, height, rows[0].width, y, straight, row.width, row.width);
+                }
+                y = straight;
+                if (r <= 0) continue;
+                float width = row.width;
+                for (int j = 1; j <= 10; j++) {
+                    double angle = j * Math.PI / 20;
+                    float inset = r * (1 - (float) Math.cos(angle));
+                    boolean end = j == 10;
+                    float nextY = end ? row.bottom : straight + r * (float) Math.sin(angle);
+                    float nextWidth = row.width - Math.min(drop, inset);
+                    glassBand(out, pose, right, top, height, rows[0].width, y, nextY, width, nextWidth);
+                    y = nextY;
+                    width = nextWidth;
+                    if (inset >= drop) {
+                        if (!end) glassBand(out, pose, right, top, height, rows[0].width, y, row.bottom, width, width);
+                        y = row.bottom;
+                        break;
+                    }
+                }
+            }
+        }, bundle(uniforms));
+    }
+
+    // Preserve distance to both outer edges and share vertical UVs across rows.
+    private static void glassBand(VertexConsumer out, Matrix3x2fc pose, float right, float top, float height,
+                                  float maxWidth, float y0, float y1, float w0, float w1) {
+        float v0 = y0 / height, v1 = y1 / height;
+        float mid0 = right - w0 / 2, mid1 = right - w1 / 2;
+        for (int side = 0; side <= 1; side++) {
+            float x0 = side == 0 ? right - w0 : right, x1 = side == 0 ? right - w1 : right;
+            float u0 = side + (0.5f - side) * w0 / maxWidth;
+            float u1 = side + (0.5f - side) * w1 / maxWidth;
+            vertex(out, pose, x0, top + y0, side, v0);
+            vertex(out, pose, x1, top + y1, side, v1);
+            vertex(out, pose, mid1, top + y1, u1, v1);
+            vertex(out, pose, x0, top + y0, side, v0);
+            vertex(out, pose, mid1, top + y1, u1, v1);
+            vertex(out, pose, mid0, top + y0, u0, v0);
+        }
+    }
+
     private <T extends Number> @NotNull ShaderRenderState.Uniforms bundle(T[] uniforms) {
         ShaderRenderState.Uniform[] res = new ShaderRenderState.Uniform[uniforms.length];
         for (int i = 0; i < uniforms.length; i++) {

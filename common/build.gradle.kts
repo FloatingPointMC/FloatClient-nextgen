@@ -9,6 +9,13 @@ loom {
     accessWidenerPath = file("src/main/resources/floatclient_nextgen.accesswidener")
 }
 
+// Minecraft resolves native TTF providers under font/, while the custom atlas uses fonts/.
+tasks.named<ProcessResources>("processResources") {
+    from("src/main/resources/assets/floatclient_nextgen/fonts/geist-bold.ttf") {
+        into("assets/floatclient_nextgen/font")
+    }
+}
+
 dependencies {
     compileOnly("net.fabricmc:fabric-loader:${rootProject.property("fabric_loader_version")}")
     compileOnly("com.viaversion:viaversion-common:5.13.1-SNAPSHOT")

@@ -20,11 +20,21 @@ package io.github.floatingpointmc.client.nextgen.ui.font;
 
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import lombok.extern.log4j.Log4j2;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 
 @Log4j2
 public final class FontRegistry {
+    private static final FontDescription.Resource HUD_FACE = new FontDescription.Resource(
+            Identifier.fromNamespaceAndPath(FloatClientNextgen.MOD_ID, "hud"));
+
+    // Inherit Geist without overriding explicit fonts, click events or formatting supplied by the server.
+    public static Component hudText(Component text) {
+        return Component.empty().withStyle(style -> style.withFont(HUD_FACE)).append(text);
+    }
+
     public static final Font BALOO;
     public static final Font GEIST;
     public static final Font GEIST_BOLD;

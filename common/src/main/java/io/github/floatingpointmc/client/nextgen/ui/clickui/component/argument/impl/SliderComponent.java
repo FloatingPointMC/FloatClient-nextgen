@@ -50,39 +50,39 @@ public class SliderComponent extends ArgumentComponent<Slider> {
 
     @Override
     public void draw(@NotNull GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
-        int pureWhite = MathUtil.reAlpha(0xD8D8D8, ClickUI.alphaAnimation.calculate());
-        int white = MathUtil.reAlpha(0xFFFFFF, ClickUI.alphaAnimation.calculate());
-        int lightWhite = MathUtil.reAlpha(0xFFFFFF, (int) (ClickUI.alphaAnimation.calculate() * 0.1f));
-        FontRegistry.GEIST.drawString(graphics, getArgumentName(), 3.5f, x, y, pureWhite, false);
+        int labelColor = MathUtil.reAlpha(Colors.CLICK_LABEL, ClickUI.alphaAnimation.calculate());
+        int thumbColor = MathUtil.reAlpha(Colors.CLICK_HEADING, ClickUI.alphaAnimation.calculate());
+        int trackColor = MathUtil.reAlpha(Colors.CLICK_HEADING, (int) (ClickUI.alphaAnimation.calculate() * 0.22f));
+        FontRegistry.GEIST.drawString(graphics, getArgumentName(), 3.5f, x, y, labelColor, false);
         double min = argument.getMinimum();
         double max = argument.getMaximum();
         if (dragging) {
-            double percentage = Math.clamp((mouseX - x) / 68.0, 0, 1);
+            double percentage = Math.clamp((mouseX - x - 2) / 68.0, 0, 1);
             double current = percentage * (max - min) + min;
             argument.setValue(current);
         }
         float percentage = (float) ((argument.getValue() - min) / (max - min));
         if (expectedPos != percentage) {
             expectedPos = percentage;
-            slider = FunctionUtil.linear(slider.calculate(), expectedPos, 40);
+            slider = dragging ? FunctionUtil.done(expectedPos) : FunctionUtil.linear(slider.calculate(), expectedPos, 40);
         }
         int xPosition = Math.round(slider.calculate() * 68);
         int leftColor = MathUtil.reAlpha(Colors.MAIN_THEME, (int) (ClickUI.alphaAnimation.calculate() * 0.7f));
-        int rightColor = MathUtil.reAlpha(0x966EEB, ClickUI.alphaAnimation.calculate());
-        RenderUtil.drawRoundedGradientHorizontal(graphics, x + 2, y + 13, x + slider.calculate() * 68, y + 15, 1, leftColor, rightColor);
-        RenderUtil.drawRoundedRect(graphics, x + 2 + xPosition, y + 13, x + 70, y + 15, 1, lightWhite);
-        RenderUtil.drawRoundedRect(graphics, x + xPosition - 2, y + 11, x + 4 + xPosition, y + 17, 3, white);
+        int rightColor = MathUtil.reAlpha(Colors.CLICK_ACTIVE, ClickUI.alphaAnimation.calculate());
+        RenderUtil.drawRoundedGradientHorizontal(graphics, x + 2, y + 13, x + 2 + xPosition, y + 15, 1, leftColor, rightColor);
+        RenderUtil.drawRoundedRect(graphics, x + 2 + xPosition, y + 13, x + 70, y + 15, 1, trackColor);
+        RenderUtil.glass(graphics, x + xPosition - 1.5f, y + 10.5f, x + 5.5f + xPosition, y + 17.5f, 3.5f, thumbColor);
         String text = formatter.format(argument.getValue());
-        int bg = MathUtil.reAlpha(Colors.MAIN_THEME, (int) (ClickUI.alphaAnimation.calculate() * 0.18f));
-        int textColor = MathUtil.reAlpha(0xD6C7FA, ClickUI.alphaAnimation.calculate());
+        int bg = MathUtil.reAlpha(Colors.MAIN_THEME, (int) (ClickUI.alphaAnimation.calculate() * 0.42f));
+        int textColor = MathUtil.reAlpha(Colors.CLICK_HEADING, ClickUI.alphaAnimation.calculate());
         float textWidth = FontRegistry.GEIST.width(text, 3.5f);
-        RenderUtil.drawRoundedRect(graphics, x + 63 - textWidth, y, x + 70, y + 9, 2, bg);
+        RenderUtil.drawRoundedRect(graphics, x + 63 - textWidth, y, x + 70, y + 9, 4.5f, bg);
         FontRegistry.GEIST.drawString(graphics, text, 3.5f, x + 66 - textWidth, y, textColor, false);
     }
 
     @Override
     public void onMouseClicked(int x, int y, double mouseX, double mouseY) {
-        if (MathUtil.isHovered(x - 2, y + 11, x + 86, y + 17, mouseX, mouseY)) {
+        if (MathUtil.isHovered(x - 2, y + 9, x + 74, y + 19, mouseX, mouseY)) {
             dragging = true;
         }
     }
