@@ -93,11 +93,13 @@ public class HUD extends Module {
         String coords = "Position: %d %d %d".formatted((int) pos.x, (int) pos.y, (int) pos.z);
         float right = 22 + Math.max(FontRegistry.GEIST.width(info, 4.5f), FontRegistry.GEIST.width(coords, 4.5f));
         right = Math.max(right, 169.03404f);
+        var listMask = showModuleList.getValue() ? moduleList.prepare(e.graphics, e.sidebarHeight) : null;
+        if (listMask != null) e.topRightBottom = listMask.bounds().bottom();
         BlurUtil.blurKawase(e.graphics, 1, 2,
                 RenderUtil.glassMask(e.graphics, 6, 7, clientWidth + 36, 29, 11, 255),
                 showStats ? RenderUtil.glassMask(e.graphics, 6, height - 40, right, height - 6, 11, 255) : null,
                 showSessionInfo.getValue() ? sessionInfo.mask(e.graphics) : null,
-                showModuleList.getValue() ? moduleList.prepare(e.graphics) : null);
+                listMask);
         RenderUtil.glass(e.graphics, 6, 7, clientWidth + 36, 29, 11, Colors.HUD);
         RenderUtil.drawImage(e.graphics, ICON, 10, 10, 16, 16);
         FontRegistry.GEIST_BOLD.drawString(e.graphics, client, 6, 28, 10, Colors.PRIMARY);

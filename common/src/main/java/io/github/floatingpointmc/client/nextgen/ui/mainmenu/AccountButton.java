@@ -34,6 +34,7 @@ import java.util.function.Supplier;
 public class AccountButton extends AnimatedButton {
     private static final Minecraft mc = Minecraft.getInstance();
 
+    static final int HEIGHT = 28;
     private GameProfile profile;
     private Supplier<Identifier> skin;
 
@@ -51,24 +52,31 @@ public class AccountButton extends AnimatedButton {
         return skin.get();
     }
 
-    public AccountButton(@NotNull String key, int width, int height, boolean accent, @NotNull Runnable clickListener) {
-        super(key, width, height, accent, clickListener);
+    public AccountButton(@NotNull Runnable clickListener) {
+        super("account", 0, HEIGHT, false, clickListener);
+    }
+
+    @Override
+    protected float radius() {
+        return HEIGHT / 2f;
     }
 
     @Override
     public void draw(@NotNull GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
         float left = x - profileWidth();
-        hovered = MathUtil.isHovered(left, y, x, y + 28, mouseX, mouseY);
-        renderBackground(graphics, left, y, x - left, 28);
+        hovered = MathUtil.isHovered(left, y, x, y + HEIGHT, mouseX, mouseY);
+        renderBackground(graphics, left, y, x - left, HEIGHT);
         PlayerFaceExtractor.extractRenderState(graphics, texture(), (int) left + 8, y + 6, 16, true, false, -1);
-        FontRegistry.GEIST.drawString(graphics, mc.getUser().getName(), 6, left + 30, y + 6, Colors.MENU_LABEL);
+        String name = mc.getUser().getName();
+        FontRegistry.GEIST.drawString(graphics, name, 6, left + 30,
+                y + (HEIGHT - FontRegistry.GEIST.height(name, 6)) / 2, Colors.MENU_LABEL);
     }
 
     @Override
     public void click(float x, float y, double mouseX, double mouseY) {
         float left = x - profileWidth();
-        if (MathUtil.isHovered(left, y, x, y + 28, mouseX, mouseY)) {
-            clickListener.run();
+        if (MathUtil.isHovered(left, y, x, y + HEIGHT, mouseX, mouseY)) {
+            activate();
         }
     }
 }

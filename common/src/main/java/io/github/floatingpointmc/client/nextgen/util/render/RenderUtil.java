@@ -18,6 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.util.render;
 
+import io.github.floatingpointmc.client.nextgen.ui.component.GlassStyle;
 import io.github.floatingpointmc.client.nextgen.ui.shader.Shader;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.impl.ShaderRenderState;
 import lombok.experimental.UtilityClass;
@@ -31,6 +32,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -89,11 +91,30 @@ public class RenderUtil {
         var scissor = graphics.scissorStack.peek();
         if (scissor != null) bounds = bounds.intersection(scissor);
         if (bounds == null || bounds.width() <= 0 || bounds.height() <= 0) return null;
-        float r = Math.clamp(radius, 0f, Math.min(w, h) / 2);
-        if (rows != null) {
-            return GLASS.drawStepped(graphics, right, y, h, rows, r, scissor, bounds, w, h, r, tint, mask ? 1 : 0);
+        float r = GlassStyle.radius(radius, w, h);
+        // The final three floats fit the existing 32-byte Parameters block.
+        float sweep = -1, pointerX = 0, pointerY = 0;
+        var mc = Minecraft.getInstance();
+        if (mc.gui.screen() != null && !mc.options.highContrast().get()) {
+            // Convert the pointer back through panel translations, GUI scale and entrance motion.
+            var pose = graphics.pose();
+            float det = pose.determinant();
+            if (Math.abs(det) > 1e-6f) {
+                float dx = graphics.mouseX() - pose.m20(), dy = graphics.mouseY() - pose.m21();
+                pointerX = (dx * pose.m11() - dy * pose.m10()) / det - x;
+                pointerY = (dy * pose.m00() - dx * pose.m01()) / det - y;
+                // Offset neighboring panels so their reflections travel in sequence.
+                long delay = Math.round(9 * (pose.m00() * x + pose.m20()));
+                sweep = Math.floorMod(Util.getMillis() - delay, 16000L) / 16000f;
+            }
         }
-        return GLASS.draw(graphics, x, y, right, bottom, scissor, bounds, w, h, r, tint, mask ? 1 : 0);
+        if (rows != null) {
+            // Bit 1 selects the continuous vertical UV of the stepped contour.
+            return GLASS.drawStepped(graphics, right, y, h, rows, r, scissor, bounds,
+                    w, h, r, tint, mask ? 3 : 2, sweep, pointerX, pointerY);
+        }
+        return GLASS.draw(graphics, x, y, right, bottom, scissor, bounds,
+                w, h, r, tint, mask ? 1 : 0, sweep, pointerX, pointerY);
     }
 
     public void drawRoundedRect(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, int color) {
@@ -102,10 +123,16 @@ public class RenderUtil {
     }
 
     public @Nullable ShaderRenderState roundedRect(GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, int color) {
+        return roundedRows(graphics, x, y, x1, y1, radius, radius, color);
+    }
+
+    // Independently round the first and last groups of a stack of fading rows.
+    public @Nullable ShaderRenderState roundedRows(GuiGraphicsExtractor graphics, float x, float y, float x1, float y1,
+                                                   float topRadius, float bottomRadius, int color) {
         float width = x1 - x;
         float height = y1 - y;
         if (width <= 0 || height <= 0) return null;
-        float fraction = Math.clamp(radius / Math.min(width, height), 0f, 0.5f);
+        float size = Math.min(width, height);
         int left = (int) Math.floor(x);
         int top = (int) Math.floor(y);
         ScreenRectangle bounds = new ScreenRectangle(left, top,
@@ -118,7 +145,8 @@ public class RenderUtil {
                 (color >>> 8 & 0xFF) / 255f,
                 (color & 0xFF) / 255f,
                 (color >>> 24 & 0xFF) / 255f,
-                fraction);
+                GlassStyle.radius(topRadius, width, height) / size,
+                GlassStyle.radius(bottomRadius, width, height) / size);
     }
 
     public void drawRoundedOutline(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x2, float y2, float radius, float thickness, int c) {
@@ -126,7 +154,7 @@ public class RenderUtil {
         float height = y2 - y;
         if (width <= 0 || height <= 0 || thickness <= 0) return;
         float scale = Math.min(width, height);
-        float radiusFraction = Math.clamp(radius / scale, 0f, 0.5f);
+        float radiusFraction = GlassStyle.radius(radius, width, height) / scale;
         float thicknessFraction = Math.clamp(thickness / scale, 0f, 1f);
         int left = (int) Math.floor(x);
         int top = (int) Math.floor(y);
@@ -151,9 +179,9 @@ public class RenderUtil {
         float width = x1 - x;
         float height = y1 - y;
         if (width <= 0 || height <= 0) return;
-        float cornerRadius = Math.clamp(radius, 0f, 0.5f * Math.min(width, height));
-        ScreenRectangle bounds = new ScreenRectangle((int) x, (int) y,
-                (int) (Math.ceil(x + width) - x), (int) (Math.ceil(y + height) - y)).transformMaxBounds(graphics.pose());
+        float cornerRadius = GlassStyle.radius(radius, width, height);
+        ScreenRectangle bounds = new ScreenRectangle((int) Math.floor(x), (int) Math.floor(y),
+                (int) (Math.ceil(x1) - Math.floor(x)), (int) (Math.ceil(y1) - Math.floor(y))).transformMaxBounds(graphics.pose());
         ScreenRectangle scissor = graphics.scissorStack.peek();
         if (scissor != null) bounds = bounds.intersection(scissor);
         if (bounds == null || bounds.width() <= 0 || bounds.height() <= 0) return;
@@ -165,9 +193,9 @@ public class RenderUtil {
         float width = x1 - x;
         float height = y1 - y;
         if (width <= 0 || height <= 0) return;
-        float cornerRadius = Math.clamp(radius, 0f, 0.5f * Math.min(width, height));
-        ScreenRectangle bounds = new ScreenRectangle((int) x, (int) y,
-                (int) (Math.ceil(x + width) - x), (int) (Math.ceil(y + height) - y)).transformMaxBounds(graphics.pose());
+        float cornerRadius = GlassStyle.radius(radius, width, height);
+        ScreenRectangle bounds = new ScreenRectangle((int) Math.floor(x), (int) Math.floor(y),
+                (int) (Math.ceil(x1) - Math.floor(x)), (int) (Math.ceil(y1) - Math.floor(y))).transformMaxBounds(graphics.pose());
         ScreenRectangle scissor = graphics.scissorStack.peek();
         if (scissor != null) bounds = bounds.intersection(scissor);
         if (bounds == null || bounds.width() <= 0 || bounds.height() <= 0) return;

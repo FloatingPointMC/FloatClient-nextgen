@@ -23,8 +23,10 @@ import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.ClickUI;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.component.argument.ArgumentComponent;
-import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
+import io.github.floatingpointmc.client.nextgen.ui.component.GlassStyle;
 import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
+import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
+import io.github.floatingpointmc.client.nextgen.ui.font.WrappedText;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -32,6 +34,15 @@ import org.jetbrains.annotations.NotNull;
 
 public class CheckBoxComponent extends ArgumentComponent<CheckBox> {
     private final Spring position;
+    private WrappedText name;
+    private int switchY;
+
+    @Override
+    public void measure() {
+        name = WrappedText.of(FontRegistry.GEIST, getArgumentName(), SIZE, WIDTH);
+        switchY = name.multiline() || name.width() > WIDTH - 20 ? (int) Math.ceil(name.height()) + 2 : 0;
+    }
+
 
     public CheckBoxComponent(@NotNull Module parent, @NotNull CheckBox argument) {
         super(parent, argument);
@@ -40,23 +51,25 @@ public class CheckBoxComponent extends ArgumentComponent<CheckBox> {
 
     @Override
     public void draw(@NotNull GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
-        int alpha = ClickUI.alphaAnimation.calculate();
+        int alpha = ClickUI.alpha;
         boolean on = argument.getValue();
         float thumb = x + 57 + position.approach(on ? 1 : 0) * 6;
-        FontRegistry.GEIST.drawString(graphics, getArgumentName(), 3.5f, x, y + 1,
-                MathUtil.reAlpha(on ? Colors.CLICK_HEADING : Colors.CLICK_LABEL, alpha), false);
-        RenderUtil.glass(graphics, x + 56, y + 1, x + 72, y + 11, 5,
+        name.draw(graphics, x, switchY == 0 ? y + 8 - name.height() / 2 : y + 2,
+                MathUtil.reAlpha(on ? Colors.CLICK_HEADING : Colors.CLICK_LABEL, alpha));
+        y += switchY;
+        RenderUtil.drawRoundedRect(graphics, x + 56, y + 3, x + 72, y + 13, GlassStyle.SMALL,
                 MathUtil.reAlpha(on ? Colors.LIGHT_THEME : 0x514961, alpha));
-        RenderUtil.glass(graphics, thumb, y + 2, thumb + 8, y + 10, 4, MathUtil.reAlpha(Colors.CLICK_HEADING, alpha));
+        RenderUtil.glass(graphics, thumb, y + 4, thumb + 8, y + 12, GlassStyle.nested(GlassStyle.SMALL, 1),
+                MathUtil.reAlpha(Colors.CLICK_HEADING, alpha));
     }
 
     @Override
     public void onMouseClicked(int x, int y, double mouseX, double mouseY) {
-        if (MathUtil.isHovered(x, y, x + 72, y + 13, mouseX, mouseY)) argument.setValue(!argument.getValue());
+        if (MathUtil.isHovered(x, y, x + 72, y + getHeight(), mouseX, mouseY)) argument.setValue(!argument.getValue());
     }
 
     @Override
     public int getHeight() {
-        return 14;
+        return switchY + 16;
     }
 }

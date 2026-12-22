@@ -21,6 +21,7 @@ package io.github.floatingpointmc.client.nextgen.ui.component.impl;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.component.FloatComponent;
+import io.github.floatingpointmc.client.nextgen.ui.component.GlassStyle;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
 import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
@@ -29,31 +30,56 @@ import lombok.RequiredArgsConstructor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.jetbrains.annotations.NotNull;
 
-import java.awt.*;
+import java.awt.Color;
 
 @RequiredArgsConstructor
 public class AnimatedButton implements FloatComponent {
+    private static final Color ACCENT = new Color(MathUtil.reAlpha(Colors.MAIN_THEME, 220), true);
+    private static final Color ACCENT_HOVER = new Color(MathUtil.reAlpha(Colors.LIGHT_THEME, 245), true);
+    private static final Color NORMAL = new Color(0xA432284B, true);
+    private static final Color NORMAL_HOVER = new Color(0xCE655088, true);
     protected final @NotNull String key;
     protected final int width, height;
     protected final boolean accent;
     protected final @NotNull Runnable clickListener;
     private final Spring highlight = new Spring(0);
     protected boolean hovered;
+    private boolean focused;
+    protected float emphasis;
+
+    public void setFocused(boolean focused) {
+        this.focused = focused;
+    }
+
+    public void activate() {
+        clickListener.run();
+    }
+
+    protected float radius() {
+        return GlassStyle.CARD;
+    }
+
+    protected float fitLabel(String text, float size, float available) {
+        float measured = FontRegistry.GEIST.width(text, size);
+        return measured > available ? size * available / measured : size;
+    }
 
     @Override
     public void draw(@NotNull GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
         renderHovered(x, y, mouseX, mouseY);
         renderBackground(graphics, x, y, width, height);
         String text = LanguageManager.get(key);
-        float fontWidth = FontRegistry.GEIST.width(text, 6);
-        float fontHeight = FontRegistry.GEIST.height(text, 6);
-        FontRegistry.GEIST.drawString(graphics, text, 6, x + (width - fontWidth) / 2, y + (height - fontHeight) / 2, Colors.PRIMARY, false);
+        float size = fitLabel(text, 6, width - 12);
+        float fontWidth = FontRegistry.GEIST.width(text, size);
+        float fontHeight = FontRegistry.GEIST.height(text, size);
+        FontRegistry.GEIST.drawString(graphics, text, size, x + (width - fontWidth) / 2,
+                y + (height - fontHeight) / 2, accent ? Colors.MENU_ACCENT_LABEL : Colors.SECONDARY, false);
     }
 
     @Override
     public void click(float x, float y, double mouseX, double mouseY) {
         if (MathUtil.isHovered(x, y, x + width, y + height, mouseX, mouseY)) {
-            clickListener.run();
+            activate();
         }
     }
 
@@ -62,9 +88,11 @@ public class AnimatedButton implements FloatComponent {
     }
 
     protected void renderBackground(GuiGraphicsExtractor graphics, float x, float y, float width, float height) {
-        float amount = highlight.approach(hovered ? 1 : 0);
-        Color fill = MathUtil.interpolate(new Color(accent ? 0xDC704ABD : 0xA432284B, true),
-                new Color(accent ? 0xF58F68DC : 0xCE655088, true), amount);
-        RenderUtil.glass(graphics, x, y, x + width, y + height, height / 2, fill.getRGB());
+        emphasis = highlight.approach(hovered ? 1 : focused ? .55f : 0);
+        Color fill = MathUtil.interpolate(accent ? ACCENT : NORMAL, accent ? ACCENT_HOVER : NORMAL_HOVER, emphasis);
+        RenderUtil.glass(graphics, x, y, x + width, y + height, radius(), fill.getRGB());
+        if (focused) {
+            RenderUtil.drawRoundedOutline(graphics, x, y, x + width, y + height, radius(), 1.25f, Colors.PINK);
+        }
     }
 }

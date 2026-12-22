@@ -80,6 +80,11 @@ public class Scaffold extends Module {
         assert mc.player != null;
         targetRotation = null;
         oldSlot = mc.player.getInventory().getSelectedSlot();
+        if (keepRotation.getValue()) {
+            if (mc.player.onGround()) {
+                targetRotation = new Rotation(RotationUtil.getCurrentRotation().yaw(), 90);
+            }
+        }
     }
 
 

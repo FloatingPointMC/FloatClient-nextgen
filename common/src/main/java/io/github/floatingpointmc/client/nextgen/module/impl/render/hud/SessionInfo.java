@@ -64,6 +64,7 @@ public final class SessionInfo {
     }
 
     public OperationRenderState mask(GuiGraphicsExtractor graphics) {
+        if (connection == null) return null;
         return RenderUtil.glassMask(graphics, LEFT, TOP, LEFT + WIDTH, TOP + 56, 12, 255);
     }
 

@@ -10,9 +10,11 @@ import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionLi
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
+import io.github.floatingpointmc.client.nextgen.ui.font.WrappedText;
+import io.github.floatingpointmc.client.nextgen.ui.component.GlassStyle;
 import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
 import io.github.floatingpointmc.client.nextgen.ui.shader.Shader;
-import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationRenderState;
+import io.github.floatingpointmc.client.nextgen.ui.shader.state.impl.ShaderRenderState;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -23,108 +25,176 @@ import java.util.ArrayList;
 import java.util.Comparator;
 
 public final class ModuleList {
-    private static final int TOP = 6, EDGE = 4, ROW = 20, PAD = 8, RADIUS = 5;
+    private static final int TOP = 6, EDGE = 4, PAD = 8, GAP = 5;
     private static final float SIZE = 4.8f;
     private static final DecimalFormat FORMAT = new DecimalFormat("#.####");
-    private final ArrayList<RenderEntry> renderModules = new ArrayList<>();
+    private final ArrayList<Entry> registry = new ArrayList<>();
+    private final ArrayList<Entry> active = new ArrayList<>();
+    private boolean dirty;
+    private int lastWidth, lastAvailable, lastSidebar;
     private float right, height, scale;
     private Shader.Row[] rows;
     private int alpha;
 
     public void reset() {
-        renderModules.clear();
-        alpha = 0;
+        registry.clear();
+        active.clear();
+        rows = null;
+        dirty = true;
     }
 
     public void update(boolean hideRenderModules) {
         // The registry is still being built when HUD is constructed.
-        if (renderModules.isEmpty()) {
-            for (Module module : ModuleRegistry.all()) renderModules.add(new RenderEntry(module));
+        if (registry.isEmpty()) {
+            for (Module module : ModuleRegistry.all()) registry.add(new Entry(module));
         }
-        for (RenderEntry entry : renderModules) entry.update(hideRenderModules);
-        renderModules.sort(Comparator.comparingDouble(entry -> -entry.width));
+        for (Entry entry : registry) dirty |= entry.update(hideRenderModules);
     }
 
-    // Sample each spring once so the glass mask and the foreground share the same bounds.
-    public @Nullable OperationRenderState prepare(GuiGraphicsExtractor graphics) {
-        float opacity = 0, y = 0;
-        int count = 0;
-        for (RenderEntry entry : renderModules) {
-            if (!entry.visible && entry.progress == 0) continue;
-            float progress = entry.presence.approach(entry.visible ? 1 : 0);
-            entry.progress = progress < .001f ? 0 : progress > .999f ? 1 : progress;
-            if (entry.progress == 0) continue;
-            count++;
-            opacity = Math.max(opacity, entry.progress);
-            float slot = ROW * entry.progress;
-            entry.center = y + slot / 2 - 1;
-            y += slot;
+    public @Nullable ShaderRenderState prepare(GuiGraphicsExtractor graphics, int sidebarHeight) {
+        int width = graphics.guiWidth();
+        int available = graphics.guiHeight() - TOP - (sidebarHeight > 0 ? Sidebar.BOTTOM_MARGIN + Sidebar.GAP : TOP);
+        boolean changed = dirty || width != lastWidth;
+        if (changed) {
+            // Leave the center of the viewport free, even for long translations.
+            float limit = Math.clamp(width * .4f - 2 * PAD, 72f, 200f);
+            active.clear();
+            for (Entry entry : registry) {
+                if (!entry.visible && entry.progress == 0) continue;
+                entry.measure(limit);
+                active.add(entry);
+            }
+            active.sort(Comparator.comparingDouble(entry -> -entry.width));
+            right = width - EDGE;
+            lastWidth = width;
+            dirty = false;
         }
-        height = Math.max(0, y - 2);
-        alpha = height > 0 ? Math.round(opacity * 255) : 0;
-        if (alpha == 0) return null;
+        for (int i = active.size() - 1; i >= 0; i--) {
+            Entry entry = active.get(i);
+            changed |= entry.animate();
+            if (!entry.visible && entry.progress == 0) active.remove(i);
+        }
+        // A settled list reuses its immutable geometry for both passes. Never
+        // overwrite rows already submitted to the deferred GUI renderer.
+        if (changed || available != lastAvailable || sidebarHeight != lastSidebar) {
+            layout(available, sidebarHeight);
+            lastAvailable = available;
+            lastSidebar = sidebarHeight;
+        }
+        return rows == null ? null : surface(graphics, true);
+    }
 
-        right = graphics.guiWidth() - EDGE;
-        scale = Math.min(1, (graphics.guiHeight() - 2f * TOP) / height);
-        height *= scale;
-        rows = new Shader.Row[count];
-        float below = 0;
-        for (RenderEntry entry : renderModules.reversed()) {
-            if (entry.progress == 0) continue;
-            // Grow a new step from the width of the row directly below it.
-            below += (entry.width - below) * Math.min(1, entry.progress * 2);
-            float bottom = (entry.center + ROW * entry.progress / 2) * scale;
-            rows[--count] = new Shader.Row(below * scale, Math.clamp(bottom, 0f, height));
+    private void layout(int available, int sidebarHeight) {
+        rows = null;
+        float minimum = 0, count = 0;
+        for (Entry entry : active) {
+            minimum += entry.minHeight * entry.progress;
+            count += entry.progress;
         }
-        return RenderUtil.steppedGlass(graphics, right, TOP, height, rows, RADIUS * scale, alpha << 24, true);
+        if (count == 0 || available <= 0) return;
+        // Remove up to four units of leading before scaling the right column.
+        float extra = Math.clamp((available - sidebarHeight - minimum) / count, 0f, 4f);
+        float total = minimum + count * extra;
+        scale = Math.min(1, available / (total + sidebarHeight));
+        height = total * scale;
+        if (height < 1) return;
+        alpha = 0;
+
+        rows = new Shader.Row[active.size()];
+        float below = active.getLast().width, bottom = total;
+        for (int i = active.size() - 1; i >= 0; i--) {
+            Entry entry = active.get(i);
+            float slot = (entry.minHeight + extra) * entry.progress;
+            // New steps grow from the next narrower step before text appears.
+            below += (entry.width - below) * Math.min(1, entry.progress * 2);
+            rows[i] = new Shader.Row(below * scale, bottom * scale);
+            entry.center = bottom - slot / 2;
+            entry.alpha = Math.round(255 * Math.clamp((slot - entry.textHeight) /
+                    (entry.minHeight + extra - entry.textHeight), 0f, 1f));
+            alpha = Math.max(alpha, entry.alpha);
+            bottom -= slot;
+        }
+        // Don't show a blank panel or reserve sidebar space before the first
+        // label fits, or after the last one has faded out.
+        if (alpha == 0) rows = null;
+    }
+
+    private @Nullable ShaderRenderState surface(GuiGraphicsExtractor graphics, boolean mask) {
+        int tint = mask ? alpha << 24 : MathUtil.reAlpha(Colors.HUD, (Colors.HUD >>> 24) * alpha / 255);
+        return RenderUtil.steppedGlass(graphics, right, TOP, height, rows, GlassStyle.SMALL * scale, tint, mask);
     }
 
     public void draw(GuiGraphicsExtractor graphics) {
-        if (alpha == 0) return;
-        int tint = MathUtil.reAlpha(Colors.HUD, (Colors.HUD >>> 24) * alpha / 255);
-        var glass = RenderUtil.steppedGlass(graphics, right, TOP, height, rows, RADIUS * scale, tint, false);
-        if (glass != null) glass.submit(graphics);
+        if (rows == null) return;
+        var glass = surface(graphics, false);
+        if (glass == null) return;
+        glass.submit(graphics);
         var pose = graphics.pose();
         pose.pushMatrix();
         try {
             pose.translate(right, TOP).scale(scale);
-            for (RenderEntry entry : renderModules) {
-                if (entry.progress > 0) entry.draw(graphics);
+            for (Entry entry : active) {
+                if (entry.alpha > 0) entry.draw(graphics);
             }
         } finally {
             pose.popMatrix();
         }
     }
 
-    private static final class RenderEntry {
+    private static final class Entry {
         private final Module module;
         private final Spring presence = new Spring(0);
         private String name, suffix;
-        private float width, nameWidth, suffixWidth, progress, center;
-        private boolean visible;
+        private WrappedText title, value;
+        private float width, textHeight, minHeight, center, progress;
+        private int alpha;
+        private boolean visible, stacked;
 
-        private RenderEntry(Module module) {
+        private Entry(Module module) {
             this.module = module;
         }
 
-        private void draw(GuiGraphicsExtractor graphics) {
-            int opacity = Math.round(255 * Math.max(0, progress * 2 - 1));
-            if (opacity == 0) return;
-            float x = PAD - width;
-            float y = center - FontRegistry.GEIST_BOLD.height(name, SIZE) / 2;
-            FontRegistry.GEIST_BOLD.drawString(graphics, name, SIZE, x, y, MathUtil.reAlpha(Colors.SECONDARY, opacity));
-            if (suffixWidth > 0) {
-                float modeY = center - FontRegistry.GEIST_BOLD.height(suffix, SIZE) / 2;
-                FontRegistry.GEIST_BOLD.drawString(graphics, suffix, SIZE, x + nameWidth + 5, modeY,
-                        MathUtil.reAlpha(Colors.PINK, opacity));
-            }
+        private boolean animate() {
+            if (visible && progress == 1) return false;
+            float next = presence.approach(visible ? 1 : 0);
+            progress = next < .001f ? 0 : next > .999f ? 1 : next;
+            return true;
         }
 
-        private void update(boolean hideRenderModules) {
+        private void measure(float limit) {
+            stacked = false;
+            title = WrappedText.of(FontRegistry.GEIST_BOLD, name, SIZE, limit);
+            value = suffix.isEmpty() ? null : WrappedText.of(FontRegistry.GEIST_BOLD, suffix, SIZE, limit);
+            width = title.width();
+            textHeight = title.height();
+            if (value != null) {
+                float inline = width + GAP + value.width();
+                stacked = title.multiline() || value.multiline() || inline > limit;
+                width = stacked ? Math.max(width, value.width()) : inline;
+                textHeight = stacked ? textHeight + 1 + value.height() : Math.max(textHeight, value.height());
+            }
+            width += 2 * PAD;
+            minHeight = Math.max(16, textHeight + 4);
+        }
+
+        private void draw(GuiGraphicsExtractor graphics) {
+            float top = center - textHeight / 2;
+            float end = -PAD;
+            if (value != null) {
+                float y = stacked ? top + title.height() + 1 : center - value.height() / 2;
+                value.drawRight(graphics, end, y, MathUtil.reAlpha(Colors.PINK, alpha));
+                if (!stacked) end -= value.width() + GAP;
+            }
+            title.drawRight(graphics, end, stacked ? top : center - title.height() / 2,
+                    MathUtil.reAlpha(Colors.SECONDARY, alpha));
+        }
+
+        private boolean update(boolean hideRenderModules) {
+            boolean wasVisible = visible;
             visible = module.isEnabled() && !(hideRenderModules && module.getCategory() == Category.RENDER);
-            if (!visible) return;
+            if (!visible) return wasVisible;
+            String oldName = name, oldSuffix = suffix;
             name = module.getName();
-            nameWidth = FontRegistry.GEIST_BOLD.width(name, SIZE);
             suffix = switch (module.getSuffix()) {
                 case SelectionList list -> LanguageManager.get("module.%s.%s.entry.%s".formatted(
                         module.getIdentity(), list.identity, list.getValue()));
@@ -133,8 +203,7 @@ public final class ModuleList {
                 case RangeSlider range -> FORMAT.format(range.getMinValue()) + "–" + FORMAT.format(range.getMaxValue());
                 case null, default -> "";
             };
-            suffixWidth = suffix.isEmpty() ? 0 : FontRegistry.GEIST_BOLD.width(suffix, SIZE);
-            width = PAD * 2 + nameWidth + (suffixWidth > 0 ? 6 + suffixWidth : 0);
+            return !wasVisible || !name.equals(oldName) || !suffix.equals(oldSuffix);
         }
     }
 }

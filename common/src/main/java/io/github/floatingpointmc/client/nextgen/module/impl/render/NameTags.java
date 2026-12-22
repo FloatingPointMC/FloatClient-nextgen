@@ -81,7 +81,8 @@ public class NameTags extends Module {
         Vector4f projected = new Vector4f();
         float fullSizeRange = normalDistance.getValue().floatValue() * 10f;
         List<Tag> tags = new ArrayList<>();
-        List<OperationRenderState> masks = new ArrayList<>();
+        List<OperationRenderState> lenses = new ArrayList<>();
+        List<OperationRenderState> shadows = new ArrayList<>();
 
         for (Player player : mc.level.players()) {
             Component displayName = tagName(player);
@@ -106,16 +107,22 @@ public class NameTags extends Module {
             if (left >= graphics.guiWidth() || left + width * scale <= 0f) continue;
             float health = Math.clamp(player.getHealth() / Math.max(1f, player.getMaxHealth()), 0f, 1f);
             tags.add(new Tag(left, top, width, scale, distance, health, name, team, bot, meters));
-            if (scale >= 0.25f && (blur.getValue() || bloom.getValue())) {
-                var mask = RenderUtil.roundedRect(graphics, left, top, left + width * scale, top + HEIGHT * scale, 7f * scale, 0xFF000000);
-                if (mask != null) masks.add(mask);
+            if (scale < 0.25f) continue;
+            float right = left + width * scale, lower = top + HEIGHT * scale;
+            if (blur.getValue()) {
+                var lens = RenderUtil.glassMask(graphics, left, top, right, lower, 7f * scale, 255);
+                if (lens != null) lenses.add(lens);
+            }
+            if (bloom.getValue()) {
+                // Bloom uses actual color, not the normals encoded in a lens mask.
+                var shadow = RenderUtil.roundedRect(graphics, left, top, right, lower, 7f * scale, 0xFF000000);
+                if (shadow != null) shadows.add(shadow);
             }
         }
 
-        if (!masks.isEmpty()) {
-            var mask = masks.toArray(OperationRenderState[]::new);
-            if (blur.getValue()) BlurUtil.blurKawase(graphics, 1, 1, mask);
-            if (bloom.getValue()) BlurUtil.bloomKawase(graphics, bloomValue.getValue().intValue(), 2, mask);
+        if (!lenses.isEmpty()) BlurUtil.blurKawase(graphics, 1, 1, lenses.toArray(OperationRenderState[]::new));
+        if (!shadows.isEmpty()) {
+            BlurUtil.bloomKawase(graphics, bloomValue.getValue().intValue(), 2, shadows.toArray(OperationRenderState[]::new));
         }
         tags.sort(Comparator.comparingDouble(Tag::distance).reversed());
         int background = (backgroundAlpha.getValue().intValue() << 24) | 0x19142A;

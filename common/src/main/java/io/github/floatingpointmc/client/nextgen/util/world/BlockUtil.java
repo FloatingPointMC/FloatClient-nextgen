@@ -61,7 +61,9 @@ public class BlockUtil {
                 Blocks.COMMAND_BLOCK, Blocks.REPEATING_COMMAND_BLOCK, Blocks.CHAIN_COMMAND_BLOCK,
                 Blocks.STRUCTURE_BLOCK, Blocks.JIGSAW, Blocks.LIGHT, Blocks.TEST_BLOCK, Blocks.TEST_INSTANCE_BLOCK,
 
-                Blocks.PLAYER_HEAD, Blocks.PLAYER_WALL_HEAD, Blocks.TORCH, Blocks.REDSTONE_TORCH, Blocks.WALL_TORCH, Blocks.REDSTONE_WALL_TORCH
+                Blocks.PLAYER_HEAD, Blocks.PLAYER_WALL_HEAD, Blocks.TORCH, Blocks.REDSTONE_TORCH, Blocks.WALL_TORCH, Blocks.REDSTONE_WALL_TORCH,
+
+                Blocks.WHEAT, Blocks.CARROTS, Blocks.POTATOES
         ));
         blocks.addAll(Blocks.BED.asList());
         blocks.addAll(Blocks.DYED_SHULKER_BOX.asList());

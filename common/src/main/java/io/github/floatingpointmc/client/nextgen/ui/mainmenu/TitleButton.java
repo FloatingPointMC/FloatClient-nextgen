@@ -41,23 +41,27 @@ public class TitleButton extends AnimatedButton {
     }
 
     @Override
+    protected float radius() {
+        return FloatTitleScreen.BUTTON_RADIUS;
+    }
+
+    @Override
     public void draw(@NotNull GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
         renderHovered(x, y, mouseX, mouseY);
         renderBackground(graphics, x, y, width, height);
         String label = Component.translatable(key).getString();
         if (icon == null) {
-            float size = 4.5f;
-            float textWidth = FontRegistry.GEIST.width(label, size);
-            if (textWidth > width - 13) size *= (width - 13) / textWidth;
+            float size = fitLabel(label, 4.5f, width - 13);
             FontRegistry.GEIST.drawString(graphics, label, size,
                     x + (width - FontRegistry.GEIST.width(label, size)) / 2,
                     y + (height - FontRegistry.GEIST.height(label, size)) / 2, Colors.MENU_LABEL, false);
             return;
         }
-        RenderUtil.drawImage(graphics, icon, x + 10, y + 8, 10, 10);
-        RenderUtil.drawChevron(graphics, x + width - 13, y + height / 2f, 180, Colors.SECONDARY);
-        FontRegistry.GEIST.drawString(graphics, label, 5, x + 26,
-                y + (height - FontRegistry.GEIST.height(label, 5)) / 2,
+        float size = fitLabel(label, 5, width - 48);
+        RenderUtil.drawImage(graphics, icon, x + 10, y + (height - 10) / 2, 10, 10);
+        RenderUtil.drawChevron(graphics, x + width - 13 + 1.5f * emphasis, y + height / 2f, 180, Colors.SECONDARY);
+        FontRegistry.GEIST.drawString(graphics, label, size, x + 26,
+                y + (height - FontRegistry.GEIST.height(label, size)) / 2,
                 accent ? Colors.MENU_ACCENT_LABEL : Colors.MENU_LABEL, false);
     }
 }

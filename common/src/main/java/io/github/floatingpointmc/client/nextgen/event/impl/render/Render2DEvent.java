@@ -25,4 +25,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 @RequiredArgsConstructor
 public final class Render2DEvent extends Event {
     public final GuiGraphicsExtractor graphics;
+    public int sidebarHeight;
+    public int topRightBottom;
 }

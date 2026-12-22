@@ -138,10 +138,15 @@ public class Notification extends Module {
             if (x >= right || y < 0) return;
 
             RenderUtil.glass(graphics, x, y, x + cardWidth, y + HEIGHT, RADIUS, 0xDA20182F);
-            RenderUtil.glass(graphics, x + 7, y + 5, x + 33, y + 31, 13, 0x65000000 | type.rgb);
+            RenderUtil.drawRoundedRect(graphics, x + 7, y + 5, x + 33, y + 31, 13, 0x65000000 | type.rgb);
             RenderUtil.drawImage(graphics, type.icon, x + 12, y + 10, 16, 16);
-            FontRegistry.GEIST_BOLD.drawString(graphics, title, TITLE_SIZE, x + TEXT_X, y + 6, Colors.PRIMARY, false);
-            FontRegistry.GEIST.drawString(graphics, content, CONTENT_SIZE, x + TEXT_X, y + 20, Colors.SECONDARY, false);
+            graphics.enableScissor(x + TEXT_X, y, x + cardWidth - 10, y + HEIGHT);
+            try {
+                FontRegistry.GEIST_BOLD.drawString(graphics, title, TITLE_SIZE, x + TEXT_X, y + 6, Colors.PRIMARY, false);
+                FontRegistry.GEIST.drawString(graphics, content, CONTENT_SIZE, x + TEXT_X, y + 20, Colors.SECONDARY, false);
+            } finally {
+                graphics.disableScissor();
+            }
         }
     }
 }

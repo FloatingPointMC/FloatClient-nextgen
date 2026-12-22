@@ -409,7 +409,9 @@ public class InventoryUtil {
     }
 
     public boolean isInvalidBlock(ItemStack stack) {
-        return stack.isEmpty() || !(stack.getItem() instanceof BlockItem block) || BlockUtil.PROHIBITED.contains(block.getBlock());
+        return stack.isEmpty()
+                || !(stack.getItem() instanceof BlockItem block)
+                || BlockUtil.PROHIBITED.contains(block.getBlock());
     }
 
     public boolean isInvalidFood(ItemStack stack) {

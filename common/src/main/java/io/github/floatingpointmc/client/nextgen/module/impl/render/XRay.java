@@ -71,20 +71,22 @@ public class XRay extends Module {
 
     @EventHandler
     public void onPlayerTicked(PlayerTickedEvent e) {
-        assert mc.player != null;
-        double r = range.getValue();
-        r *= r;
-        BlockPos self = mc.player.blockPosition();
-        for (int x = -6; x < 6; x++) {
-            for (int z = -6; z < 6; z++) {
-                for (int y = -6; y < 6; y++) {
-                    BlockPos pos = self.offset(x, y, z);
-                    if (mc.player.getEyePosition().distanceToSqr(new Vec3(pos)) > r) continue;
-                    if (clicked.contains(pos)) continue;
-                    clicked.add(pos);
-                    if (BlockUtil.getBlock(pos) == Blocks.AIR) continue;
-                    mc.player.connection.send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, pos, Direction.DOWN));
-                    mc.player.connection.send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, pos, Direction.DOWN));
+        if (click.getValue()) {
+            assert mc.player != null;
+            double r = range.getValue();
+            r *= r;
+            BlockPos self = mc.player.blockPosition();
+            for (int x = -6; x < 6; x++) {
+                for (int z = -6; z < 6; z++) {
+                    for (int y = -6; y < 6; y++) {
+                        BlockPos pos = self.offset(x, y, z);
+                        if (mc.player.getEyePosition().distanceToSqr(new Vec3(pos)) > r) continue;
+                        if (clicked.contains(pos)) continue;
+                        clicked.add(pos);
+                        if (BlockUtil.getBlock(pos) == Blocks.AIR) continue;
+                        mc.player.connection.send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, pos, Direction.DOWN));
+                        mc.player.connection.send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, pos, Direction.DOWN));
+                    }
                 }
             }
         }

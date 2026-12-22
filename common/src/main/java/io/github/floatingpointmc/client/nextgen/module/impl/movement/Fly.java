@@ -112,12 +112,13 @@ public class Fly extends Module {
                     }
                     y = 0.42F;
                 }
-                if (stage <= 20){
+                if (stage <= 20) {
                     if (teleport.getValue()) {
                         TimerUtil.append(1000);
                     }
-                } else if (timer.getValue()) {
-                    TimerUtil.append(Math.max(45.0f / stage, 1));
+                }
+                if (timer.getValue() && stage > (teleport.getValue() ? 20 : 0)) {
+                    TimerUtil.append(Math.max((teleport.getValue() ? 40.0f : 60.0f) / stage, 1));
                 }
                 mc.player.setDeltaMovement(new Vec3(movement.x, y, movement.z));
                 mc.player.setPos(mc.player.position().add(0, (stage % 2 == 0 ? 3.25e-4 : -3.25e-4), 0));

@@ -28,6 +28,7 @@ import io.github.floatingpointmc.client.nextgen.util.render.BlurUtil;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationRenderState;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
@@ -41,7 +42,8 @@ public final class ClickUI extends Screen {
     private static final List<CategoryComponent> categories;
     private static final Timer mouseStopping;
     public static @Nullable TopLayer topLayer = null;
-    public static @NotNull FunctionUtil<Integer> alphaAnimation = FunctionUtil.done(0);
+    public static int alpha;
+    private static @NotNull FunctionUtil<Integer> alphaAnimation = FunctionUtil.done(0);
 
     private static final int GAP = 12;
     private float scale, offsetX;
@@ -75,7 +77,7 @@ public final class ClickUI extends Screen {
         layoutHeight = Math.round(height / scale);
         // Keep fractional pixels outside the layout so both margins are identical.
         offsetX = (width - layoutWidth * scale) / 2;
-        int tallest = categories.stream().mapToInt(CategoryComponent::contentHeight).max().orElse(0);
+        int tallest = categories.stream().mapToInt(CategoryComponent::initialHeight).max().orElse(0);
         int top = Math.max(GAP, (layoutHeight - tallest) / 2);
         for (var category : categories) category.place(margin, stride, top);
         if (topLayer != null) topLayer.finish();
@@ -90,7 +92,7 @@ public final class ClickUI extends Screen {
     public void extractRenderState(@NotNull GuiGraphicsExtractor graphics) {
         int mouseX = (int) localX(graphics.mouseX());
         int mouseY = (int) (graphics.mouseY() / scale);
-        int alpha = alphaAnimation.calculate();
+        alpha = alphaAnimation.calculate();
         graphics.fill(0, 0, width, height, MathUtil.reAlpha(Colors.EXTREME_DARK_THEME, alpha / 3));
         graphics.pose().pushMatrix();
         graphics.pose().translate(offsetX, 0).scale(scale);
@@ -99,7 +101,18 @@ public final class ClickUI extends Screen {
             masks[i] = categories.get(i).prepare(graphics, mouseX, mouseY, layoutWidth, layoutHeight, alpha);
         }
         BlurUtil.blurKawase(graphics, 2, 2, masks);
-        categories.forEach(categoryComponent -> categoryComponent.draw(graphics, mouseX, mouseY));
+        CategoryComponent hovered = null;
+        if (topLayer == null) {
+            for (var category : categories.reversed()) {
+                if (category.contains(mouseX, mouseY)) {
+                    hovered = category;
+                    break;
+                }
+            }
+        }
+        for (var category : categories) {
+            category.draw(graphics, mouseX, category == hovered ? mouseY : -1);
+        }
         if (topLayer != null) {
             topLayer.draw(graphics, mouseX, mouseY);
             if (topLayer.finished()) topLayer = null;
@@ -131,11 +144,20 @@ public final class ClickUI extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (topLayer != null) return true;
+        if (topLayer != null) {
+            topLayer.scroll(scrollY);
+            return true;
+        }
         for (int i = categories.size() - 1; i >= 0; i--) {
             if (categories.get(i).scroll(localX(mouseX), mouseY / scale, scrollY)) return true;
         }
         return false;
+    }
+
+    @Override
+    public boolean keyPressed(@NotNull KeyEvent event) {
+        if (topLayer != null && topLayer.keyPressed(event)) return true;
+        return super.keyPressed(event);
     }
 
     @Override
@@ -152,11 +174,6 @@ public final class ClickUI extends Screen {
         categories.forEach(categoryComponent -> categoryComponent.onMouseReleased(1));
         categories.forEach(categoryComponent -> categoryComponent.onMouseReleased(2));
         super.onClose();
-    }
-
-    @Override
-    public void tick() {
-        categories.forEach(CategoryComponent::tick);
     }
 
     @Override

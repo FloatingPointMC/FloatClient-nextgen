@@ -4,6 +4,8 @@
 layout(location = 0) in vec2 texCoord;
 layout(location = 0) out vec4 fragColor;
 
+#include <floatclient_nextgen:rounded.glsl>
+
 layout(std140) uniform Parameters {
     vec2 rectSize;
     float radius;
@@ -17,19 +19,10 @@ vec4 rgba(uint argb) {
                 argb & 255u, argb >> 24u) / 255.0;
 }
 
-float roundSDF(vec2 p, vec2 b, float r) {
-    return length(max(abs(p) - b, 0.0)) - r;
-}
-
 void main() {
     float gradientFactor = texCoord.y;
     vec4 mixedColor = mix(rgba(topArgb), rgba(bottomArgb), gradientFactor);
-    vec2 rectHalf = rectSize * .5;
-    float currentRadius = radius;
-    vec2 pixelPos = texCoord * rectSize;
-    if (pixelPos.y > yLimit) {
-        currentRadius = 0.0;
-    }
-    float smoothedAlpha = (1.0 - smoothstep(0.0, 1.0, roundSDF(rectHalf - (texCoord * rectSize), rectHalf - currentRadius - 1., currentRadius))) * mixedColor.a;
+    float r = texCoord.y * rectSize.y > yLimit ? 0.0 : radius;
+    float smoothedAlpha = mixedColor.a * roundedCoverage(roundedDistance(texCoord, rectSize, r));
     fragColor = vec4(mixedColor.rgb, smoothedAlpha);
 }

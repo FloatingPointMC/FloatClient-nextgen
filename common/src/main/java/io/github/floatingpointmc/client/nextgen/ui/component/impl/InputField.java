@@ -21,6 +21,7 @@ package io.github.floatingpointmc.client.nextgen.ui.component.impl;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.component.FloatComponent;
+import io.github.floatingpointmc.client.nextgen.ui.component.GlassStyle;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import net.minecraft.client.Minecraft;
@@ -122,8 +123,9 @@ public final class InputField extends EditBox implements FloatComponent {
     public void draw(@NotNull GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
         int right = x + getWidth();
         int bottom = y + getHeight();
-        RenderUtil.glass(graphics, x, y, right, bottom, 12, isFocused() ? 0xC532254C : Colors.INSET);
-        if (isFocused()) RenderUtil.drawRoundedOutline(graphics, x, y, right, bottom, 12, 1, Colors.PINK);
+        RenderUtil.drawRoundedRect(graphics, x, y, right, bottom, GlassStyle.CARD,
+                isFocused() ? 0xC532254C : Colors.INSET);
+        if (isFocused()) RenderUtil.drawRoundedOutline(graphics, x, y, right, bottom, GlassStyle.CARD, 1.25f, Colors.PINK);
 
         int caret = offset(getCursorPosition());
         int available = Math.max(0, getWidth() - 2 * PADDING - 1);
@@ -134,12 +136,12 @@ public final class InputField extends EditBox implements FloatComponent {
         int top = y + (getHeight() - textHeight) / 2;
         graphics.enableScissor(x + PADDING, y, right - PADDING, bottom);
         if (isFocused() && anchor != getCursorPosition()) {
-            int other = offset(anchor);
+            int other = offset(Math.min(anchor, getValue().length()));
             graphics.fill(left + Math.min(caret, other), top, left + Math.max(caret, other), top + textHeight, 0x996E53B6);
         }
         boolean empty = getValue().isEmpty();
         FontRegistry.GEIST.drawString(graphics, empty ? LanguageManager.get(placeholder) : getValue(),
-                SIZE, left, top, empty ? 0xFF9E8AB8 : Colors.EXTREME_LIGHT_THEME);
+                SIZE, left, top, empty ? Colors.CLICK_LABEL : Colors.SECONDARY);
         if (isFocused() && (Util.getMillis() - blinkStart) / 500 % 2 == 0) {
             graphics.fill(left + caret, top, left + caret + 1, top + textHeight, 0xFFFFFFFF);
         }

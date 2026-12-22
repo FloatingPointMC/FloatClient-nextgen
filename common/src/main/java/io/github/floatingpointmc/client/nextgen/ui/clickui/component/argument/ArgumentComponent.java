@@ -27,6 +27,8 @@ import org.jetbrains.annotations.NotNull;
 
 @RequiredArgsConstructor
 public abstract class ArgumentComponent<T extends Argument<?>> {
+    protected static final int WIDTH = 72;
+    protected static final float SIZE = 3.5f;
     protected final @NotNull Module parent;
     protected final @NotNull T argument;
 
@@ -39,6 +41,10 @@ public abstract class ArgumentComponent<T extends Argument<?>> {
     public final boolean isDisplayable() {
         return argument.isDisplayable();
     }
+
+    public void measure() {}
+
+    public void onPointerMove(int localX) {}
 
     protected final String getArgumentName() {
         return LanguageManager.get("module.%s.%s".formatted(parent.getIdentity(), argument.identity));

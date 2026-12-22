@@ -87,6 +87,15 @@ public final class Shader {
 
     public record Row(float width, float bottom) {}
 
+    // Reuse the unit quarter circle across rows, frames and the mask pass.
+    private static final int ARC_SEGMENTS = 10;
+    private static final float[] ARC = new float[ARC_SEGMENTS + 1];
+    static {
+        for (int i = 0; i <= ARC_SEGMENTS; i++) {
+            ARC[i] = (float) Math.sin(i * Math.PI / (2 * ARC_SEGMENTS));
+        }
+    }
+
     public ShaderRenderState drawStepped(GuiGraphicsExtractor graphics, float right, float top, float height,
                                          Row[] rows, float radius, @Nullable ScreenRectangle scissor,
                                          ScreenRectangle bounds, Number... uniforms) {
@@ -106,11 +115,10 @@ public final class Shader {
                 y = straight;
                 if (r <= 0) continue;
                 float width = row.width;
-                for (int j = 1; j <= 10; j++) {
-                    double angle = j * Math.PI / 20;
-                    float inset = r * (1 - (float) Math.cos(angle));
-                    boolean end = j == 10;
-                    float nextY = end ? row.bottom : straight + r * (float) Math.sin(angle);
+                for (int j = 1; j <= ARC_SEGMENTS; j++) {
+                    float inset = r * (1 - ARC[ARC_SEGMENTS - j]);
+                    boolean end = j == ARC_SEGMENTS;
+                    float nextY = end ? row.bottom : straight + r * ARC[j];
                     float nextWidth = row.width - Math.min(drop, inset);
                     glassBand(out, pose, right, top, height, rows[0].width, y, nextY, width, nextWidth);
                     y = nextY;
