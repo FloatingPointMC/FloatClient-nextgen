@@ -25,8 +25,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 
 public final class ModuleList {
-    private static final int TOP = 6, EDGE = 4, PAD = 8, GAP = 5;
+    private static final int TOP = 6, EDGE = 4, PAD = 7, GAP = 4;
     private static final float SIZE = 4.8f;
+    private static final float END_INSET = 2f;
+    private static final float MIN_PAD_Y = 1.5f, PAD_Y = 3f;
+    private static final float REVEAL = .65f;
     private static final DecimalFormat FORMAT = new DecimalFormat("#.####");
     private final ArrayList<Entry> registry = new ArrayList<>();
     private final ArrayList<Entry> active = new ArrayList<>();
@@ -86,14 +89,25 @@ public final class ModuleList {
 
     private void layout(int available, int sidebarHeight) {
         rows = null;
-        float minimum = 0, count = 0;
+        // The outer curves need their own space, outside the text rows.
+        float minimum = 2 * END_INSET, count = 0;
+        float lineHeight = 12;
         for (Entry entry : active) {
-            minimum += entry.minHeight * entry.progress;
-            count += entry.progress;
+            if (!entry.stacked && !entry.title.multiline()) {
+                lineHeight = Math.max(lineHeight, entry.textHeight);
+            }
+        }
+        for (Entry entry : active) {
+            // Expand the slot before fading in its label. On reversal the
+            // label fades out before the same slot begins to collapse.
+            entry.expand = Math.min(1, entry.progress / REVEAL);
+            entry.minHeight = Math.max(lineHeight, entry.textHeight) + 2 * MIN_PAD_Y;
+            minimum += entry.minHeight * entry.expand;
+            count += entry.expand;
         }
         if (count == 0 || available <= 0) return;
-        // Remove up to four units of leading before scaling the right column.
-        float extra = Math.clamp((available - sidebarHeight - minimum) / count, 0f, 4f);
+        // Tighten the vertical padding before scaling the right column.
+        float extra = Math.clamp((available - sidebarHeight - minimum) / count, 0f, 2 * (PAD_Y - MIN_PAD_Y));
         float total = minimum + count * extra;
         scale = Math.min(1, available / (total + sidebarHeight));
         height = total * scale;
@@ -101,16 +115,15 @@ public final class ModuleList {
         alpha = 0;
 
         rows = new Shader.Row[active.size()];
-        float below = active.getLast().width, bottom = total;
+        float below = active.getLast().width, bottom = total - END_INSET;
         for (int i = active.size() - 1; i >= 0; i--) {
             Entry entry = active.get(i);
-            float slot = (entry.minHeight + extra) * entry.progress;
+            float slot = (entry.minHeight + extra) * entry.expand;
             // New steps grow from the next narrower step before text appears.
             below += (entry.width - below) * Math.min(1, entry.progress * 2);
-            rows[i] = new Shader.Row(below * scale, bottom * scale);
+            rows[i] = new Shader.Row(below * scale, i == rows.length - 1 ? height : bottom * scale);
             entry.center = bottom - slot / 2;
-            entry.alpha = Math.round(255 * Math.clamp((slot - entry.textHeight) /
-                    (entry.minHeight + extra - entry.textHeight), 0f, 1f));
+            entry.alpha = Math.round(255 * Math.max(0, (entry.progress - REVEAL) / (1 - REVEAL)));
             alpha = Math.max(alpha, entry.alpha);
             bottom -= slot;
         }
@@ -146,7 +159,7 @@ public final class ModuleList {
         private final Spring presence = new Spring(0);
         private String name, suffix;
         private WrappedText title, value;
-        private float width, textHeight, minHeight, center, progress;
+        private float width, textHeight, minHeight, center, progress, expand;
         private int alpha;
         private boolean visible, stacked;
 
@@ -174,7 +187,6 @@ public final class ModuleList {
                 textHeight = stacked ? textHeight + 1 + value.height() : Math.max(textHeight, value.height());
             }
             width += 2 * PAD;
-            minHeight = Math.max(16, textHeight + 4);
         }
 
         private void draw(GuiGraphicsExtractor graphics) {
