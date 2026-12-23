@@ -73,7 +73,7 @@ public class Step extends Module {
     }
 
     private static int getIndex(double height) {
-        if (height > 0.5001) {
+        if (height > 0.6f) {
             if (height < 0.8751) {
                 return 1;
             } else if (height < 1.0001) {
