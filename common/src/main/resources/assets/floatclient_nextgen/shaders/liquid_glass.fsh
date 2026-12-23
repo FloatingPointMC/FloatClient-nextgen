@@ -24,22 +24,14 @@ void main() {
     float thickness = clamp(radius * 0.86, 1.0, 14.0);
     float bevel = 1.0 - smoothstep(0.0, thickness, -d);
     float proximity = 0.0;
-    float glint = 0.0;
     if (sweep >= 0.0) {
-        // Keep the soft spot local to the pointer. The slower diagonal glint
-        // starts and ends beyond the surface, so there is no wraparound flash.
+        // Keep the soft spot local to the pointer without periodic sweeping glints.
         vec2 delta = (texCoord * size - pointer) / clamp(0.42 * size.x, 22.0, 76.0);
-        float along = dot(texCoord, vec2(0.82, 0.18));
         if ((flags & 2) != 0) {
-            // The two halves of a step share Y but not X. A vertical reflection
-            // keeps their seam invisible as rows change width.
-            along = texCoord.y;
             delta.x = (clamp(pointer.x, 0.0, size.x) - pointer.x) / 36.0;
         }
         proximity = max(0.0, 1.0 - dot(delta, delta));
         proximity *= proximity;
-        float band = along - mix(-0.32, 1.32, sweep);
-        glint = 1.0 - smoothstep(0.0, 0.26, abs(band));
     }
     if ((flags & 1) != 0) {
         // Encode a lens normal relative to blue. Alpha blending fades the
@@ -55,13 +47,13 @@ void main() {
     vec2 normal = gradient * vec2(sign(dFdx(texCoord.x)), sign(dFdy(texCoord.y))) / pixel;
     float light = dot(normal, vec2(-0.48, -0.877));
     float rim = 1.0 - smoothstep(0.62, 2.12, -d / pixel);
-    float spec = 0.16 + 0.51 * pow(min(abs(light), 1.0), 4.0) + 0.12 * light;
-    float reflection = 0.055 * (1.0 - texCoord.y) + 0.023 * proximity;
-    reflection += bevel * bevel * (0.11 + 0.09 * light + 0.14 * proximity + 0.09 * glint);
+    float spec = 0.10 + 0.28 * pow(min(abs(light), 1.0), 4.0) + 0.08 * light;
+    float reflection = 0.035 * (1.0 - texCoord.y) + 0.018 * proximity;
+    reflection += bevel * bevel * (0.06 + 0.05 * light + 0.08 * proximity);
     // A narrow darker band just inside the lit shoulder gives the lens depth.
     float weight = smoothstep(6.0, 18.0, min(size.x, size.y));
     vec3 body = base * (1.0 - 0.48 * weight * bevel * (1.0 - bevel));
-    vec3 color = mix(body, vec3(0.79, 0.73, 1.0), reflection);
-    float edge = mix(0.45, 1.0, weight) * rim * min(0.86, spec + 0.26 * proximity + 0.16 * glint);
-    fragColor = vec4(mix(color, vec3(0.98, 0.96, 1.0), edge), coverage * opacity);
+    vec3 color = mix(body, vec3(0.92, 0.93, 0.98), reflection);
+    float edge = mix(0.35, 0.85, weight) * rim * min(0.46, spec + 0.14 * proximity);
+    fragColor = vec4(mix(color, vec3(1.0), edge), coverage * opacity);
 }

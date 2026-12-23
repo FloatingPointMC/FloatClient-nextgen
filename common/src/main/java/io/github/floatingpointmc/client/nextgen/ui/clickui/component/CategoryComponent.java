@@ -30,18 +30,20 @@ import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import it.unimi.dsi.fastutil.objects.ReferenceArrayList;
 import it.unimi.dsi.fastutil.objects.ReferenceSet;
 import io.github.floatingpointmc.client.nextgen.ui.component.GlassStyle;
+import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 
 public final class CategoryComponent {
-    public static final int WIDTH = 100;
+    public static final int WIDTH = 116;
     private static final int HEADER = 28, FOOTER = 6;
     private final Category category;
     private final Identifier icon;
     private final ReferenceArrayList<ModuleComponent> moduleComponents;
     private int x, y;
-    private int grabX, grabY, bottom, scroll, maxScroll;
+    private int grabX, grabY, bottom, scroll, displayScroll, maxScroll;
+    private Spring scrollSpring = new Spring(0);
     private boolean dragging;
 
     public void place(int left, int stride, int y) {
@@ -50,6 +52,8 @@ public final class CategoryComponent {
         this.y = y;
         dragging = false;
         scroll = 0;
+        displayScroll = 0;
+        scrollSpring = new Spring(0);
     }
 
     public CategoryComponent(Category category) {
@@ -83,6 +87,7 @@ public final class CategoryComponent {
         bottom = y + contentHeight();
         maxScroll = Math.max(0, bottom - height + 4);
         scroll = Math.min(scroll, maxScroll);
+        displayScroll = Math.clamp(Math.round(scrollSpring.approach(scroll)), 0, maxScroll);
         bottom -= maxScroll;
         return RenderUtil.glassMask(graphics, x, y, x + WIDTH, bottom, GlassStyle.CARD, alpha);
     }
@@ -98,7 +103,7 @@ public final class CategoryComponent {
         if (end <= start) return;
         graphics.enableScissor(x + 4, start, x + WIDTH - 4, end);
         try {
-            int currentY = start - scroll;
+            int currentY = start - displayScroll;
             for (var module : moduleComponents) {
                 if (currentY >= end) break;
                 if (currentY + module.height() > start) {
@@ -112,8 +117,8 @@ public final class CategoryComponent {
         if (maxScroll > 0) {
             float track = end - start;
             float thumb = Math.max(6, track * track / (track + maxScroll));
-            float top = start + (track - thumb) * scroll / maxScroll;
-            RenderUtil.drawRoundedRect(graphics, x + 96, top, x + 97.5f, top + thumb, .75f,
+            float top = start + (track - thumb) * displayScroll / maxScroll;
+            RenderUtil.drawRoundedRect(graphics, x + WIDTH - 4, top, x + WIDTH - 2.5f, top + thumb, .75f,
                     MathUtil.reAlpha(Colors.SECONDARY, alpha / 2));
         }
     }
@@ -138,7 +143,7 @@ public final class CategoryComponent {
                 return true;
             }
         } else if (mouseY < bottom - FOOTER) {
-            int currentY = HEADER - scroll;
+            int currentY = HEADER - displayScroll;
             for (ModuleComponent moduleComponent : moduleComponents) {
                 if (moduleComponent.onMouseClicked(x, y + currentY, mouseX, mouseY, mouseButton)) {
                     return true;

@@ -18,6 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
+import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.MoveEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PostMotionEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PreMotionEvent;
@@ -29,8 +30,10 @@ import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec3;
@@ -45,48 +48,28 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(value = LocalPlayer.class, priority = 1001)
+@Mixin(value = LocalPlayer.class, priority = 999)
 public abstract class LocalPlayerMixin extends AbstractClientPlayerMixin {
     @Shadow
     @Final
     protected Minecraft minecraft;
 
     @Shadow
-    protected abstract void sendIsSprintingIfNeeded();
-
-    @Shadow
-    protected abstract boolean isControlledCamera();
-
-    @Shadow
-    private double xLast;
-
-    @Shadow
-    private double yLast;
-
-    @Shadow
-    private double zLast;
-
-    @Shadow
-    private float yRotLast;
-
-    @Shadow
-    private float xRotLast;
-
-    @Shadow
-    private int positionReminder;
-
-    @Shadow
     @Final
     public ClientPacketListener connection;
 
     @Shadow
-    private boolean lastOnGround;
+    public ClientInput input;
 
     @Shadow
-    private boolean lastHorizontalCollision;
+    protected abstract boolean isSprintingPossible(boolean allowedInShallowWater);
 
     @Shadow
-    private boolean autoJumpEnabled;
+    public abstract boolean isSlowDueToUsingItem();
+
+    @Shadow
+    public abstract boolean isMovingSlowly();
+
     @Unique
     private PreMotionEvent floatclient_nextgen$latestPreMotionEvent;
 
@@ -160,9 +143,16 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayerMixin {
         cir.setReturnValue(cir.getReturnValueZ() && (!NoSlow.enabled || NoSlow.shouldSlow()));
     }
 
-    @Inject(method = "canStartSprinting", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "canStartSprinting", at = @At("HEAD"), cancellable = true)
     private void onStartSprinting(CallbackInfoReturnable<Boolean> cir) {
-        cir.setReturnValue(cir.getReturnValueZ() && !SprintUtil.isStoppingSprinting());
+        cir.setReturnValue(FloatClientNextgen.client.getViaVersionAccessor().canStartSprinting(
+                !isSprinting()
+                        && input.hasForwardImpulse()
+                        && isSprintingPossible(getAbilities().flying)
+                        && !isSlowDueToUsingItem()
+                        && (!isFallFlying() || isEyeInFluid(FluidTags.SWIMMABLE))
+                        && (!isMovingSlowly() || isEyeInFluid(FluidTags.SWIMMABLE))
+        ) && !SprintUtil.isStoppingSprinting());
     }
 
     @Redirect(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Input;sprint()Z"))

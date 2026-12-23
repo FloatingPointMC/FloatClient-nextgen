@@ -22,6 +22,7 @@ import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.component.impl.AnimatedButton;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
+import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -29,6 +30,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import org.jetbrains.annotations.NotNull;
 
+import java.awt.Color;
 import java.util.function.Supplier;
 
 public class AccountButton extends AnimatedButton {
@@ -70,6 +72,16 @@ public class AccountButton extends AnimatedButton {
         String name = mc.getUser().getName();
         FontRegistry.GEIST.drawString(graphics, name, 6, left + 30,
                 y + (HEIGHT - FontRegistry.GEIST.height(name, 6)) / 2, Colors.MENU_LABEL);
+    }
+
+    @Override
+    protected void renderBackground(GuiGraphicsExtractor graphics, float x, float y, float width, float height) {
+        emphasis = highlight.approach(hovered ? 1 : focused ? .55f : 0);
+        Color fill = MathUtil.interpolate(NORMAL, NORMAL_HOVER, emphasis);
+        RenderUtil.glass(graphics, x, y, x + width, y + height, radius(), fill.getRGB());
+        if (focused) {
+            RenderUtil.drawRoundedOutline(graphics, x, y, x + width, y + height, radius(), 1.25f, Colors.CLICK_ACTIVE);
+        }
     }
 
     @Override

@@ -27,8 +27,8 @@ import org.jetbrains.annotations.NotNull;
 
 @RequiredArgsConstructor
 public abstract class ArgumentComponent<T extends Argument<?>> {
-    protected static final int WIDTH = 72;
-    protected static final float SIZE = 3.5f;
+    protected static final int WIDTH = 88;
+    protected static final float SIZE = 4f;
     protected final @NotNull Module parent;
     protected final @NotNull T argument;
 

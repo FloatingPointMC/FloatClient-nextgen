@@ -82,7 +82,7 @@ public class Fly extends Module {
                     y = (float) (0.42F * amplifier.getValue());
                 }
                 if (mc.player.input.keyPresses.shift()) {
-                    y -= (float) (-0.42F * amplifier.getValue());
+                    y -= (float) (0.42F * amplifier.getValue());
                 }
                 mc.player.setDeltaMovement(new Vec3(movement.x, y, movement.z));
             }
@@ -118,7 +118,7 @@ public class Fly extends Module {
                     }
                 }
                 if (timer.getValue() && stage > (teleport.getValue() ? 20 : 0)) {
-                    TimerUtil.append(Math.max((teleport.getValue() ? 40.0f : 60.0f) / stage, 1));
+                    TimerUtil.append(Math.max(2 - stage * 0.05f, 1));
                 }
                 mc.player.setDeltaMovement(new Vec3(movement.x, y, movement.z));
                 mc.player.setPos(mc.player.position().add(0, (stage % 2 == 0 ? 3.25e-4 : -3.25e-4), 0));

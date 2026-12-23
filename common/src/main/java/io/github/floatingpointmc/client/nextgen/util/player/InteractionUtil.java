@@ -44,27 +44,27 @@ import java.util.Objects;
 @Log4j2
 @UtilityClass
 public class InteractionUtil {
-    private static final Minecraft mc = Minecraft.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     @Getter
-    private static boolean usingItem;
-    private static boolean lastUsingItem;
-    private static int actualSlot = 0;
+    private boolean usingItem;
+    private boolean lastUsingItem;
+    private int actualSlot = 0;
 
     static {
         StandaloneEventAPI.getApi().register(InteractionUtil.class);
     }
 
-    public static void init() {
+    public void init() {
         log.info("Loaded interaction utilities.");
     }
 
-    public static void requestUsingItem(@NotNull InteractionHand hand) {
+    public void requestUsingItem(@NotNull InteractionHand hand) {
         assert mc.player != null;
         usingItem = true;
         mc.player.startUsingItem(hand);
     }
 
-    public static InteractionResult useItem(@NotNull Rotation rotation, @NotNull InteractionHand hand) {
+    public InteractionResult useItem(@NotNull Rotation rotation, @NotNull InteractionHand hand) {
         assert mc.gameMode != null && mc.level != null && mc.player != null;
         if (mc.gameMode.getPlayerMode() == GameType.SPECTATOR) {
             return InteractionResult.PASS;
@@ -107,14 +107,14 @@ public class InteractionUtil {
     }
 
     @EventHandler
-    public static void onTick(TickEvent e) {
+    public void onTick(TickEvent e) {
         if (mc.player != null) {
             usingItem = mc.options.keyUse.isDown();
         }
     }
 
     @EventHandler(-1)
-    public static void onTicked(PlayerTickedEvent e) {
+    public void onTicked(PlayerTickedEvent e) {
         assert mc.player != null && mc.gameMode != null;
         if (!usingItem) {
             if (lastUsingItem) {
@@ -125,14 +125,14 @@ public class InteractionUtil {
     }
 
     @EventHandler
-    public static void onPacketSend(PacketSendEvent e) {
+    public void onPacketSend(PacketSendEvent e) {
         if (e.packet instanceof ServerboundSetCarriedItemPacket packet) {
             actualSlot = packet.getSlot();
         }
     }
 
     @EventHandler
-    public static void onPacketReceive(PacketReceiveEvent e) {
+    public void onPacketReceive(PacketReceiveEvent e) {
         if (e.packet instanceof ClientboundSetHeldSlotPacket(int slot)) {
             actualSlot = slot;
         }

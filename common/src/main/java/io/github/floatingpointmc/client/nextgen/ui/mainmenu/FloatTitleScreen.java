@@ -44,7 +44,7 @@ public class FloatTitleScreen extends Screen {
     private static final Identifier ICON = Identifier.fromNamespaceAndPath("floatclient_nextgen", "icons/icon.png");
     private static final int PANEL_WIDTH = 160;
     private static final int PANEL_HEIGHT = 143;
-    private static final int PANEL_RADIUS = 20;
+    private static final int PANEL_RADIUS = GlassStyle.PANEL;
     private static final int BUTTON_WIDTH = 140;
     private static final int BUTTON_X = (PANEL_WIDTH - BUTTON_WIDTH) / 2;
     static final float BUTTON_RADIUS = GlassStyle.nested(PANEL_RADIUS, BUTTON_X);
@@ -78,7 +78,7 @@ public class FloatTitleScreen extends Screen {
     @Override
     public void extractRenderState(@NotNull GuiGraphicsExtractor graphics) {
         RenderUtil.drawImage(graphics, BACKGROUND, 0, 0, width, height);
-        graphics.fill(0, 0, width, height, 0x32100822);
+        graphics.fill(0, 0, width, height, 0x420A0A10);
         // Keep the profile, menu and footer in separate bands on compact windows.
         scale = Math.min(1f, Math.min(width / 320f, height / 228f));
         int canvasWidth = Math.round(width / scale), canvasHeight = Math.round(height / scale);
@@ -96,7 +96,7 @@ public class FloatTitleScreen extends Screen {
         RenderUtil.glass(graphics, menuX, top, menuX + PANEL_WIDTH, top + PANEL_HEIGHT, PANEL_RADIUS, Colors.PANEL);
         RenderUtil.drawImage(graphics, ICON, menuX + 13, top + 10, 26, 26);
         FontRegistry.GEIST_BOLD.drawString(graphics, "Float", 7.5f, menuX + 42, top + 6, Colors.MENU_TITLE);
-        FontRegistry.SANS.drawString(graphics, "Nextgen", 3.5f, menuX + 43, top + 25, Colors.MENU_CAPTION);
+        FontRegistry.GEIST.drawString(graphics, "Nextgen", 3.5f, menuX + 43, top + 25, Colors.MENU_CAPTION);
         account.draw(graphics, accountRight, ACCOUNT_Y, mouseX, mouseY);
         singleplayer.draw(graphics, menuX + BUTTON_X, top + PLAY_Y, mouseX, mouseY);
         multiplayer.draw(graphics, menuX + BUTTON_X, top + MULTIPLAYER_Y, mouseX, mouseY);
@@ -104,12 +104,12 @@ public class FloatTitleScreen extends Screen {
         quit.draw(graphics, menuX + QUIT_X, top + ACTION_Y, mouseX, mouseY);
         String version = "%s%s%s  ·  Minecraft %s".formatted(FloatClientNextgen.NAME, FloatClientNextgen.EDITION,
                 FloatClientNextgen.VERSION, SharedConstants.getCurrentVersion().name());
-        float size = Math.min(3f, 3f * (canvasWidth - 32) / FontRegistry.SANS.width(version, 3));
-        FontRegistry.SANS.drawString(graphics, version, size, 16, canvasHeight - 29, Colors.MENU_CAPTION, true);
-        FontRegistry.SANS.drawString(graphics, "© 2026 FloatingPoint-MC", 3, 16, canvasHeight - 19, Colors.MENU_CAPTION, true);
+        float size = Math.min(3f, 3f * (canvasWidth - 32) / FontRegistry.GEIST.width(version, 3));
+        FontRegistry.GEIST.drawString(graphics, version, size, 16, canvasHeight - 29, Colors.MENU_CAPTION, false);
+        FontRegistry.GEIST.drawString(graphics, "© 2026 FloatingPoint-MC", 3, 16, canvasHeight - 19, Colors.MENU_CAPTION, false);
         String credits = Component.translatable("title.credits").getString();
-        FontRegistry.SANS.drawString(graphics, credits, 3, canvasWidth - FontRegistry.SANS.width(credits, 3) - 16,
-                canvasHeight - 19, Colors.MENU_CAPTION, true);
+        FontRegistry.GEIST.drawString(graphics, credits, 3, canvasWidth - FontRegistry.GEIST.width(credits, 3) - 16,
+                canvasHeight - 19, Colors.MENU_CAPTION, false);
         graphics.pose().popMatrix();
     }
 

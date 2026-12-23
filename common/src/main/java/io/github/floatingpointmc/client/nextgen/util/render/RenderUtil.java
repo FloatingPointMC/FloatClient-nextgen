@@ -32,7 +32,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -103,9 +102,7 @@ public class RenderUtil {
                 float dx = graphics.mouseX() - pose.m20(), dy = graphics.mouseY() - pose.m21();
                 pointerX = (dx * pose.m11() - dy * pose.m10()) / det - x;
                 pointerY = (dy * pose.m00() - dx * pose.m01()) / det - y;
-                // Offset neighboring panels so their reflections travel in sequence.
-                long delay = Math.round(9 * (pose.m00() * x + pose.m20()));
-                sweep = Math.floorMod(Util.getMillis() - delay, 16000L) / 16000f;
+                sweep = 0f;
             }
         }
         if (rows != null) {

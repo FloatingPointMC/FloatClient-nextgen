@@ -45,7 +45,7 @@ import java.util.ArrayList;
 public class ModuleComponent {
     private final Module module;
     private final ArrayList<ArgumentComponent<?>> components;
-    private static final int ROW = 20, INSET = 6, PAD = 6;
+    private static final int ROW = 22, INSET = 6, PAD = 6;
     private static final int CONTROL_X = 14, BODY_GAP = 2, FOOTER = 3;
     private final ArrayList<ArgumentComponent<?>> visible = new ArrayList<>();
     private WrappedText title;
@@ -79,7 +79,8 @@ public class ModuleComponent {
     }
 
     public void measure(int localMouseX) {
-        title = WrappedText.of(FontRegistry.GEIST, module.getName(), 4f, components.isEmpty() ? 80 : 69);
+        title = WrappedText.of(FontRegistry.GEIST, module.getName(), 4f,
+                components.isEmpty() ? CategoryComponent.WIDTH - 20 : CategoryComponent.WIDTH - 31);
         header = Math.max(ROW, (int) Math.ceil(title.height()) + 8);
         if (expanded) {
             visible.clear();
@@ -103,10 +104,10 @@ public class ModuleComponent {
         int alpha = ClickUI.alpha;
         float active = enabled.approach(module.isEnabled() ? 1 : 0);
         float center = y + header / 2f;
-        float focus = hover.approach(mouseY >= 0 && MathUtil.isHovered(x + 4, y, x + 96, y + header - 1, mouseX, mouseY) ? 1 : 0);
+        float focus = hover.approach(mouseY >= 0 && MathUtil.isHovered(x + 4, y, x + CategoryComponent.WIDTH - 4, y + header - 1, mouseX, mouseY) ? 1 : 0);
         int nameColor = MathUtil.reAlpha(module.isEnabled() ? Colors.CLICK_ACTIVE : Colors.CLICK_LABEL, alpha);
         if (focus > .01f) {
-            RenderUtil.drawRoundedRect(graphics, x + 5, y + 1, x + 95, y + header - 1, GlassStyle.nested(GlassStyle.CARD, 5),
+            RenderUtil.drawRoundedRect(graphics, x + 5, y + 1, x + CategoryComponent.WIDTH - 5, y + header - 1, GlassStyle.nested(GlassStyle.CARD, 5),
                     MathUtil.reAlpha(Colors.CLICK_HEADING, (int) (alpha * focus * .07f)));
         }
         if (active > .01f) {
@@ -116,7 +117,7 @@ public class ModuleComponent {
         }
         title.draw(graphics, x + 12, center - title.height() / 2, nameColor);
         if (!components.isEmpty()) {
-            RenderUtil.drawChevron(graphics, x + 88, center, angle.approach(expanded ? 90 : -90),
+            RenderUtil.drawChevron(graphics, x + CategoryComponent.WIDTH - 12, center, angle.approach(expanded ? 90 : -90),
                     MathUtil.reAlpha(expanded ? Colors.CLICK_ACTIVE : Colors.CLICK_ICON, alpha));
         }
         int bodyTop = y + header + BODY_GAP;
@@ -142,7 +143,7 @@ public class ModuleComponent {
     }
 
     public boolean onMouseClicked(int x, int y, double mouseX, double mouseY, int mouseButton) {
-        if (mouseY < y || mouseY >= y + height || mouseX < x + 4 || mouseX > x + 96) return false;
+        if (mouseY < y || mouseY >= y + height || mouseX < x + 4 || mouseX > x + CategoryComponent.WIDTH - 4) return false;
         if (mouseY < y + header) {
             if (mouseButton == 1 && module.isToggleable()) {
                 module.setEnabled(!module.isEnabled());

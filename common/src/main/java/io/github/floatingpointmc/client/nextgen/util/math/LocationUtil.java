@@ -26,15 +26,11 @@ import org.jetbrains.annotations.NotNull;
 
 @UtilityClass
 public class LocationUtil {
-    public static @NotNull Vec3 closestVecTo(@NotNull Entity entity, @NotNull Vec3 from) {
+    public @NotNull Vec3 closestVecTo(@NotNull Entity entity, @NotNull Vec3 from) {
         AABB aabb = entity.getBoundingBox();
         double x = Math.clamp(from.x, aabb.minX, aabb.maxX);
         double y = Math.clamp(from.y, aabb.minY, aabb.maxY);
         double z = Math.clamp(from.z, aabb.minZ, aabb.maxZ);
         return new Vec3(x, y, z);
-    }
-
-    public static double closestDistanceTo(@NotNull Entity entity, @NotNull Vec3 from) {
-        return closestVecTo(entity, from).distanceTo(from);
     }
 }

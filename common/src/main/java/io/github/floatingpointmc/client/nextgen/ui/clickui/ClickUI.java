@@ -21,8 +21,8 @@ package io.github.floatingpointmc.client.nextgen.ui.clickui;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.component.CategoryComponent;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.component.TopLayer;
+import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
 import io.github.floatingpointmc.client.nextgen.util.container.Timer;
-import io.github.floatingpointmc.client.nextgen.util.math.FunctionUtil;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.BlurUtil;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationRenderState;
@@ -43,7 +43,7 @@ public final class ClickUI extends Screen {
     private static final Timer mouseStopping;
     public static @Nullable TopLayer topLayer = null;
     public static int alpha;
-    private static @NotNull FunctionUtil<Integer> alphaAnimation = FunctionUtil.done(0);
+    private static Spring entrance = new Spring(0);
 
     private static final int GAP = 12;
     private float scale, offsetX;
@@ -68,7 +68,7 @@ public final class ClickUI extends Screen {
 
     @Override
     protected void init() {
-        alphaAnimation = FunctionUtil.linear(0, 255, 160);
+        entrance = new Spring(0);
         int stride = CategoryComponent.WIDTH + GAP;
         int span = categories.size() * stride - GAP;
         scale = Math.min(1f, width / (float) (span + 2 * GAP));
@@ -92,10 +92,12 @@ public final class ClickUI extends Screen {
     public void extractRenderState(@NotNull GuiGraphicsExtractor graphics) {
         int mouseX = (int) localX(graphics.mouseX());
         int mouseY = (int) (graphics.mouseY() / scale);
-        alpha = alphaAnimation.calculate();
+        float progress = Math.clamp(entrance.approach(1), 0f, 1f);
+        alpha = Math.round(255 * progress);
+        float lift = (1f - progress) * 4f;
         graphics.fill(0, 0, width, height, MathUtil.reAlpha(Colors.EXTREME_DARK_THEME, alpha / 3));
         graphics.pose().pushMatrix();
-        graphics.pose().translate(offsetX, 0).scale(scale);
+        graphics.pose().translate(offsetX, lift).scale(scale);
         var masks = new OperationRenderState[categories.size()];
         for (int i = 0; i < categories.size(); i++) {
             masks[i] = categories.get(i).prepare(graphics, mouseX, mouseY, layoutWidth, layoutHeight, alpha);

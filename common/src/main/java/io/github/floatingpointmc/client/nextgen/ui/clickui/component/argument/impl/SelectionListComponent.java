@@ -119,7 +119,7 @@ public class SelectionListComponent extends ArgumentComponent<SelectionList> {
             offset = Math.round((above ? 3 : -3) * (1 - progress));
             int top = y + offset;
             RenderUtil.glass(graphics, x, top, x + WIDTH, top + viewport + 2 * PAD,
-                    GlassStyle.CONTROL, MathUtil.reAlpha(0x251A39, (int) (alpha * .97f)));
+                    GlassStyle.CONTROL, MathUtil.reAlpha(Colors.POPOVER, (int) (alpha * .97f)));
             if (mouseX != lastX || mouseY != lastY) {
                 int hover = indexAt(mouseX, mouseY);
                 if (hover >= 0) focus = hover;
@@ -150,12 +150,8 @@ public class SelectionListComponent extends ArgumentComponent<SelectionList> {
                 }
                 row.text.draw(graphics, x + 8, rowY + (row.height - row.text.height()) / 2,
                         MathUtil.reAlpha(selected || highlighted ? Colors.CLICK_HEADING : Colors.CLICK_LABEL, alpha));
-                if (highlighted && !selected) {
-                    RenderUtil.drawRoundedOutline(graphics, x + PAD, rowY, x + WIDTH - PAD, rowY + row.height,
-                            GlassStyle.nested(GlassStyle.CONTROL, PAD), 1, MathUtil.reAlpha(Colors.CLICK_ACTIVE, alpha));
-                }
                 if (selected) {
-                    RenderUtil.drawImage(graphics, SELECTED, x + 56, rowY + (row.height - 8) / 2, 8, 8,
+                    RenderUtil.drawImage(graphics, SELECTED, x + WIDTH - 14, rowY + (row.height - 8) / 2, 8, 8,
                             MathUtil.reAlpha(Colors.CLICK_ACTIVE, alpha));
                 }
             }
@@ -227,10 +223,12 @@ public class SelectionListComponent extends ArgumentComponent<SelectionList> {
         if (expanded) layer.position(x, top);
         name.draw(graphics, x, y + (triggerOffset - 2 - name.height()) / 2, MathUtil.reAlpha(Colors.CLICK_LABEL, alpha));
         boolean hover = mouseY >= 0 && MathUtil.isHovered(x, top, x + WIDTH, top + triggerHeight, mouseX, mouseY);
-        RenderUtil.glass(graphics, x, top, x + WIDTH, top + triggerHeight, GlassStyle.CONTROL,
-                MathUtil.reAlpha(expanded ? Colors.MAIN_THEME : 0x48395F, alpha * (expanded || hover ? 4 : 3) / 5));
+        RenderUtil.drawRoundedRect(graphics, x, top, x + WIDTH, top + triggerHeight, GlassStyle.CONTROL,
+                MathUtil.reAlpha(expanded ? Colors.MAIN_THEME : (hover ? Colors.CONTROL_HOVER : Colors.CONTROL), alpha));
+        RenderUtil.drawRoundedOutline(graphics, x, top, x + WIDTH, top + triggerHeight, GlassStyle.CONTROL, 0.75f,
+                MathUtil.reAlpha(0x1AFFFFFF, alpha * 0x1A / 255));
         value.draw(graphics, x + 7, top + (triggerHeight - value.height()) / 2, MathUtil.reAlpha(Colors.CLICK_HEADING, alpha));
-        RenderUtil.drawChevron(graphics, x + 64, top + triggerHeight / 2f, angle.approach(expanded ? 90 : -90),
+        RenderUtil.drawChevron(graphics, x + WIDTH - 8, top + triggerHeight / 2f, angle.approach(expanded ? 90 : -90),
                 MathUtil.reAlpha(expanded ? Colors.CLICK_ACTIVE : Colors.CLICK_ICON, alpha));
     }
 

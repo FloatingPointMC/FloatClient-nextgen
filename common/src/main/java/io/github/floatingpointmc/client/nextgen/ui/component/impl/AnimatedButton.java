@@ -34,17 +34,17 @@ import java.awt.Color;
 
 @RequiredArgsConstructor
 public class AnimatedButton implements FloatComponent {
-    private static final Color ACCENT = new Color(MathUtil.reAlpha(Colors.MAIN_THEME, 220), true);
-    private static final Color ACCENT_HOVER = new Color(MathUtil.reAlpha(Colors.LIGHT_THEME, 245), true);
-    private static final Color NORMAL = new Color(0xA432284B, true);
-    private static final Color NORMAL_HOVER = new Color(0xCE655088, true);
+    protected static final Color ACCENT = new Color(MathUtil.reAlpha(Colors.MAIN_THEME, 225), true);
+    protected static final Color ACCENT_HOVER = new Color(MathUtil.reAlpha(Colors.LIGHT_THEME, 245), true);
+    protected static final Color NORMAL = new Color(Colors.CONTROL, true);
+    protected static final Color NORMAL_HOVER = new Color(Colors.CONTROL_HOVER, true);
     protected final @NotNull String key;
     protected final int width, height;
     protected final boolean accent;
     protected final @NotNull Runnable clickListener;
-    private final Spring highlight = new Spring(0);
+    protected final Spring highlight = new Spring(0);
     protected boolean hovered;
-    private boolean focused;
+    protected boolean focused;
     protected float emphasis;
 
     public void setFocused(boolean focused) {
@@ -56,7 +56,7 @@ public class AnimatedButton implements FloatComponent {
     }
 
     protected float radius() {
-        return GlassStyle.CARD;
+        return GlassStyle.CONTROL;
     }
 
     protected float fitLabel(String text, float size, float available) {
@@ -90,9 +90,12 @@ public class AnimatedButton implements FloatComponent {
     protected void renderBackground(GuiGraphicsExtractor graphics, float x, float y, float width, float height) {
         emphasis = highlight.approach(hovered ? 1 : focused ? .55f : 0);
         Color fill = MathUtil.interpolate(accent ? ACCENT : NORMAL, accent ? ACCENT_HOVER : NORMAL_HOVER, emphasis);
-        RenderUtil.glass(graphics, x, y, x + width, y + height, radius(), fill.getRGB());
+        float r = radius();
+        RenderUtil.drawRoundedRect(graphics, x, y, x + width, y + height, r, fill.getRGB());
         if (focused) {
-            RenderUtil.drawRoundedOutline(graphics, x, y, x + width, y + height, radius(), 1.25f, Colors.PINK);
+            RenderUtil.drawRoundedOutline(graphics, x, y, x + width, y + height, r, 1.25f, Colors.CLICK_ACTIVE);
+        } else {
+            RenderUtil.drawRoundedOutline(graphics, x, y, x + width, y + height, r, 0.75f, accent ? 0x30FFFFFF : 0x1AFFFFFF);
         }
     }
 }

@@ -123,9 +123,9 @@ public final class InputField extends EditBox implements FloatComponent {
     public void draw(@NotNull GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
         int right = x + getWidth();
         int bottom = y + getHeight();
-        RenderUtil.drawRoundedRect(graphics, x, y, right, bottom, GlassStyle.CARD,
-                isFocused() ? 0xC532254C : Colors.INSET);
-        if (isFocused()) RenderUtil.drawRoundedOutline(graphics, x, y, right, bottom, GlassStyle.CARD, 1.25f, Colors.PINK);
+        RenderUtil.drawRoundedRect(graphics, x, y, right, bottom, GlassStyle.CONTROL,
+                isFocused() ? 0xC81C1C26 : Colors.INSET);
+        if (isFocused()) RenderUtil.drawRoundedOutline(graphics, x, y, right, bottom, GlassStyle.CONTROL, 1.25f, Colors.CLICK_ACTIVE);
 
         int caret = offset(getCursorPosition());
         int available = Math.max(0, getWidth() - 2 * PADDING - 1);
@@ -137,7 +137,7 @@ public final class InputField extends EditBox implements FloatComponent {
         graphics.enableScissor(x + PADDING, y, right - PADDING, bottom);
         if (isFocused() && anchor != getCursorPosition()) {
             int other = offset(Math.min(anchor, getValue().length()));
-            graphics.fill(left + Math.min(caret, other), top, left + Math.max(caret, other), top + textHeight, 0x996E53B6);
+            graphics.fill(left + Math.min(caret, other), top, left + Math.max(caret, other), top + textHeight, 0x807452CC);
         }
         boolean empty = getValue().isEmpty();
         FontRegistry.GEIST.drawString(graphics, empty ? LanguageManager.get(placeholder) : getValue(),

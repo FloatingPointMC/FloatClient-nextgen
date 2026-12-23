@@ -50,17 +50,7 @@ public final class FloatClientNextgenFabric implements ModInitializer, IFloat {
         try {
             Class.forName("com.viaversion.viafabricplus.ViaFabricPlus");
             log.info("Found ViaFabricPlus.");
-            accessor = new FullAccessor() {
-                @Override
-                public @NotNull ProtocolVersion getClientVersion() {
-                    return ViaFabricPlus.api().targetVersion();
-                }
-
-                @Override
-                public @NotNull Supplier<@Nullable UserConnection> getUserConnection() {
-                    return () -> ViaFabricPlus.api().userConnection();
-                }
-            };
+            accessor = new FullAccessor(() -> ViaFabricPlus.api().targetVersion(), () -> ViaFabricPlus.api().userConnection());
         } catch (ClassNotFoundException _) {
         }
         FloatClientNextgen.init(this);

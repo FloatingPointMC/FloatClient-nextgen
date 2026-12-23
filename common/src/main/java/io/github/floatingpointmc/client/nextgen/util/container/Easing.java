@@ -16,41 +16,41 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.github.floatingpointmc.client.nextgen.util.math;
+package io.github.floatingpointmc.client.nextgen.util.container;
 
 import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Function;
 
-public final class FunctionUtil<T extends Number> {
+public final class Easing<T extends Number> {
     private final long startTime;
     private final Function<Long, T> function;
     private final long duration;
     private final T target;
 
-    private FunctionUtil(long startTime, long duration, T target, Function<Long, T> function) {
+    private Easing(long startTime, long duration, T target, Function<Long, T> function) {
         this.startTime = startTime;
         this.function = function;
         this.duration = duration;
         this.target = target;
     }
 
-    public static @NotNull FunctionUtil<Integer> linear(int start, int target, long duration) {
+    public static @NotNull Easing<Integer> linear(int start, int target, long duration) {
         long currentTime = System.currentTimeMillis();
         int step = target - start;
-        return new FunctionUtil<>(currentTime, duration, target, elapsedTime -> Math.round(((float) elapsedTime / duration) * step + start));
+        return new Easing<>(currentTime, duration, target, elapsedTime -> Math.round(((float) elapsedTime / duration) * step + start));
     }
 
-    public static @NotNull FunctionUtil<Float> linear(float start, float target, long duration) {
+    public static @NotNull Easing<Float> linear(float start, float target, long duration) {
         long currentTime = System.currentTimeMillis();
         float step = target - start;
-        return new FunctionUtil<>(currentTime, duration, target, elapsedTime -> ((float) elapsedTime / duration) * step + start);
+        return new Easing<>(currentTime, duration, target, elapsedTime -> ((float) elapsedTime / duration) * step + start);
     }
 
-    public static @NotNull FunctionUtil<Float> cubicBezier(float start, float target, int duration, float x1, float y1, float x2, float y2) {
+    public static @NotNull Easing<Float> cubicBezier(float start, float target, int duration, float x1, float y1, float x2, float y2) {
         long currentTime = System.currentTimeMillis();
 
-        return new FunctionUtil<>(currentTime, duration, target, elapsedTime -> {
+        return new Easing<>(currentTime, duration, target, elapsedTime -> {
             float x = (float) elapsedTime / duration;
             if (x >= 1.0f) return target;
             if (x <= 0.0f) return start;
@@ -59,15 +59,15 @@ public final class FunctionUtil<T extends Number> {
         });
     }
 
-    public static @NotNull FunctionUtil<Integer> easeOutQuad(int start, int target, int duration) {
+    public static @NotNull Easing<Integer> easeOutQuad(int start, int target, int duration) {
         long currentTime = System.currentTimeMillis();
-        return new FunctionUtil<>(currentTime, duration, target, elapsedTime -> Math.round((1 - (1 - (float) elapsedTime / duration) * (1 - (float) elapsedTime / duration)) * (target - start) + start));
+        return new Easing<>(currentTime, duration, target, elapsedTime -> Math.round((1 - (1 - (float) elapsedTime / duration) * (1 - (float) elapsedTime / duration)) * (target - start) + start));
     }
 
-    public static @NotNull FunctionUtil<Integer> cubicBezier(int start, int target, int duration, float x1, float y1, float x2, float y2) {
+    public static @NotNull Easing<Integer> cubicBezier(int start, int target, int duration, float x1, float y1, float x2, float y2) {
         long currentTime = System.currentTimeMillis();
 
-        return new FunctionUtil<>(currentTime, duration, target, elapsedTime -> {
+        return new Easing<>(currentTime, duration, target, elapsedTime -> {
             float x = (float) elapsedTime / duration;
             if (x >= 1.0f) return target;
             if (x <= 0.0f) return start;
@@ -76,25 +76,32 @@ public final class FunctionUtil<T extends Number> {
         });
     }
 
-    public static @NotNull FunctionUtil<Integer> done(int value) {
+    public static @NotNull Easing<Integer> done(int value) {
         long currentTime = System.currentTimeMillis();
-        return new FunctionUtil<>(currentTime, 0, value, elapsedTime -> value);
+        return new Easing<>(currentTime, 0, value, elapsedTime -> value);
     }
 
-    public static @NotNull FunctionUtil<Float> done(float value) {
+    public static @NotNull Easing<Float> done(float value) {
         long currentTime = System.currentTimeMillis();
-        return new FunctionUtil<>(currentTime, 0, value, elapsedTime -> value);
+        return new Easing<>(currentTime, 0, value, elapsedTime -> value);
     }
 
     public T calculate() {
-        if (System.currentTimeMillis() - startTime > duration) {
+        long elapsed = System.currentTimeMillis() - startTime;
+        if (duration <= 0 || elapsed >= duration) {
             return target;
         }
-        return function.apply(System.currentTimeMillis() - startTime);
+        return function.apply(elapsed);
+    }
+
+    public boolean isDone() {
+        return duration <= 0 || System.currentTimeMillis() - startTime >= duration;
     }
 
     public static float bezierProgress(float x, float x1, float y1, float x2, float y2) {
-        return calcBezier(getBezierTForX(x, x1, x2), y1, y2);
+        if (x <= 0.0f) return 0.0f;
+        if (x >= 1.0f) return 1.0f;
+        return Math.clamp(calcBezier(getBezierTForX(x, x1, x2), y1, y2), 0.0f, 1.0f);
     }
 
     private static float calcBezier(float t, float p1, float p2) {
@@ -106,17 +113,25 @@ public final class FunctionUtil<T extends Number> {
     private static float getSlope(float t, float p1, float p2) {
         return 3.0f * (1.0f - t) * (1.0f - t) * p1
                 + 6.0f * (1.0f - t) * t * (p2 - p1)
-                + 3.0f * t * t;
+                + 3.0f * t * t * (1.0f - p2);
     }
 
     private static float getBezierTForX(float percentageX, float x1, float x2) {
+        float lo = 0.0f, hi = 1.0f;
         float t = percentageX;
-        for (int i = 0; i < 4; i++) {
-            float currentX = calcBezier(t, x1, x2) - percentageX;
+        for (int i = 0; i < 12; i++) {
+            float err = calcBezier(t, x1, x2) - percentageX;
+            if (Math.abs(err) < 1e-6f) break;
+            if (err < 0.0f) lo = t;
+            else hi = t;
             float slope = getSlope(t, x1, x2);
-            if (slope == 0.0f) break;
-            t -= currentX / slope;
+            float next = slope > 1e-6f ? t - err / slope : Float.NaN;
+            if (Float.isFinite(next) && next > lo && next < hi) {
+                t = next;
+            } else {
+                t = 0.5f * (lo + hi);
+            }
         }
-        return Math.max(0.0f, Math.min(1.0f, t));
+        return Math.clamp(t, 0.0f, 1.0f);
     }
 }

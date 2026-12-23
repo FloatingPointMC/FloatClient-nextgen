@@ -53,19 +53,20 @@ public class CheckBoxComponent extends ArgumentComponent<CheckBox> {
     public void draw(@NotNull GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
         int alpha = ClickUI.alpha;
         boolean on = argument.getValue();
-        float thumb = x + 57 + position.approach(on ? 1 : 0) * 6;
+        int trackX = x + WIDTH - 16;
+        float thumb = trackX + 1 + position.approach(on ? 1 : 0) * 6;
         name.draw(graphics, x, switchY == 0 ? y + 8 - name.height() / 2 : y + 2,
                 MathUtil.reAlpha(on ? Colors.CLICK_HEADING : Colors.CLICK_LABEL, alpha));
         y += switchY;
-        RenderUtil.drawRoundedRect(graphics, x + 56, y + 3, x + 72, y + 13, GlassStyle.SMALL,
-                MathUtil.reAlpha(on ? Colors.LIGHT_THEME : 0x514961, alpha));
-        RenderUtil.glass(graphics, thumb, y + 4, thumb + 8, y + 12, GlassStyle.nested(GlassStyle.SMALL, 1),
-                MathUtil.reAlpha(Colors.CLICK_HEADING, alpha));
+        RenderUtil.drawRoundedRect(graphics, trackX, y + 3, trackX + 16, y + 13, GlassStyle.SMALL,
+                MathUtil.reAlpha(on ? Colors.LIGHT_THEME : Colors.CONTROL_OFF, alpha));
+        RenderUtil.drawRoundedRect(graphics, thumb, y + 4, thumb + 8, y + 12, GlassStyle.nested(GlassStyle.SMALL, 1),
+                MathUtil.reAlpha(Colors.PRIMARY, alpha));
     }
 
     @Override
     public void onMouseClicked(int x, int y, double mouseX, double mouseY) {
-        if (MathUtil.isHovered(x, y, x + 72, y + getHeight(), mouseX, mouseY)) argument.setValue(!argument.getValue());
+        if (MathUtil.isHovered(x, y, x + WIDTH, y + getHeight(), mouseX, mouseY)) argument.setValue(!argument.getValue());
     }
 
     @Override

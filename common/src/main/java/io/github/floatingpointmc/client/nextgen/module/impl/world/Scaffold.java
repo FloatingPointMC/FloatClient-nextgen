@@ -20,6 +20,7 @@ package io.github.floatingpointmc.client.nextgen.module.impl.world;
 
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyboardInputEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
@@ -104,6 +105,11 @@ public class Scaffold extends Module {
     }
 
     @EventHandler
+    public void onTick(TickEvent e) {
+        if (mc.options.keyShift.isDown() && down.getValue() && slow.getValue()) SprintUtil.requestStopSprinting();
+    }
+
+    @EventHandler
     public void onEntityTicked(PlayerTickedEvent e) {
         if (mc.player == null || mc.level == null) return;
         if (keepRotation.getValue() && targetRotation != null) {
@@ -150,7 +156,6 @@ public class Scaffold extends Module {
         }
         BlockPos under = mc.player.blockPosition().below();
         if (shouldDown) {
-            if (slow.getValue()) SprintUtil.requestStopSprinting();
             if (mc.player.onGround()) under = under.below();
         }
         if (!BlockUtil.isBlockReplaceable(under)) {
