@@ -18,6 +18,9 @@
 
 package io.github.floatingpointmc.client.nextgen.util.world;
 
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ObjectSet;
+import it.unimi.dsi.fastutil.objects.ObjectSets;
 import lombok.experimental.UtilityClass;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -30,16 +33,15 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @UtilityClass
 public class BlockUtil {
     private final Minecraft mc = Minecraft.getInstance();
-    public final List<Block> PROHIBITED = createProhibitedBlocks();
+    public final ObjectSet<Block> PROHIBITED;
 
-    private List<Block> createProhibitedBlocks() {
-        List<Block> blocks = new ArrayList<>(List.of(
+    static  {
+        ObjectSet<Block> blocks = new ObjectOpenHashSet<>(List.of(
                 Blocks.AIR, Blocks.CRAFTING_TABLE, Blocks.ENCHANTING_TABLE, Blocks.CARTOGRAPHY_TABLE,
                 Blocks.SMITHING_TABLE, Blocks.STONECUTTER, Blocks.GRINDSTONE, Blocks.LOOM, Blocks.ANVIL,
                 Blocks.CHIPPED_ANVIL, Blocks.DAMAGED_ANVIL, Blocks.BREWING_STAND, Blocks.FURNACE,
@@ -61,7 +63,9 @@ public class BlockUtil {
                 Blocks.COMMAND_BLOCK, Blocks.REPEATING_COMMAND_BLOCK, Blocks.CHAIN_COMMAND_BLOCK,
                 Blocks.STRUCTURE_BLOCK, Blocks.JIGSAW, Blocks.LIGHT, Blocks.TEST_BLOCK, Blocks.TEST_INSTANCE_BLOCK,
 
-                Blocks.PLAYER_HEAD, Blocks.PLAYER_WALL_HEAD, Blocks.TORCH, Blocks.REDSTONE_TORCH, Blocks.WALL_TORCH, Blocks.REDSTONE_WALL_TORCH
+                Blocks.PLAYER_HEAD, Blocks.PLAYER_WALL_HEAD, Blocks.TORCH, Blocks.REDSTONE_TORCH, Blocks.WALL_TORCH, Blocks.REDSTONE_WALL_TORCH,
+
+                Blocks.WHEAT, Blocks.CARROTS, Blocks.POTATOES
         ));
         blocks.addAll(Blocks.BED.asList());
         blocks.addAll(Blocks.DYED_SHULKER_BOX.asList());
@@ -78,7 +82,7 @@ public class BlockUtil {
                 if (Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace())) blocks.add(block);
             }
         }
-        return List.copyOf(blocks);
+        PROHIBITED = ObjectSets.unmodifiable(blocks);
     }
 
     public @NotNull BlockState getBlockState(@NotNull BlockPos pos) {

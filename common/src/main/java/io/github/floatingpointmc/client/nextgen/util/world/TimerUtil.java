@@ -30,8 +30,8 @@ import net.minecraft.client.Minecraft;
 @UtilityClass
 public class TimerUtil {
     @Getter
-    private static float msPerTick;
-    private static float timerSpeed;
+    private float msPerTick;
+    private float timerSpeed;
 
     static {
         msPerTick = 50;
@@ -39,17 +39,17 @@ public class TimerUtil {
         StandaloneEventAPI.getApi().register(TimerUtil.class);
     }
 
-    public static void init() {
+    public void init() {
         log.info("Loaded timer utilities.");
     }
 
-    public static void append(float speed) {
+    public void append(float speed) {
         timerSpeed *= speed;
         msPerTick = 50 / timerSpeed;
     }
 
     @EventHandler
-    public static void onTick(TickEvent event) {
+    public void onTick(TickEvent event) {
         msPerTick = Minecraft.getInstance().getTickTargetMillis(20);
         timerSpeed = 50 / msPerTick;
     }

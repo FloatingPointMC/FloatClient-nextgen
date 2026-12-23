@@ -50,7 +50,7 @@ public final class Font {
     /** Creates a deferred operation for use as a Blur/Bloom capture input. */
     public TextRenderState text(GuiGraphicsExtractor graphics, String text, float size,
                                 float x, float y, int color, boolean shadow) {
-        return new TextRenderState(graphics, GuiTextLayout.measure(text, face, toLayoutSize(size)),
+        return new TextRenderState(graphics, layout(text, size),
                 x, y, color, shadow);
     }
 
@@ -58,12 +58,16 @@ public final class Font {
         return GuiTextLayout.measure(text, face, toLayoutSize(size));
     }
 
+    GuiTextLayout layout(String text, float size) {
+        return GuiTextLayout.measure(text, face, toLayoutSize(size));
+    }
+
     public float width(String text, float size) {
-        return GuiTextLayout.measure(text, face, toLayoutSize(size)).width();
+        return layout(text, size).width();
     }
 
     public float height(String text, float size) {
-        return GuiTextLayout.measure(text, face, toLayoutSize(size)).height();
+        return layout(text, size).height();
     }
 
     private static float toLayoutSize(float size) {

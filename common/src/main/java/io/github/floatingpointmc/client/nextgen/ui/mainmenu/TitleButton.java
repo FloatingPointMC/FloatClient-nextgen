@@ -21,30 +21,47 @@ package io.github.floatingpointmc.client.nextgen.ui.mainmenu;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.component.impl.AnimatedButton;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
-import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
-
-import java.awt.*;
+import org.jetbrains.annotations.Nullable;
 
 public class TitleButton extends AnimatedButton {
-    private final Identifier icon;
+    private final @Nullable Identifier icon;
 
-    public TitleButton(String key, int width, int height, @NotNull Color unhoveredFill, @NotNull Color unhoveredBorder, @NotNull Color hoveredFill, @NotNull Color hoveredBorder, @NotNull Runnable clickListener, @NotNull Identifier icon) {
-        super(key, width, height, unhoveredFill, unhoveredBorder, hoveredFill, hoveredBorder, clickListener);
+    public TitleButton(String key, @NotNull Runnable clickListener) {
+        this(key, 66, 23, false, clickListener, null);
+    }
+
+    public TitleButton(String key, int width, int height, boolean accent, @NotNull Runnable clickListener, @Nullable Identifier icon) {
+        super(key, width, height, accent, clickListener);
         this.icon = icon;
+    }
+
+    @Override
+    protected float radius() {
+        return FloatTitleScreen.BUTTON_RADIUS;
     }
 
     @Override
     public void draw(@NotNull GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
         renderHovered(x, y, mouseX, mouseY);
         renderBackground(graphics, x, y, width, height);
-        RenderUtil.drawRoundedRect(graphics, x + 6.5f, y + 6.5f, x + height - 6.5f, y + height - 6.5f, 3, MathUtil.reAlpha(Colors.DARK_THEME, 89));
-        RenderUtil.drawRoundedOutline(graphics, x + 6, y + 6, height - 6, y + height - 6, 3, 0.5f, MathUtil.reAlpha(Colors.LIGHT_THEME, 189));
-        RenderUtil.drawImage(graphics, icon, x + 10, y + 10, height - 20, height - 20);
-        FontRegistry.GEIST.drawString(graphics, Component.translatable(key).getString(), 6, x + 28, y + 6, Colors.EXTREME_LIGHT_THEME, true);
+        String label = Component.translatable(key).getString();
+        if (icon == null) {
+            float size = fitLabel(label, 4.5f, width - 13);
+            FontRegistry.GEIST.drawString(graphics, label, size,
+                    x + (width - FontRegistry.GEIST.width(label, size)) / 2,
+                    y + (height - FontRegistry.GEIST.height(label, size)) / 2, Colors.MENU_LABEL, false);
+            return;
+        }
+        float size = fitLabel(label, 5, width - 48);
+        RenderUtil.drawImage(graphics, icon, x + 10, y + (height - 10) / 2, 10, 10);
+        RenderUtil.drawChevron(graphics, x + width - 13 + 1.5f * emphasis, y + height / 2f, 180, Colors.SECONDARY);
+        FontRegistry.GEIST.drawString(graphics, label, size, x + 26,
+                y + (height - FontRegistry.GEIST.height(label, size)) / 2,
+                accent ? Colors.MENU_ACCENT_LABEL : Colors.MENU_LABEL, false);
     }
 }

@@ -409,7 +409,9 @@ public class InventoryUtil {
     }
 
     public boolean isInvalidBlock(ItemStack stack) {
-        return stack.isEmpty() || !(stack.getItem() instanceof BlockItem block) || BlockUtil.PROHIBITED.contains(block.getBlock());
+        return stack.isEmpty()
+                || !(stack.getItem() instanceof BlockItem block)
+                || BlockUtil.PROHIBITED.contains(block.getBlock());
     }
 
     public boolean isInvalidFood(ItemStack stack) {
@@ -438,7 +440,7 @@ public class InventoryUtil {
         return -1; // Never achieve
     }
 
-    public static void click(int containerId, int slot, int button, @NotNull ContainerInput containerInput) {
+    public void click(int containerId, int slot, int button, @NotNull ContainerInput containerInput) {
         assert mc.gameMode != null && mc.player != null;
         if (slot < 9) slot += 36;
         else if (slot == 40) slot = 45; // Offhand in the player inventory menu

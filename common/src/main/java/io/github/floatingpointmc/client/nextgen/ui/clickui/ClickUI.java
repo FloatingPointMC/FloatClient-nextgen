@@ -21,13 +21,14 @@ package io.github.floatingpointmc.client.nextgen.ui.clickui;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.component.CategoryComponent;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.component.TopLayer;
+import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
 import io.github.floatingpointmc.client.nextgen.util.container.Timer;
-import io.github.floatingpointmc.client.nextgen.util.math.FunctionUtil;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.BlurUtil;
-import net.minecraft.client.Minecraft;
+import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationRenderState;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
@@ -41,14 +42,17 @@ public final class ClickUI extends Screen {
     private static final List<CategoryComponent> categories;
     private static final Timer mouseStopping;
     public static @Nullable TopLayer topLayer = null;
-    public static @NotNull FunctionUtil<Integer> alphaAnimation = FunctionUtil.done(0);
+    public static int alpha;
+    private static Spring entrance = new Spring(0);
+
+    private static final int GAP = 12;
+    private float scale, offsetX;
+    private int layoutWidth, layoutHeight;
 
     static {
-        int x = 50, y = 50;
         categories = new ArrayList<>();
         for (Category category : Category.values()) {
-            categories.add(new CategoryComponent(category, x, y));
-            x += 140;
+            categories.add(new CategoryComponent(category));
         }
         mouseStopping = new Timer();
         INSTANCE = new ClickUI();
@@ -64,35 +68,98 @@ public final class ClickUI extends Screen {
 
     @Override
     protected void init() {
-        alphaAnimation = FunctionUtil.linear(0, 255, 100);
+        entrance = new Spring(0);
+        int stride = CategoryComponent.WIDTH + GAP;
+        int span = categories.size() * stride - GAP;
+        scale = Math.min(1f, width / (float) (span + 2 * GAP));
+        int margin = (int) Math.floor((width / scale - span) / 2);
+        layoutWidth = span + 2 * margin;
+        layoutHeight = Math.round(height / scale);
+        // Keep fractional pixels outside the layout so both margins are identical.
+        offsetX = (width - layoutWidth * scale) / 2;
+        int tallest = categories.stream().mapToInt(CategoryComponent::initialHeight).max().orElse(0);
+        int top = Math.max(GAP, (layoutHeight - tallest) / 2);
+        for (var category : categories) category.place(margin, stride, top);
+        if (topLayer != null) topLayer.finish();
+        topLayer = null;
+    }
+
+    private double localX(double screenX) {
+        return (screenX - offsetX) / scale;
     }
 
     @Override
     public void extractRenderState(@NotNull GuiGraphicsExtractor graphics) {
-        int mouseX = (int) minecraft.mouseHandler.getScaledXPos(minecraft.getWindow());
-        int mouseY = (int) minecraft.mouseHandler.getScaledYPos(minecraft.getWindow());
-        int background = MathUtil.reAlpha(0xFF100F16, (int) (alphaAnimation.calculate() * 0.52f));
-        BlurUtil.blurAll(graphics, 2);
-        graphics.fill(0, 0, width, height, background);
-        categories.forEach(categoryComponent -> categoryComponent.draw(graphics, mouseX, mouseY));
+        int mouseX = (int) localX(graphics.mouseX());
+        int mouseY = (int) (graphics.mouseY() / scale);
+        float progress = Math.clamp(entrance.approach(1), 0f, 1f);
+        alpha = Math.round(255 * progress);
+        float lift = (1f - progress) * 4f;
+        graphics.fill(0, 0, width, height, MathUtil.reAlpha(Colors.EXTREME_DARK_THEME, alpha / 3));
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(offsetX, lift).scale(scale);
+        var masks = new OperationRenderState[categories.size()];
+        for (int i = 0; i < categories.size(); i++) {
+            masks[i] = categories.get(i).prepare(graphics, mouseX, mouseY, layoutWidth, layoutHeight, alpha);
+        }
+        BlurUtil.blurKawase(graphics, 2, 2, masks);
+        CategoryComponent hovered = null;
+        if (topLayer == null) {
+            for (var category : categories.reversed()) {
+                if (category.contains(mouseX, mouseY)) {
+                    hovered = category;
+                    break;
+                }
+            }
+        }
+        for (var category : categories) {
+            category.draw(graphics, mouseX, category == hovered ? mouseY : -1);
+        }
         if (topLayer != null) {
             topLayer.draw(graphics, mouseX, mouseY);
             if (topLayer.finished()) topLayer = null;
         }
+        graphics.pose().popMatrix();
     }
 
-    // who the fuck is using double here while using int when rendering???
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent event, boolean doubleClick) {
-        double mouseX = event.x(), mouseY = event.y();
+        double mouseX = localX(event.x()), mouseY = event.y() / scale;
         int mouseButton = event.button();
         if (topLayer != null && topLayer.onMouseClicked(mouseX, mouseY, mouseButton)) {
             return true;
         }
-        for (CategoryComponent categoryComponent : categories) {
-            if (categoryComponent.onMouseClicked(mouseX, mouseY, mouseButton)) return true;
+        for (int i = categories.size() - 1; i >= 0; i--) {
+            CategoryComponent category = categories.get(i);
+            if (category.onMouseClicked(mouseX, mouseY, mouseButton)) {
+                categories.remove(i);
+                categories.add(category);
+                return true;
+            }
         }
         return true;
+    }
+
+    public static int viewportHeight() {
+        return INSTANCE.layoutHeight;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (topLayer != null) {
+            topLayer.scroll(scrollY);
+            return true;
+        }
+        for (int i = categories.size() - 1; i >= 0; i--) {
+            if (categories.get(i).scroll(localX(mouseX), mouseY / scale, scrollY)) return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean keyPressed(@NotNull KeyEvent event) {
+        if (topLayer != null && topLayer.keyPressed(event)) return true;
+        return super.keyPressed(event);
     }
 
     @Override
@@ -104,14 +171,11 @@ public final class ClickUI extends Screen {
 
     @Override
     public void onClose() {
+        if (topLayer != null) topLayer.finish();
+        topLayer = null;
         categories.forEach(categoryComponent -> categoryComponent.onMouseReleased(1));
         categories.forEach(categoryComponent -> categoryComponent.onMouseReleased(2));
         super.onClose();
-    }
-
-    @Override
-    public void tick() {
-        categories.forEach(CategoryComponent::tick);
     }
 
     @Override

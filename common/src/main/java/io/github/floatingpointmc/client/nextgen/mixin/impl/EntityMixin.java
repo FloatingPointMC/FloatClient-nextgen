@@ -18,31 +18,28 @@
 
 package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
-import com.llamalad7.mixinextras.sugar.Local;
+import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.MoveRelativeEvent;
-import io.github.floatingpointmc.client.nextgen.event.impl.player.StepEvent;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import net.minecraft.client.Minecraft;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.List;
-
-@Mixin(Entity.class)
+@Mixin(value = Entity.class, priority = 999)
 public abstract class EntityMixin {
     @Shadow
     public boolean horizontalCollision;
-    // private double lastDistanceToGround;
 
     @Shadow
     public abstract double getZ();
@@ -67,7 +64,6 @@ public abstract class EntityMixin {
 
     @Shadow
     public void move(MoverType moverType, Vec3 delta) {
-
     }
 
     @Shadow
@@ -83,24 +79,10 @@ public abstract class EntityMixin {
     public abstract float maxUpStep();
 
     @Shadow
-    public static Vec3 collideBoundingBox(Entity source, Vec3 movement, AABB boundingBox, Level level, List<VoxelShape> entityColliders) {
-        throw new UnsupportedOperationException("Implemented via mixin");
-    }
+    public abstract boolean isSprinting();
 
     @Shadow
-    private static List<VoxelShape> collectCollidersIgnoringWorldBorder(@Nullable Entity source, Level level, List<VoxelShape> entityColliders, AABB boundingBox) {
-        throw new UnsupportedOperationException("Implemented via mixin");
-    }
-
-    @Shadow
-    private static float[] collectCandidateStepUpHeights(AABB boundingBox, List<VoxelShape> colliders, float maxStepHeight, float stepHeightToSkip) {
-        throw new UnsupportedOperationException("Implemented via mixin");
-    }
-
-    @Shadow
-    private static Vec3 collideWithShapes(Vec3 movement, AABB boundingBox, List<VoxelShape> shapes) {
-        throw new UnsupportedOperationException("Implemented via mixin");
-    }
+    public abstract boolean isEyeInFluid(TagKey<Fluid> type);
 
     @ModifyArg(method = "moveRelative", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getInputVector(Lnet/minecraft/world/phys/Vec3;FF)Lnet/minecraft/world/phys/Vec3;"), index = 2)
     private float changeYaw(float yRot) {
@@ -110,18 +92,11 @@ public abstract class EntityMixin {
         return moveRelativeEvent.yaw;
     }
 
-    @Redirect(method = "collide", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;horizontalDistanceSqr()D", ordinal = 0))
-    private double onStep(Vec3 stepFromGround, @Local(name = "movementStep") Vec3 movementStep, @Local(name = "aabb") AABB aabb, @Local(name = "groundedAABB") AABB groundedAABB) {
-        double sqr = stepFromGround.horizontalDistanceSqr();
-        if (sqr >= movementStep.horizontalDistanceSqr()) return sqr;
-        double distanceToGround = aabb.minY - groundedAABB.minY;
-
-        StepEvent stepEvent = new StepEvent(distanceToGround);
-        StandaloneEventAPI.getApi().call(stepEvent);
-
-        if (stepEvent.canceled) {
-            return -1;
+    @Inject(method = "collide", at = @At("HEAD"), cancellable = true)
+    private void onStep(Vec3 movement, CallbackInfoReturnable<Vec3> cir) {
+        Vec3 result = FloatClientNextgen.client.getViaVersionAccessor().patchStep((Entity) (Object) this, movement);
+        if (result != null) {
+            cir.setReturnValue(result);
         }
-        return sqr;
     }
 }

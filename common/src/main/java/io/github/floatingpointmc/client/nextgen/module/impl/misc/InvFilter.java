@@ -81,9 +81,13 @@ public class InvFilter extends Module {
         };
     }
 
+    public static int getMaxBlocks() {
+        return maxBlocks.getValue().intValue();
+    }
+
     public static int remainingBlocks(int slotsToCount) {
         assert mc.player != null;
-        int remaining = maxBlocks.getValue().intValue();
+        int remaining = getMaxBlocks();
         ItemStack offhand = mc.player.getOffhandItem();
         if (!InventoryUtil.isInvalidBlock(offhand)) remaining -= offhand.getCount();
         for (int i = 0; i < slotsToCount; i++) {
@@ -117,6 +121,9 @@ public class InvFilter extends Module {
                 if (mc.player.getInventory().getItem(i).is(Items.FISHING_ROD)) return false;
             }
             return true;
+        }
+        if (stack.is(Items.ENCHANTED_BOOK)) {
+            if (stack.getDisplayName().getString().equals("[Recipe Book (Right Click)]")) return true;
         }
         if (!InventoryUtil.isInvalidFood(stack)) return keepFood(stack);
         if (InventoryUtil.isSword(stack)) return keepSword.getValue()

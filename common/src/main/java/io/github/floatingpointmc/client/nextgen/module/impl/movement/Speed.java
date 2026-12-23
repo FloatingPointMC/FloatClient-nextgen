@@ -98,7 +98,7 @@ public class Speed extends Module {
                 }
                 case "watchdog" -> {
                     stage++;
-                    if (mc.level.getCollisions(mc.player, mc.player.getBoundingBox().move(0, -0.001, 0)).iterator().hasNext()) {
+                    if (PlayerUtil.touchGround(1e-2)) {
                         currentY = mc.player.getY();
                         if (lastY > currentY) {
                             slowHop = true;
@@ -107,13 +107,12 @@ public class Speed extends Module {
                             if (mc.player.hurtTime == 0) return;
                         }
                         stage = 0;
-                        slow = mc.player.horizontalCollision;
                         movement = new Vec3(movement.x, PlayerUtil.getJumpPower(slow ? 1 : 0.969047), movement.z);
                         mc.player.setDeltaMovement(movement);
                         lastSlowHop = slowHop;
                         slowHop = false;
-                    }
-                    if (mc.player.horizontalCollision) {
+                        slow = mc.player.horizontalCollision;
+                    } else if (mc.player.horizontalCollision) {
                         slow = true;
                     }
                     if (mc.player.hurtTime > 0) slow = false;
@@ -126,7 +125,7 @@ public class Speed extends Module {
                     }
                 }
                 case "custom" -> {
-                    if (mode.isCurrent("custom") && mc.player.onGround()) {
+                    if (mode.isCurrent("custom") && PlayerUtil.touchGround(1e-4)) {
                         double jumpFactor = PlayerUtil.getJumpPower(verticalAmplifier.getValue());
                         if (mc.player.horizontalCollision)
                             jumpFactor = Math.max(PlayerUtil.getJumpPower(1), jumpFactor);
@@ -182,7 +181,7 @@ public class Speed extends Module {
                     switch (stage) {
                         case 0 -> {
                             moveSpeed = PlayerUtil.getBaseMovementSpeed();
-                            if (lastY == currentY) {
+                            if (lastY <= currentY) {
                                 moveSpeed *= 2.2565;
                             }
                             lastY = currentY;
@@ -191,15 +190,13 @@ public class Speed extends Module {
                         case 2 -> moveSpeed = PlayerUtil.getBaseMovementSpeed() * 1.435;
                         default -> moveSpeed -= 0.002192;
                     }
-                    if (lastSlowHop) moveSpeed *= 0.91;
+                    // if (lastSlowHop) moveSpeed *= 0.91;
                     moveSpeed = Math.max(moveSpeed, PlayerUtil.getBaseMovementSpeed());
                     if (slow) {
-                        moveSpeed = PlayerUtil.getBaseMovementSpeed();
+                        moveSpeed = 0.2;
                         SprintUtil.requestStopSprinting();
                     }
-                    if (stage == 0 || !mc.player.onGround()) {
-                        e.setSpeed(moveSpeed);
-                    }
+                    if (stage >= 0) e.setSpeed(moveSpeed);
                 }
                 case "onground", "custom" -> e.setSpeed(PlayerUtil.getBaseMovementSpeed() * amplifier.getValue());
             }

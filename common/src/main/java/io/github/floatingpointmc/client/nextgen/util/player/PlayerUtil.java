@@ -87,6 +87,11 @@ public class PlayerUtil {
         return base;
     }
 
+    public boolean touchGround(double offset) {
+        assert mc.level != null && mc.player != null;
+        return mc.level.getCollisions(mc.player, mc.player.getBoundingBox().move(0, -offset, 0)).iterator().hasNext();
+    }
+
     @EventHandler(-2)
     public void onPre(PreMotionEvent e) {
         assert mc.player != null;

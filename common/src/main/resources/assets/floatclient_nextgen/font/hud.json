@@ -1,0 +1,15 @@
+{
+  "providers": [
+    {
+      "type": "ttf",
+      "file": "floatclient_nextgen:geist-bold.ttf",
+      "size": 9,
+      "oversample": 2,
+      "shift": [0, 0]
+    },
+    {
+      "type": "reference",
+      "id": "minecraft:default"
+    }
+  ]
+}

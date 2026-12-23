@@ -190,8 +190,8 @@ public class ModuleRegistry {
                                         if (sliderArray.size() == 2 && sliderArray.get(0).isJsonPrimitive() && sliderArray.get(1).isJsonPrimitive()) {
                                             JsonPrimitive left = sliderArray.get(0).getAsJsonPrimitive(), right = sliderArray.get(1).getAsJsonPrimitive();
                                             if (left.isNumber() && right.isNumber()) {
-                                                rangeSlider.setMinValue(left.getAsDouble());
-                                                rangeSlider.setMaxValue(right.getAsDouble());
+                                                double l = left.getAsDouble(), r = right.getAsDouble();
+                                                if (r - l >= -1e-4) rangeSlider.setValues(l, r);
                                             }
                                         }
                                     }

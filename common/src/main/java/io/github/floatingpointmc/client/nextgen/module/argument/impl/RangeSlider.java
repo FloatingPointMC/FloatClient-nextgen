@@ -61,4 +61,9 @@ public class RangeSlider extends Argument<Double> {
     public void setValue(@NonNull Double value) {
         throw new UnsupportedOperationException("Use setMinValue and setMaxValue instead.");
     }
+
+    public void setValues(double min, double max) {
+        minValue = min;
+        maxValue = max;
+    }
 }

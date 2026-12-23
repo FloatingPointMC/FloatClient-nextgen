@@ -24,16 +24,16 @@ import java.awt.*;
 
 @UtilityClass
 public class MathUtil {
-    public static double random(double min, double max) {
+    public double random(double min, double max) {
         if (max < min) return random(max, min);
         return min + (Math.random() * (max - min));
     }
 
-    public static int interpolate(final int oldValue, final int newValue, final float interpolationValue) {
+    public int interpolate(final int oldValue, final int newValue, final float interpolationValue) {
         return (int) (oldValue + (newValue - oldValue) * interpolationValue);
     }
 
-    public static Color interpolate(final Color oldValue, final Color newValue, final float interpolationValue) {
+    public Color interpolate(final Color oldValue, final Color newValue, final float interpolationValue) {
         int oldR = oldValue.getRed();
         int oldG = oldValue.getGreen();
         int oldB = oldValue.getBlue();
@@ -45,24 +45,15 @@ public class MathUtil {
         return new Color(interpolate(oldR, newR, interpolationValue), interpolate(oldG, newG, interpolationValue), interpolate(oldB, newB, interpolationValue), interpolate(oldA, newA, interpolationValue));
     }
 
-    public static int reAlpha(int color, int alpha) {
+    public int reAlpha(int color, int alpha) {
         return (0x00FFFFFF & color) | ((alpha & 0xFF) << 24);
     }
 
-    public static int reBlue(int color, int blue) {
-        return (0xFFFFFF00 & color) | ((blue & 0xFF));
-    }
-
-    public static int rainbow(int delay, float percent) {
-        double rainbow = Math.ceil((double) (System.currentTimeMillis() + (long) delay) / percent);
-        return Color.getHSBColor((float) (rainbow % 360.0 / 360.0), 0.5f, 1.0f).getRGB();
-    }
-
-    public static boolean isHovered(double x, double y, double x1, double y1, double mouseX, double mouseY) {
+    public boolean isHovered(double x, double y, double x1, double y1, double mouseX, double mouseY) {
         return (x <= mouseX && mouseX <= x1 && y <= mouseY && mouseY <= y1);
     }
 
-    public static int impulse(boolean positive, boolean negative) {
+    public int impulse(boolean positive, boolean negative) {
         if (positive == negative) return 0;
         return positive ? 1 : -1;
     }

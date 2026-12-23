@@ -20,6 +20,7 @@ package io.github.floatingpointmc.client.nextgen.module.impl.world;
 
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyboardInputEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
@@ -80,6 +81,11 @@ public class Scaffold extends Module {
         assert mc.player != null;
         targetRotation = null;
         oldSlot = mc.player.getInventory().getSelectedSlot();
+        if (keepRotation.getValue()) {
+            if (mc.player.onGround()) {
+                targetRotation = new Rotation(RotationUtil.getCurrentRotation().yaw(), 90);
+            }
+        }
     }
 
 
@@ -96,6 +102,11 @@ public class Scaffold extends Module {
             shouldDown = e.keyPresses.shift();
             e.keyPresses = new Input(e.keyPresses.forward(), e.keyPresses.backward(), e.keyPresses.left(), e.keyPresses.right(), e.keyPresses.jump(), false, e.keyPresses.sprint());
         } else shouldDown = false;
+    }
+
+    @EventHandler
+    public void onTick(TickEvent e) {
+        if (mc.options.keyShift.isDown() && down.getValue() && slow.getValue()) SprintUtil.requestStopSprinting();
     }
 
     @EventHandler
@@ -133,12 +144,18 @@ public class Scaffold extends Module {
         }
         if (mc.player.input.keyPresses.jump() && tower.getValue()) {
             if (towerMove.getValue() || !PlayerUtil.isMoving()) {
-                mc.player.setDeltaMovement(mc.player.getDeltaMovement().with(Direction.Axis.Y, PlayerUtil.getJumpPower(1)));
+                if (PlayerUtil.touchGround(0.76) && !PlayerUtil.touchGround(0.75) && mc.player.getDeltaMovement().get(Direction.Axis.Y) > 0.23 && mc.player.getDeltaMovement().get(Direction.Axis.Y) < 0.25) {
+                    mc.player.setDeltaMovement(mc.player.getDeltaMovement().with(Direction.Axis.Y, Math.round(mc.player.getY()) - mc.player.getY()));
+                }
+                if (PlayerUtil.touchGround(1e-4)) {
+                    mc.player.setDeltaMovement(mc.player.getDeltaMovement().with(Direction.Axis.Y, PlayerUtil.getJumpPower(1)));
+                } else if (Math.round(mc.player.getY()) - mc.player.getY() <= 1e-4 && mc.player.getY() - Math.round(mc.player.getY()) <= 1.0E-4) {
+                    mc.player.setDeltaMovement(mc.player.getDeltaMovement().with(Direction.Axis.Y, 0));
+                }
             }
         }
         BlockPos under = mc.player.blockPosition().below();
         if (shouldDown) {
-            if (slow.getValue()) SprintUtil.requestStopSprinting();
             if (mc.player.onGround()) under = under.below();
         }
         if (!BlockUtil.isBlockReplaceable(under)) {

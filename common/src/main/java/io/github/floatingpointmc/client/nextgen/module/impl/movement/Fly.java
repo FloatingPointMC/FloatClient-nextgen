@@ -23,9 +23,12 @@ import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEv
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
+import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
+import io.github.floatingpointmc.client.nextgen.util.world.TimerUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
@@ -38,13 +41,15 @@ public class Fly extends Module {
     public static boolean enabled;
     private final SelectionList mode = new SelectionList("mode", "vanilla", "vanilla", "motion", "zoom");
     private final SelectionList damageMode = new SelectionList("damagemode", "vanilla", () -> mode.isCurrent("zoom"), "vanilla", "watchdog");
+    private final CheckBox teleport = new CheckBox("teleport", false, () -> mode.isCurrent("zoom"));
+    private final CheckBox timer = new CheckBox("timer", false, () -> mode.isCurrent("zoom"));
     private final Slider amplifier = new Slider("amplifier", 1, () -> mode.isCurrent("motion"), 0.1, 10, 0.1);
     private int stage;
     private double moveSpeed;
 
     public Fly() {
         super("fly", Category.MOVEMENT);
-        addArguments(mode, damageMode, amplifier);
+        addArguments(mode, damageMode, teleport, timer, amplifier);
     }
 
     @Override
@@ -77,7 +82,7 @@ public class Fly extends Module {
                     y = (float) (0.42F * amplifier.getValue());
                 }
                 if (mc.player.input.keyPresses.shift()) {
-                    y -= (float) (-0.42F * amplifier.getValue());
+                    y -= (float) (0.42F * amplifier.getValue());
                 }
                 mc.player.setDeltaMovement(new Vec3(movement.x, y, movement.z));
             }
@@ -106,6 +111,14 @@ public class Fly extends Module {
                         }
                     }
                     y = 0.42F;
+                }
+                if (stage <= 20) {
+                    if (teleport.getValue()) {
+                        TimerUtil.append(1000);
+                    }
+                }
+                if (timer.getValue() && stage > (teleport.getValue() ? 20 : 0)) {
+                    TimerUtil.append(Math.max(2 - stage * 0.05f, 1));
                 }
                 mc.player.setDeltaMovement(new Vec3(movement.x, y, movement.z));
                 mc.player.setPos(mc.player.position().add(0, (stage % 2 == 0 ? 3.25e-4 : -3.25e-4), 0));

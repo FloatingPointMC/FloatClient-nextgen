@@ -24,110 +24,139 @@ import io.github.floatingpointmc.client.nextgen.module.ModuleRegistry;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.ClickUI;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
-import io.github.floatingpointmc.client.nextgen.util.math.FunctionUtil;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
-import io.github.floatingpointmc.client.nextgen.util.render.BlurUtil;
+import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationRenderState;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import it.unimi.dsi.fastutil.objects.ReferenceArrayList;
 import it.unimi.dsi.fastutil.objects.ReferenceSet;
+import io.github.floatingpointmc.client.nextgen.ui.component.GlassStyle;
+import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 
 public final class CategoryComponent {
+    public static final int WIDTH = 116;
+    private static final int HEADER = 28, FOOTER = 6;
     private final Category category;
+    private final Identifier icon;
     private final ReferenceArrayList<ModuleComponent> moduleComponents;
     private int x, y;
-    private int expectHeight;
-    private boolean dragging = false;
-    private FunctionUtil<Integer> activeHeight;
-    private int prevMouseX = -1, prevMouseY = -1;
+    private int grabX, grabY, bottom, scroll, displayScroll, maxScroll;
+    private Spring scrollSpring = new Spring(0);
+    private boolean dragging;
 
-    public CategoryComponent(Category category, int x, int y) {
-        this.category = category;
-        this.x = x;
+    public void place(int left, int stride, int y) {
+        // Drawing order changes when a panel is brought to the front.
+        this.x = left + category.ordinal() * stride;
         this.y = y;
+        dragging = false;
+        scroll = 0;
+        displayScroll = 0;
+        scrollSpring = new Spring(0);
+    }
+
+    public CategoryComponent(Category category) {
+        this.category = category;
+        icon = Identifier.fromNamespaceAndPath("floatclient_nextgen",
+                "clickui/" + category.name().toLowerCase(java.util.Locale.ROOT) + ".png");
         moduleComponents = new ReferenceArrayList<>();
         ReferenceSet<Module> modules = ModuleRegistry.getByCategory(category);
         modules.forEach(module -> moduleComponents.add(new ModuleComponent(module)));
-        expectHeight = 20 * modules.size();
-        activeHeight = FunctionUtil.done(expectHeight);
+    }
+
+    public int initialHeight() {
+        onMouseReleased(1);
+        for (var module : moduleComponents) module.measure(0);
+        return contentHeight();
+    }
+
+    private int contentHeight() {
+        int height = HEADER + FOOTER;
+        for (var module : moduleComponents) height += module.height();
+        return height;
+    }
+
+    public OperationRenderState prepare(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int width, int height, int alpha) {
+        if (dragging) {
+            x = Math.clamp(mouseX - grabX, 2, width - WIDTH - 2);
+            y = Math.clamp(mouseY - grabY, 2, Math.max(2, height - 62));
+        }
+        // Sample expansion once. The mask, content, and hit areas share this geometry.
+        for (var module : moduleComponents) module.measure(mouseX - x);
+        bottom = y + contentHeight();
+        maxScroll = Math.max(0, bottom - height + 4);
+        scroll = Math.min(scroll, maxScroll);
+        displayScroll = Math.clamp(Math.round(scrollSpring.approach(scroll)), 0, maxScroll);
+        bottom -= maxScroll;
+        return RenderUtil.glassMask(graphics, x, y, x + WIDTH, bottom, GlassStyle.CARD, alpha);
     }
 
     public void draw(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        if (dragging) {
-            x += mouseX - prevMouseX;
-            y += mouseY - prevMouseY;
+        int alpha = ClickUI.alpha;
+        int text = MathUtil.reAlpha(Colors.CLICK_HEADING, alpha);
+        RenderUtil.glass(graphics, x, y, x + WIDTH, bottom, GlassStyle.CARD,
+                MathUtil.reAlpha(Colors.PANEL, alpha * (Colors.PANEL >>> 24) / 255));
+        RenderUtil.drawImage(graphics, icon, x + 11, y + 9, 10, 10, MathUtil.reAlpha(Colors.CLICK_ACTIVE, alpha));
+        FontRegistry.GEIST_BOLD.drawString(graphics, category.getName(), 4.4f, x + 26, y + 8, text, false);
+        int start = y + HEADER, end = bottom - FOOTER;
+        if (end <= start) return;
+        graphics.enableScissor(x + 4, start, x + WIDTH - 4, end);
+        try {
+            int currentY = start - displayScroll;
+            for (var module : moduleComponents) {
+                if (currentY >= end) break;
+                if (currentY + module.height() > start) {
+                    module.draw(graphics, x, currentY, mouseX, mouseY >= start && mouseY < end ? mouseY : -1, start, end);
+                }
+                currentY += module.height();
+            }
+        } finally {
+            graphics.disableScissor();
         }
-        prevMouseX = mouseX;
-        prevMouseY = mouseY;
-        int pureWhite = MathUtil.reAlpha(0xD8D8D8, ClickUI.alphaAnimation.calculate());
-        int lightWhite = MathUtil.reAlpha(0xFFFFFF, (int) (ClickUI.alphaAnimation.calculate() * 0.06f));
-        int pureLight = MathUtil.reAlpha(Colors.LIGHT_THEME, ClickUI.alphaAnimation.calculate());
-        int pureDark = MathUtil.reAlpha(Colors.DARK_THEME, ClickUI.alphaAnimation.calculate());
-        int shadow = MathUtil.reAlpha(Colors.MAIN_THEME, (int) (ClickUI.alphaAnimation.calculate() * 0.22f));
-        int shadowBottom = MathUtil.reAlpha(Colors.MAIN_THEME, (int) (ClickUI.alphaAnimation.calculate() * 0.04f));
-        int pureExtremeDark = MathUtil.reAlpha(Colors.EXTREME_DARK_THEME, (int) (ClickUI.alphaAnimation.calculate() * 0.88f));
-        int background = MathUtil.reAlpha(0xFF100F16, (int) (ClickUI.alphaAnimation.calculate() * 0.72f));
-        int currentY = 28;
-        for (ModuleComponent moduleComponent : moduleComponents) {
-            currentY += moduleComponent.getHeight().calculate();
-        }
-        currentY += 4;
-        int bottom = y + currentY;
-        BlurUtil.bloomKawase(graphics, 2, 3, RenderUtil.roundedRect(graphics, x, y, x + 100, bottom, 10, pureExtremeDark));
-        RenderUtil.drawRoundedRect(graphics, x, y, x + 100, y + currentY, 10, background);
-
-        RenderUtil.drawRoundedOutline(graphics, x, y, x + 100, y + currentY, 10, 1, lightWhite);
-        RenderUtil.drawRoundedGradientRect(graphics, x, y, x + 100, y + 14, 10, 14, shadow, shadowBottom);
-
-        BlurUtil.bloomKawase(graphics, 2, 1, RenderUtil.roundedRect(graphics, x + 9, y + 7, x + 22, y + 20, 4.5f, MathUtil.reAlpha(Colors.MAIN_THEME, (int) (ClickUI.alphaAnimation.calculate() * 0.5f))));
-        RenderUtil.drawRoundedGradientRect(graphics, x + 9, y + 7, x + 22, y + 20, 4.5f, pureLight, pureDark);
-
-        BlurUtil.bloomKawase(graphics, 1, 1, FontRegistry.GEIST_BOLD.text(graphics, category.getName(), 4.2f, x + 26, y + 8, MathUtil.reAlpha(pureWhite, (int) (ClickUI.alphaAnimation.calculate() * 0.8f)), false));
-        FontRegistry.GEIST_BOLD.drawString(graphics, category.getName(), 4.2f, x + 26, y + 8, pureWhite, false);
-
-        RenderUtil.drawImage(graphics, Identifier.fromNamespaceAndPath("floatclient_nextgen", "clickui/" + category.name().toLowerCase() + ".png"), x + 12, y + 10, 7, 7);
-        graphics.fill(x + 1, y + 24, x + 99, y + 25, lightWhite);
-        currentY = 28;
-        for (ModuleComponent moduleComponent : moduleComponents) {
-            moduleComponent.draw(graphics, x, y + currentY, mouseX, mouseY);
-            currentY += moduleComponent.getHeight().calculate();
+        if (maxScroll > 0) {
+            float track = end - start;
+            float thumb = Math.max(6, track * track / (track + maxScroll));
+            float top = start + (track - thumb) * displayScroll / maxScroll;
+            RenderUtil.drawRoundedRect(graphics, x + WIDTH - 4, top, x + WIDTH - 2.5f, top + thumb, .75f,
+                    MathUtil.reAlpha(Colors.SECONDARY, alpha / 2));
         }
     }
 
+    public boolean contains(double mouseX, double mouseY) {
+        return MathUtil.isHovered(x, y, x + WIDTH, bottom, mouseX, mouseY);
+    }
+
+    public boolean scroll(double mouseX, double mouseY, double delta) {
+        if (!contains(mouseX, mouseY)) return false;
+        scroll = Math.clamp(scroll - (int) Math.round(delta * 20), 0, maxScroll);
+        return true;
+    }
+
     public boolean onMouseClicked(double mouseX, double mouseY, int mouseButton) {
-        if (MathUtil.isHovered(x, y, x + 100, y + 24, mouseX, mouseY)) {
+        if (!contains(mouseX, mouseY)) return false;
+        if (mouseY < y + HEADER) {
             if (mouseButton == 1) {
+                grabX = (int) mouseX - x;
+                grabY = (int) mouseY - y;
                 dragging = true;
                 return true;
             }
-        } else if (MathUtil.isHovered(x + 4, y + 25, x + 100, y + 28 + activeHeight.calculate(), mouseX, mouseY)) {
-            int currentY = 28;
+        } else if (mouseY < bottom - FOOTER) {
+            int currentY = HEADER - displayScroll;
             for (ModuleComponent moduleComponent : moduleComponents) {
                 if (moduleComponent.onMouseClicked(x, y + currentY, mouseX, mouseY, mouseButton)) {
                     return true;
                 }
-                currentY += moduleComponent.getHeight().calculate();
+                currentY += moduleComponent.height();
             }
         }
-        return false;
+        // Empty padding on a foreground panel still occludes panels underneath.
+        return true;
     }
 
     public void onMouseReleased(int mouseButton) {
         if (mouseButton == 1) dragging = false;
         moduleComponents.forEach(moduleComponent -> moduleComponent.onMouseReleased(mouseButton));
-    }
-
-    public void tick() {
-        int height = 0;
-        for (ModuleComponent moduleComponent : moduleComponents) {
-            moduleComponent.tick();
-            height += moduleComponent.getExpectHeight();
-        }
-        if (expectHeight != height) {
-            activeHeight = FunctionUtil.easeOutQuad(activeHeight == null ? 0 : activeHeight.calculate(), height, 150);
-            expectHeight = height;
-        }
     }
 }

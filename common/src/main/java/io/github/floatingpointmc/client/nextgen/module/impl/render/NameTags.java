@@ -1,6 +1,8 @@
 package io.github.floatingpointmc.client.nextgen.module.impl.render;
 
-import io.github.floatingpointmc.client.nextgen.event.impl.render.Render2DEvent;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import io.github.floatingpointmc.client.nextgen.event.impl.render.Render3DEvent;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
@@ -18,6 +20,8 @@ import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.render.GuiRenderer;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -35,6 +39,8 @@ public class NameTags extends Module {
     private static final float DISTANCE_SIZE = 3f;
     private static final float HEIGHT = 20f;
     private static boolean enabled;
+    private static final GuiRenderState tagState = new GuiRenderState();
+    private static GuiRenderer tagRenderer;
     private static final DecimalFormat distanceFormat = new DecimalFormat("0.##");
 
     private final Slider normalDistance = new Slider("normaldistance", 5, 3, 20, 0.1);
@@ -71,17 +77,18 @@ public class NameTags extends Module {
     }
 
     @EventHandler
-    public void onRender2D(Render2DEvent event) {
+    public void onRender3D(Render3DEvent event) {
         if (mc.player == null || mc.level == null) return;
         AntiBot antiBot = (AntiBot) ModuleRegistry.get("antibot").orElseThrow();
-        GuiGraphicsExtractor graphics = event.graphics;
+        GuiGraphicsExtractor graphics = new GuiGraphicsExtractor(mc, tagState, 0, 0);
         float partialTick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         var camera = mc.gameRenderer.mainCamera();
         Matrix4f projection = camera.getViewRotationProjectionMatrix(new Matrix4f());
         Vector4f projected = new Vector4f();
         float fullSizeRange = normalDistance.getValue().floatValue() * 10f;
         List<Tag> tags = new ArrayList<>();
-        List<OperationRenderState> masks = new ArrayList<>();
+        List<OperationRenderState> lenses = new ArrayList<>();
+        List<OperationRenderState> shadows = new ArrayList<>();
 
         for (Player player : mc.level.players()) {
             Component displayName = tagName(player);
@@ -106,20 +113,44 @@ public class NameTags extends Module {
             if (left >= graphics.guiWidth() || left + width * scale <= 0f) continue;
             float health = Math.clamp(player.getHealth() / Math.max(1f, player.getMaxHealth()), 0f, 1f);
             tags.add(new Tag(left, top, width, scale, distance, health, name, team, bot, meters));
-            if (scale >= 0.25f && (blur.getValue() || bloom.getValue())) {
-                var mask = RenderUtil.roundedRect(graphics, left, top, left + width * scale, top + HEIGHT * scale, 5f * scale, 0xFF000000);
-                if (mask != null) masks.add(mask);
+            if (scale < 0.25f) continue;
+            float right = left + width * scale, lower = top + HEIGHT * scale;
+            if (blur.getValue()) {
+                var lens = RenderUtil.glassMask(graphics, left, top, right, lower, 7f * scale, 255);
+                if (lens != null) lenses.add(lens);
+            }
+            if (bloom.getValue()) {
+                // Bloom uses actual color, not the normals encoded in a lens mask.
+                var shadow = RenderUtil.roundedRect(graphics, left, top, right, lower, 7f * scale, 0xFF000000);
+                if (shadow != null) shadows.add(shadow);
             }
         }
 
-        if (!masks.isEmpty()) {
-            var mask = masks.toArray(OperationRenderState[]::new);
-            if (blur.getValue()) BlurUtil.blurKawase(graphics, 1, 1, mask);
-            if (bloom.getValue()) BlurUtil.bloomKawase(graphics, bloomValue.getValue().intValue(), 2, mask);
+        if (tags.isEmpty()) return;
+        if (!lenses.isEmpty()) BlurUtil.blurKawase(graphics, 1, 1, lenses.toArray(OperationRenderState[]::new));
+        if (!shadows.isEmpty()) {
+            BlurUtil.bloomKawase(graphics, bloomValue.getValue().intValue(), 2, shadows.toArray(OperationRenderState[]::new));
         }
         tags.sort(Comparator.comparingDouble(Tag::distance).reversed());
-        int background = backgroundAlpha.getValue().intValue() << 24;
+        int background = (backgroundAlpha.getValue().intValue() << 24) | 0x19142A;
         for (Tag tag : tags) tag.draw(graphics, background);
+
+        // Flush only the tags here, leaving the extracted HUD for its own pass.
+        if (tagRenderer == null) {
+            tagRenderer = new GuiRenderer(tagState, mc.gameRenderer.featureRenderDispatcher(), List.of());
+        }
+        var projectionBuffer = RenderSystem.getProjectionMatrixBuffer();
+        var projectionType = RenderSystem.getProjectionType();
+        try {
+            GpuTexture depthTexture = mc.gameRenderer.mainRenderTarget().getDepthTexture();
+            assert depthTexture != null;
+            RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(depthTexture, 0.0);
+            tagRenderer.render();
+            tagRenderer.endFrame();
+        } finally {
+            assert projectionBuffer != null;
+            RenderSystem.setProjectionMatrix(projectionBuffer, projectionType);
+        }
     }
 
     private static float prefixWidth(String prefix) {
@@ -133,10 +164,10 @@ public class NameTags extends Module {
             pose.pushMatrix();
             try {
                 pose.translate(left, top).scale(scale);
-                RenderUtil.drawRoundedRect(graphics, 0, 0, width, HEIGHT, 5, background);
-                float halfBar = (width - 6f) * health * 0.5f;
+                RenderUtil.glass(graphics, 0, 0, width, HEIGHT, 7, background);
+                float halfBar = (width - 12f) * health * 0.5f;
                 RenderUtil.drawRoundedRect(graphics, width * 0.5f - halfBar, HEIGHT - 2f,
-                        width * 0.5f + halfBar, HEIGHT - 0.5f, 0.75f, 0xF0D56AFF);
+                        width * 0.5f + halfBar, HEIGHT - 0.5f, 0.75f, 0xFFD4ACFF);
                 float textX = 5f;
                 if (!team.isEmpty()) {
                     FontRegistry.GEIST_BOLD.drawString(graphics, team, NAME_SIZE, textX, 1, 0xFF55FF55, true);

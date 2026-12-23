@@ -180,5 +180,9 @@ public final class GuiTextLayout {
         width = Math.max(width, pen);
     }
 
-    static void clear() { CACHE.clear(); FACES.clear(); }
+    static void clear() {
+        WrappedText.clear();
+        CACHE.clear();
+        FACES.clear();
+    }
 }

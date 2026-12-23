@@ -28,10 +28,13 @@ import io.github.floatingpointmc.client.nextgen.account.MicrosoftLogin;
 import io.github.floatingpointmc.client.nextgen.account.UserWrapper;
 import io.github.floatingpointmc.client.nextgen.config.ConfigManager;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
+import io.github.floatingpointmc.client.nextgen.ui.component.GlassStyle;
 import io.github.floatingpointmc.client.nextgen.ui.component.impl.AnimatedButton;
 import io.github.floatingpointmc.client.nextgen.ui.component.impl.InputField;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
+import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
+import io.github.floatingpointmc.client.nextgen.util.render.BlurUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import net.minecraft.client.User;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -59,11 +62,15 @@ import java.util.UUID;
 
 public class AccountScreen extends Screen {
     private static final Identifier BACKGROUND = Identifier.fromNamespaceAndPath("floatclient_nextgen", "mainmenu/background.png");
-    private static final int PANEL_HEIGHT = 430;
     private final List<Control> controls = new ArrayList<>();
     private MicrosoftLogin login;
     private static final int PANEL_WIDTH = 560;
-    private static final int ROW_HEIGHT = 48;
+    private static final int PANEL_RADIUS = GlassStyle.PANEL;
+    private static final int ROW_TOP = 128, ROW_HEIGHT = 48, ROW_INSET = 7;
+    private static final int ROW_LEFT = 24 - ROW_INSET, ROW_RIGHT = PANEL_WIDTH - ROW_LEFT;
+    private static final int ROW_ACTIONS = 404;
+    private int focusedButton = -1;
+    private int fieldTabIndex = -1;
 
     private final List<Account> savedAccounts = new ArrayList<>();
     private final Map<UUID, ResolvableProfile> profiles = new HashMap<>();
@@ -101,40 +108,52 @@ public class AccountScreen extends Screen {
     @Override
     public void extractRenderState(@NotNull GuiGraphicsExtractor graphics) {
         RenderUtil.drawImage(graphics, BACKGROUND, 0, 0, width, height);
-        graphics.fill(0, 0, width, height, 0x660F001B);
+        graphics.fill(0, 0, width, height, 0x660A0A10);
         float scale = panelScale();
         graphics.pose().pushMatrix();
         graphics.pose().translate(panelLeft(), panelTop()).scale(scale);
         int panelX = 0, panelY = 0, panelWidth = PANEL_WIDTH;
-        graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 430, 0xE60F001B);
-        graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 2, Colors.LIGHT_THEME);
-        drawText(graphics, LanguageManager.get("account.title"), panelX + 24, panelY + 20, 7, Colors.PINK);
+        BlurUtil.blurKawase(graphics, 2, 2, RenderUtil.glassMask(graphics, 0, 0, PANEL_WIDTH, panelHeight(), PANEL_RADIUS, 255));
+        RenderUtil.glass(graphics, 0, 0, PANEL_WIDTH, panelHeight(), PANEL_RADIUS, Colors.PANEL);
+        drawText(graphics, LanguageManager.get("account.title"), panelX + 24, panelY + 20, 7, Colors.MENU_TITLE);
 
+        int mouseX = (int) ((graphics.mouseX() - panelLeft()) / scale);
+        int mouseY = (int) ((graphics.mouseY() - panelTop()) / scale);
         if (login != null || view == View.LOGGING_IN) {
             drawLoginProgress(graphics);
             progressDrawn = true;
         } else {
             switch (view) {
-                case MANAGER -> drawManager(graphics, panelX, panelY, panelWidth);
+                case MANAGER -> drawManager(graphics, mouseX, mouseY);
                 case LOGIN -> drawLogin(graphics, panelX, panelY, panelWidth);
-                case WAITING -> drawText(graphics, message, 24, 110, 7, Colors.PINK);
+                case WAITING -> drawText(graphics, message, 24, 110, 7, Colors.PRIMARY);
                 case SAVE -> drawSaveConfirmation(graphics, panelX, panelY, panelWidth);
             }
-            if (view == View.MANAGER) {
+            if (view == View.MANAGER && (!savedAccounts.isEmpty() || !message.isEmpty())) {
                 String notice = message.isEmpty() ? LanguageManager.get("account.notice") : message;
-                drawText(graphics, notice, 146, 395, 5, 0xFFBCA9D8);
+                float size = Math.min(5f, 5f * (PANEL_WIDTH - 170) / FontRegistry.GEIST.width(notice, 5));
+                drawText(graphics, notice, 146, panelHeight() - 30 - FontRegistry.GEIST.height(notice, size) / 2,
+                        size, Colors.MENU_CAPTION);
             }
         }
-        int mouseX = (int) ((graphics.mouseX() - panelLeft()) / scale);
-        int mouseY = (int) ((graphics.mouseY() - panelTop()) / scale);
         for (Control control : controls) {
             control.button.draw(graphics, control.left, control.top, mouseX, mouseY);
         }
         graphics.pose().popMatrix();
     }
 
+    private int panelHeight() {
+        if (login != null) return 374;
+        return switch (view) {
+            case MANAGER -> 190 + ROW_HEIGHT * Math.clamp(savedAccounts.size(), 1, 5);
+            case WAITING -> 268;
+            case LOGIN, SAVE -> 350;
+            case LOGGING_IN -> 374;
+        };
+    }
+
     private float panelScale() {
-        return Math.min(1f, Math.min((width - 16f) / PANEL_WIDTH, (height - 16f) / PANEL_HEIGHT));
+        return Math.min(1f, Math.min(Math.max(1, width - 16f) / PANEL_WIDTH, Math.max(1, height - 16f) / Math.max(350, panelHeight())));
     }
 
     private float panelLeft() {
@@ -142,53 +161,60 @@ public class AccountScreen extends Screen {
     }
 
     private float panelTop() {
-        return (height - PANEL_HEIGHT * panelScale()) / 2;
+        return (height - panelHeight() * panelScale()) / 2;
     }
 
-    private void drawManager(GuiGraphicsExtractor graphics, int x, int y, int panelWidth) {
-        drawText(graphics, LanguageManager.get("account.current"), x + 24, y + 48, 6, Colors.PINK);
-        drawText(graphics, activeAccount == null ? LanguageManager.get("account.no_active") : LanguageManager.get("account.profile").formatted(activeAccount.username(), LoginKind.of(activeAccount).label()), x + 24, y + 66, 8, Colors.EXTREME_LIGHT_THEME);
-        drawText(graphics, LanguageManager.get("account.saved"), x + 24, y + 105, 8, Colors.EXTREME_LIGHT_THEME);
+    private void drawManager(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        drawText(graphics, LanguageManager.get("account.current"), 24, 48, 6, Colors.MENU_CAPTION);
+        String profile = activeAccount == null ? LanguageManager.get("account.no_active")
+                : LanguageManager.get("account.profile").formatted(activeAccount.username(), LoginKind.of(activeAccount).label());
+        drawText(graphics, profile, 24, 66, 8, Colors.PRIMARY);
+        drawText(graphics, LanguageManager.get("account.saved"), 24, 100, 8, Colors.PRIMARY);
         if (savedAccounts.isEmpty()) {
-            drawText(graphics, LanguageManager.get("account.empty"), x + 24, y + 138, 7, 0xFFD4C7E8);
+            drawText(graphics, LanguageManager.get("account.empty"), 24, ROW_TOP + 10, 7, Colors.SECONDARY);
             return;
         }
         int visibleRows = Math.min(savedAccounts.size() - accountScroll, 5);
         for (int index = 0; index < visibleRows; index++) {
             Account account = savedAccounts.get(accountScroll + index);
-            int rowY = y + 128 + index * ROW_HEIGHT;
+            int rowY = ROW_TOP + index * ROW_HEIGHT;
             boolean current = isCurrent(account);
-            graphics.fill(x + 20, rowY, x + panelWidth - 20, rowY + 40, current ? 0xAA5A3A91 : 0x773A245B);
+            boolean hovered = inside(mouseX, mouseY, ROW_LEFT, rowY, ROW_ACTIONS - ROW_LEFT, 40);
+            int fill = current ? Colors.ROW_CURRENT : hovered ? Colors.ROW_HOVER : Colors.INSET;
+            RenderUtil.drawRoundedRect(graphics, ROW_LEFT, rowY, ROW_RIGHT, rowY + 40,
+                    GlassStyle.CONTROL, fill);
             if (account.offline()) {
-                PlayerFaceExtractor.extractRenderState(graphics, DefaultPlayerSkin.get(account.uuid()), x + 30, rowY + 7, 26);
+                PlayerFaceExtractor.extractRenderState(graphics, DefaultPlayerSkin.get(account.uuid()), 30, rowY + ROW_INSET, 26);
             } else {
-                var profile = profiles.computeIfAbsent(account.uuid(), ResolvableProfile::createUnresolved);
-                PlayerFaceExtractor.extractRenderState(graphics, profile, x + 30, rowY + 7, 26);
+                var skin = profiles.computeIfAbsent(account.uuid(), ResolvableProfile::createUnresolved);
+                PlayerFaceExtractor.extractRenderState(graphics, skin, 30, rowY + ROW_INSET, 26);
             }
-            drawText(graphics, account.username(), x + 66, rowY + 8, 7, Colors.EXTREME_LIGHT_THEME);
-            drawText(graphics, LoginKind.of(account).label(), x + 66, rowY + 23, 5, Colors.PINK);
+            drawText(graphics, account.username(), 66, rowY + 4, 7, Colors.SECONDARY);
+            drawText(graphics, LoginKind.of(account).label(), 66, rowY + 22, 5, Colors.MENU_CAPTION);
             if (current) {
                 String label = LanguageManager.get("account.current");
-                drawText(graphics, label, x + 438 - FontRegistry.GEIST.width(label, 6) / 2, rowY + 13, 6, Colors.PINK);
+                drawText(graphics, label, ROW_ACTIONS + (68 - FontRegistry.GEIST.width(label, 6)) / 2,
+                        rowY + (40 - FontRegistry.GEIST.height(label, 6)) / 2, 6, Colors.SECONDARY);
             }
         }
         if (savedAccounts.size() > 5) {
-            drawText(graphics, LanguageManager.get("account.scroll").formatted(accountScroll + 1, accountScroll + visibleRows, savedAccounts.size()), x + 24, y + 368, 5, 0xFFD4C7E8);
+            drawText(graphics, LanguageManager.get("account.scroll").formatted(accountScroll + 1,
+                    accountScroll + visibleRows, savedAccounts.size()), 24, 368, 5, Colors.SECONDARY);
         }
     }
 
     private void drawLogin(GuiGraphicsExtractor graphics, int x, int y, int panelWidth) {
-        drawText(graphics, LanguageManager.get("account.login"), x + 24, y + 54, 10, Colors.EXTREME_LIGHT_THEME);
+        drawText(graphics, LanguageManager.get("account.login"), x + 24, y + 54, 10, Colors.PRIMARY);
         if (loginKind == LoginKind.OFFLINE) {
-            drawText(graphics, LanguageManager.get("account.hint"), x + 24, y + 142, 6, Colors.PINK);
+            drawText(graphics, LanguageManager.get("account.hint"), x + 24, y + 142, 6, Colors.MENU_CAPTION);
             usernameField.draw(graphics, x + USERNAME_X, y + USERNAME_Y,
                     (int) ((graphics.mouseX() - panelLeft()) / panelScale()),
                     (int) ((graphics.mouseY() - panelTop()) / panelScale()));
             if (!message.isEmpty()) drawText(graphics, message, x + 24, y + 262, 6, 0xFFFF8A9B);
         } else {
-            graphics.fill(x + 24, y + 144, x + panelWidth - 24, y + 218, 0x553A245B);
-            drawText(graphics, LanguageManager.get("account.browser"), x + 36, y + 162, 7, Colors.EXTREME_LIGHT_THEME);
-            drawText(graphics, LanguageManager.get("account.privacy"), x + 36, y + 180, 6, Colors.PINK);
+            RenderUtil.drawRoundedRect(graphics, x + 24, y + 144, x + panelWidth - 24, y + 218, GlassStyle.CARD, Colors.INSET);
+            drawText(graphics, LanguageManager.get("account.browser"), x + 36, y + 160, 7, Colors.PRIMARY);
+            drawText(graphics, LanguageManager.get("account.privacy"), x + 36, y + 182, 6, Colors.MENU_CAPTION);
         }
     }
 
@@ -199,16 +225,20 @@ public class AccountScreen extends Screen {
     }
 
     private void drawLoginProgress(GuiGraphicsExtractor graphics) {
-        RenderUtil.drawRoundedRect(graphics, 24, 100, PANEL_WIDTH - 24, 328, 12, 0xFF39245C);
+        RenderUtil.drawRoundedRect(graphics, 24, 100, PANEL_WIDTH - 24, 328, GlassStyle.CARD, Colors.INSET);
         boolean saved = view == View.LOGGING_IN;
         drawCentered(graphics, saved ? "account.logging_in" : "account.signing_in", 136, 12, 0xFFFFFFFF);
-        drawCentered(graphics, loginStatusKey(), 182, 8, Colors.EXTREME_LIGHT_THEME);
-        int step = (int) (Util.getMillis() / 150L % 4);
+        drawCentered(graphics, loginStatusKey(), 182, 8, Colors.PRIMARY);
+        double phase = Util.getMillis() / 220.0;
+        Color off = new Color(Colors.CONTROL_OFF, true);
+        Color on = new Color(Colors.PRIMARY, true);
         for (int index = 0; index < 4; index++) {
             int left = PANEL_WIDTH / 2 - 29 + index * 16;
-            graphics.fill(left, 220, left + 10, 230, index == step ? 0xFFFFFFFF : Colors.LIGHT_THEME);
+            float pulse = (float) (0.5 + 0.5 * Math.sin(phase - index * 0.7));
+            int dot = MathUtil.interpolate(off, on, pulse).getRGB();
+            RenderUtil.drawRoundedRect(graphics, left, 220, left + 10, 230, 5, dot);
         }
-        if (!saved) drawCentered(graphics, "account.locked", 253, 6, Colors.PINK);
+        if (!saved) drawCentered(graphics, "account.locked", 253, 6, Colors.MENU_CAPTION);
     }
 
     private void drawCentered(GuiGraphicsExtractor graphics, String key, int top, float size, int color) {
@@ -217,47 +247,46 @@ public class AccountScreen extends Screen {
     }
 
     private void drawSaveConfirmation(GuiGraphicsExtractor graphics, int x, int y, int panelWidth) {
-        drawText(graphics, LanguageManager.get("account.ready"), x + 24, y + 66, 14, Colors.EXTREME_LIGHT_THEME);
-        drawText(graphics, LanguageManager.get("account.prompt"), x + 24, y + 96, 7, Colors.PINK);
+        drawText(graphics, LanguageManager.get("account.ready"), x + 24, y + 66, 14, Colors.PRIMARY);
+        drawText(graphics, LanguageManager.get("account.prompt"), x + 24, y + 96, 7, Colors.SECONDARY);
         if (pendingAccount != null) {
-            graphics.fill(x + 24, y + 126, x + panelWidth - 24, y + 178, 0x773A245B);
-            drawText(graphics, pendingAccount.username(), x + 40, y + 139, 9, Colors.EXTREME_LIGHT_THEME);
-            drawText(graphics, LoginKind.of(pendingAccount).label(), x + 40, y + 157, 6, Colors.PINK);
+            RenderUtil.drawRoundedRect(graphics, x + 24, y + 126, x + panelWidth - 24, y + 178, GlassStyle.CARD, Colors.INSET);
+            drawText(graphics, pendingAccount.username(), x + 40, y + 132, 9, Colors.PRIMARY);
+            drawText(graphics, LoginKind.of(pendingAccount).label(), x + 40, y + 155, 6, Colors.MENU_CAPTION);
         }
     }
 
     private void drawText(GuiGraphicsExtractor graphics, String text, float x, float y, float size, int color) {
-        FontRegistry.GEIST.drawString(graphics, text, size, x, y, color, true);
+        FontRegistry.GEIST.drawString(graphics, text, size, x, y, color, false);
     }
 
     private record Control(AnimatedButton button, int left, int top) {
     }
 
     private void addButton(String key, int left, int top, int width, int height, boolean accent, Runnable action) {
-        AnimatedButton button = new AnimatedButton(key, width, height,
-                new Color(accent ? 0x5A3A9E : 0x29183F), new Color(accent ? Colors.PINK : Colors.LIGHT_THEME),
-                new Color(accent ? 0x7049B8 : 0x3D285C), new Color(Colors.EXTREME_LIGHT_THEME), action);
+        AnimatedButton button = new AnimatedButton(key, width, height, accent, action);
         controls.add(new Control(button, left, top));
     }
 
     private void layoutButtons() {
+        focusedButton = -1;
+        fieldTabIndex = -1;
         controls.clear();
         if (view == View.LOGGING_IN) return;
         if (login != null) {
             addButton("account.cancel", 200, 282, 160, 32, true, this::onClose);
             return;
         }
-        addButton("account.back", 24, 386, 110, 28, false, this::onClose);
         switch (view) {
             case MANAGER -> {
-                addButton("account.add", 406, 40, 130, 30, true, () -> {
+                addButton("account.add", 406, 50, 130, 30, true, () -> {
                     usernameField.setValue("");
                     selectKind(LoginKind.MICROSOFT);
                 });
                 for (int row = 0; row < Math.min(5, savedAccounts.size() - accountScroll); row++) {
                     Account account = savedAccounts.get(accountScroll + row);
-                    int top = 135 + row * ROW_HEIGHT;
-                    if (!isCurrent(account)) addButton("account.use", 404, top, 68, 26, true, () -> loginSaved(account));
+                    int top = ROW_TOP + ROW_INSET + row * ROW_HEIGHT;
+                    if (!isCurrent(account)) addButton("account.use", ROW_ACTIONS, top, 68, 26, true, () -> loginSaved(account));
                     addButton("account.delete", 478, top, 58, 26, false, () -> {
                         savedAccounts.remove(account);
                         profiles.remove(account.uuid());
@@ -272,8 +301,12 @@ public class AccountScreen extends Screen {
                 boolean offline = loginKind == LoginKind.OFFLINE;
                 addButton("account.offline", 24, 86, 126, 30, offline, () -> selectKind(LoginKind.OFFLINE));
                 addButton("account.microsoft", 158, 86, 126, 30, !offline, () -> selectKind(LoginKind.MICROSOFT));
-                if (offline) addButton("account.continue", 416, 212, 120, 32, true, this::submitOffline);
-                else addButton("account.open", 24, 238, 512, 34, true, this::authorize);
+                if (offline) {
+                    fieldTabIndex = controls.size();
+                    addButton("account.continue", 416, 212, 120, 32, true, this::submitOffline);
+                } else {
+                    addButton("account.open", 24, 238, 512, 34, true, this::authorize);
+                }
             }
             case WAITING -> addButton("account.retry", 24, 174, 252, 32, false, this::authorize);
             case SAVE -> {
@@ -287,6 +320,7 @@ public class AccountScreen extends Screen {
                 addButton("account.once", 24, 250, 512, 34, false, () -> activate(pendingAccount, false));
             }
         }
+        addButton("account.back", 24, panelHeight() - 44, 110, 28, false, this::onClose);
     }
 
     private void loginSaved(Account account) {
@@ -391,11 +425,12 @@ public class AccountScreen extends Screen {
         if (view == View.LOGGING_IN || !event.isLeftMouse()) return true;
         double mouseX = (event.x() - panelLeft()) / panelScale();
         double mouseY = (event.y() - panelTop()) / panelScale();
+        focusButton(-1);
         Account previous = lastClickedAccount;
         lastClickedAccount = null;
         if (login == null && view == View.MANAGER) {
             for (int row = 0; row < Math.min(5, savedAccounts.size() - accountScroll); row++) {
-                if (!inside((int) mouseX, (int) mouseY, 20, 128 + row * ROW_HEIGHT, 384, 40)) continue;
+                if (!inside((int) mouseX, (int) mouseY, ROW_LEFT, ROW_TOP + row * ROW_HEIGHT, ROW_ACTIONS - ROW_LEFT, 40)) continue;
                 Account clicked = savedAccounts.get(accountScroll + row);
                 if (isCurrent(clicked)) return true;
                 if (doubleClick && clicked == previous) loginSaved(clicked);
@@ -431,7 +466,7 @@ public class AccountScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (view == View.LOGGING_IN || login != null) return true;
         if (view != View.MANAGER || savedAccounts.size() <= 5 || !inside((int) ((mouseX - panelLeft()) / panelScale()),
-                (int) ((mouseY - panelTop()) / panelScale()), 20, 128, 520, 240)) {
+                (int) ((mouseY - panelTop()) / panelScale()), ROW_LEFT, ROW_TOP, ROW_RIGHT - ROW_LEFT, 5 * ROW_HEIGHT)) {
             return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
         }
         accountScroll = Math.clamp(accountScroll - (int) Math.signum(scrollY), 0, savedAccounts.size() - 5);
@@ -476,9 +511,41 @@ public class AccountScreen extends Screen {
         }
     }
 
+    private void focusButton(int index) {
+        if (focusedButton >= 0) controls.get(focusedButton).button.setFocused(false);
+        focusedButton = index;
+        if (index >= 0) controls.get(index).button.setFocused(true);
+    }
+
+    // The offline form inserts its text field between the sign-in methods and Continue.
+    private void cycleFocus(boolean reverse) {
+        int count = controls.size() + (fieldTabIndex >= 0 ? 1 : 0);
+        if (count == 0) return;
+        int current = focusedButton;
+        if (fieldTabIndex >= 0 && current >= fieldTabIndex) current++;
+        if (usernameField.isFocused()) current = fieldTabIndex;
+        if (current < 0 && reverse) current = 0;
+        int next = Math.floorMod(current + (reverse ? -1 : 1), count);
+        usernameField.setFocused(next == fieldTabIndex);
+        if (fieldTabIndex >= 0 && next > fieldTabIndex) next--;
+        focusButton(usernameField.isFocused() ? -1 : next);
+    }
+
     @Override
     public boolean keyPressed(@NotNull KeyEvent event) {
         if (view == View.LOGGING_IN) return true;
+        if (event.isCycleFocus()) {
+            cycleFocus(event.hasShiftDown());
+            return true;
+        }
+        if (focusedButton >= 0 && event.isSelection()) {
+            if (!event.repeat()) {
+                AnimatedButton selected = controls.get(focusedButton).button;
+                focusButton(-1);
+                selected.activate();
+            }
+            return true;
+        }
         if (login != null) {
             if (event.isEscape()) onClose();
             return true;

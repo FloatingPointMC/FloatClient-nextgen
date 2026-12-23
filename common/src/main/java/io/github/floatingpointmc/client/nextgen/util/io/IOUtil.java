@@ -27,7 +27,7 @@ import java.io.*;
 
 @UtilityClass
 public class IOUtil {
-    public static JsonObject readFileToJson(@NotNull File file) {
+    public JsonObject readFileToJson(@NotNull File file) {
         try (FileInputStream fis = new FileInputStream(file)) {
             return JsonParser.parseString(new String(toByte(fis))).getAsJsonObject();
         } catch (IOException e) {
@@ -35,16 +35,16 @@ public class IOUtil {
         }
     }
 
-    public static byte[] toByte(@NotNull InputStream in) throws IOException {
+    public byte[] toByte(@NotNull InputStream in) throws IOException {
         byte[] bytes = new byte[in.available()];
         if (in.read(bytes) < 0) return new byte[0];
         return bytes;
     }
 
-    @SuppressWarnings("all")
-    public static void writeFileFromJson(File file, @NotNull JsonObject json) {
+    public void writeFileFromJson(File file, @NotNull JsonObject json) {
         try (FileWriter fw = new FileWriter(file, false)) {
-            fw.write(json.toString());
+            String context = json.toString();
+            fw.write(context);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

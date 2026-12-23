@@ -19,18 +19,42 @@
 package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
 import io.github.floatingpointmc.client.nextgen.event.impl.render.Render2DEvent;
+import io.github.floatingpointmc.client.nextgen.module.impl.render.hud.Sidebar;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerScoreEntry;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.Comparator;
+
 @Mixin(Hud.class)
 public class HudMixin {
-    @Inject(method = "extractBossOverlay", at = @At("RETURN"))
-    public void onRender2D(GuiGraphicsExtractor graphics, CallbackInfo ci) {
-        StandaloneEventAPI.getApi().call(new Render2DEvent(graphics));
+    @Unique private Sidebar floatclient$pendingSidebar;
+    @Shadow @Final private static Comparator<PlayerScoreEntry> SCORE_DISPLAY_ORDER;
+
+    @Inject(method = "displayScoreboardSidebar", at = @At("HEAD"), cancellable = true)
+    private void floatclient$sidebar(GuiGraphicsExtractor graphics, Objective objective, CallbackInfo ci) {
+        floatclient$pendingSidebar = new Sidebar(objective, SCORE_DISPLAY_ORDER);
+        ci.cancel();
+    }
+
+    @Inject(method = "extractScoreboardSidebar", at = @At("RETURN"))
+    private void floatclient$drawHud(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        // Vanilla has resolved the team-specific objective. Measure it once and
+        // let both panels share this frame's available height before drawing.
+        Sidebar sidebar = floatclient$pendingSidebar;
+        floatclient$pendingSidebar = null;
+        var event = new Render2DEvent(graphics);
+        if (sidebar != null) event.sidebarHeight = sidebar.height();
+        StandaloneEventAPI.getApi().call(event);
+        if (sidebar != null) sidebar.draw(graphics, event.topRightBottom);
     }
 }

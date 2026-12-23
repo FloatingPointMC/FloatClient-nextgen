@@ -18,7 +18,6 @@
 
 package io.github.floatingpointmc.client.nextgen.util.player;
 
-import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyboardInputEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
@@ -30,33 +29,28 @@ import lombok.extern.log4j.Log4j2;
 @UtilityClass
 public class SprintUtil {
     @Getter
-    private static boolean clientSprinting;
+    private boolean clientSprinting;
     @Getter
-    private static boolean stoppingSprinting;
+    private boolean stoppingSprinting;
 
     static {
         StandaloneEventAPI.getApi().register(SprintUtil.class);
     }
 
-    public static void init() {
+    public void init() {
         log.info("Loaded sprint utilities.");
     }
 
-    public static void trySprinting() {
+    public void trySprinting() {
         clientSprinting = true;
     }
 
-    public static void requestStopSprinting() {
+    public void requestStopSprinting() {
         stoppingSprinting = true;
     }
 
     @EventHandler(1)
-    public static void onTick(TickEvent event) {
+    public void onTick(TickEvent event) {
         clientSprinting = stoppingSprinting = false;
-    }
-
-    @EventHandler(1)
-    public static void onKeyboardInput(KeyboardInputEvent e) {
-        clientSprinting |= e.keyPresses.sprint();
     }
 }
