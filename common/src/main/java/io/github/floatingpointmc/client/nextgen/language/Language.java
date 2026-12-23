@@ -24,6 +24,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
 public final class Language {
@@ -41,7 +42,9 @@ public final class Language {
 
     private Object2ReferenceMap<String, String> loadLanguage(@NotNull String identity) {
         var res = new Object2ReferenceOpenHashMap<String, String>();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(Objects.requireNonNull(Language.class.getResourceAsStream("/assets/floatclient_nextgen/lang/" + identity + ".lang"))))) {
+        String path = "/assets/floatclient_nextgen/lang/" + identity + ".lang";
+        try (var stream = Objects.requireNonNull(Language.class.getResourceAsStream(path), path);
+             var reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (line.startsWith("#")) continue;

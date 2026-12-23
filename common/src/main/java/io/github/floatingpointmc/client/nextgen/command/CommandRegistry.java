@@ -20,7 +20,14 @@ package io.github.floatingpointmc.client.nextgen.command;
 
 import io.github.floatingpointmc.client.nextgen.command.impl.Bind;
 import io.github.floatingpointmc.client.nextgen.command.impl.Toggle;
+import io.github.floatingpointmc.client.nextgen.command.impl.irc.Ban;
+import io.github.floatingpointmc.client.nextgen.command.impl.irc.IRC;
+import io.github.floatingpointmc.client.nextgen.command.impl.irc.Kick;
+import io.github.floatingpointmc.client.nextgen.command.impl.irc.Mute;
+import io.github.floatingpointmc.client.nextgen.command.impl.irc.Unban;
+import io.github.floatingpointmc.client.nextgen.command.impl.irc.Unmute;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.ChatEvent;
+import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
@@ -32,7 +39,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Arrays;
+import java.util.Locale;
 
 @Log4j2
 public final class CommandRegistry {
@@ -42,6 +49,12 @@ public final class CommandRegistry {
         ReferenceSet<Command> cmdSet = new ReferenceOpenHashBigSet<>();
         cmdSet.add(new Bind());
         cmdSet.add(new Toggle());
+        cmdSet.add(new IRC());
+        cmdSet.add(new Ban());
+        cmdSet.add(new Unban());
+        cmdSet.add(new Mute());
+        cmdSet.add(new Unmute());
+        cmdSet.add(new Kick());
         commands = ReferenceSets.unmodifiable(cmdSet);
         StandaloneEventAPI.getApi().register(CommandRegistry.class);
     }
@@ -52,18 +65,33 @@ public final class CommandRegistry {
 
     @EventHandler
     public static void onChat(@NotNull ChatEvent e) {
-        if (e.message.length() > 1 && e.message.startsWith(".")) {
+        String input = e.message.stripLeading();
+        if (input.startsWith(".") && !input.substring(1).isBlank()) {
             e.canceled = true;
-            String[] cmd = e.message.substring(1).split(" ");
-            String command = cmd[0];
-            String[] args = Arrays.copyOfRange(cmd, 1, cmd.length);
+            String[] cmd = input.substring(1).split("\\s", 2);
+            String command = cmd[0].toLowerCase(Locale.ROOT);
+            String body = cmd.length == 2 ? cmd[1] : "";
+            String[] args = switch (command) {
+                case "irc" -> new String[]{body};
+                case "kick" -> body.isBlank() ? new String[0] : body.stripLeading().split("\\s", 2);
+                case "ban", "mute" -> sanctionArgs(body);
+                default -> body.isBlank() ? new String[0] : body.strip().split("\\s+");
+            };
             for (Command impl : commands) {
-                if (impl.aliases.contains(command.toLowerCase())) {
+                if (impl.aliases.contains(command)) {
                     impl.execute(args);
                     return;
                 }
             }
-            PlayerUtil.addMessage(Component.literal("No command named '%s' found!".formatted(command)).withColor(TextColor.RED));
+            PlayerUtil.addMessage(Component.literal(LanguageManager.get("command.unknown").formatted(command)).withColor(TextColor.RED));
         }
+    }
+
+    private static String[] sanctionArgs(String body) {
+        String[] target = body.stripLeading().split("\\s+", 2);
+        if (target.length < 2) return target;
+        String[] duration = target[1].split("\\s", 2);
+        if (duration.length < 2) return target;
+        return new String[]{target[0], duration[0], duration[1]};
     }
 }

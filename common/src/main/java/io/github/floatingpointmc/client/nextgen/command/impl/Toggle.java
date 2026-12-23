@@ -19,6 +19,7 @@
 package io.github.floatingpointmc.client.nextgen.command.impl;
 
 import io.github.floatingpointmc.client.nextgen.command.Command;
+import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.ModuleRegistry;
 import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
 import net.minecraft.network.chat.Component;
@@ -35,18 +36,17 @@ public final class Toggle extends Command {
     @Override
     public void execute(@NotNull String @NotNull [] args) {
         if (args.length != 1) {
-            PlayerUtil.addMessage(Component.literal("Usage: .toggle <module>").withColor(TextColor.RED));
+            PlayerUtil.addMessage(Component.literal(LanguageManager.get("command.toggle.usage")).withColor(TextColor.RED));
             return;
         }
         var module = ModuleRegistry.get(args[0]);
         if (module.isEmpty()) {
-            PlayerUtil.addMessage(Component.literal("Module '%s' not found.".formatted(args[0])).withColor(TextColor.RED));
+            PlayerUtil.addMessage(Component.literal(LanguageManager.get("command.module_missing").formatted(args[0])).withColor(TextColor.RED));
             return;
         }
         module.get().toggle();
-        PlayerUtil.addMessage(Component.literal("Toggled module ").withColor(TextColor.GREEN)
-                .append(Component.literal(module.get().getName())).withColor(TextColor.YELLOW)
-                .append(Component.literal("!").withColor(TextColor.GREEN))
-        );
+        PlayerUtil.addMessage(Component.translatableWithFallback("floatclient_nextgen.command.toggle.success",
+                LanguageManager.get("command.toggle.success"),
+                Component.literal(module.get().getName()).withColor(TextColor.YELLOW)).withColor(TextColor.GREEN));
     }
 }

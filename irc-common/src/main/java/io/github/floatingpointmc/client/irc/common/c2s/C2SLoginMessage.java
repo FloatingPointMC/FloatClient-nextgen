@@ -18,12 +18,12 @@
 
 package io.github.floatingpointmc.client.irc.common.c2s;
 
-import io.github.floatingpointmc.fpt.protocol.message.Message;
+import io.github.floatingpointmc.fpt.protocol.message.impl.C2SMessage;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
 
 @NoArgsConstructor
 @AllArgsConstructor
-public class C2SLoginMessage implements Message {
+public final class C2SLoginMessage implements C2SMessage {
     public String username, password;
 }

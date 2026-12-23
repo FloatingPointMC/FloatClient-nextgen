@@ -21,6 +21,7 @@ package io.github.floatingpointmc.client.nextgen;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.floatingpointmc.client.nextgen.command.CommandRegistry;
 import io.github.floatingpointmc.client.nextgen.config.ConfigManager;
+import io.github.floatingpointmc.client.nextgen.irc.IRCGame;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.ModuleRegistry;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
@@ -96,6 +97,7 @@ public final class FloatClientNextgen {
     }
 
     public static void shutdown() {
+        IRCGame.shutdown();
         log.info("Shutting down...");
         ModuleRegistry.shutdown();
     }

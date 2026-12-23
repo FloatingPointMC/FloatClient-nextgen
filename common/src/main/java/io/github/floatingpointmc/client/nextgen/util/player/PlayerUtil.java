@@ -18,6 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.util.player;
 
+import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
@@ -52,7 +53,11 @@ public class PlayerUtil {
     }
 
     public void addMessage(@NotNull Component component) {
-        mc.gui.hud.getChat().addClientSystemMessage(Component.literal("[Float] ")
+        addMessage(component, FloatClientNextgen.NAME);
+    }
+
+    public void addMessage(@NotNull Component component, @NotNull String prefix) {
+        mc.gui.hud.getChat().addClientSystemMessage(Component.literal(prefix.isBlank() ? "" : "[" + prefix + "] ")
                 .withColor(TextColor.LIGHT_PURPLE)
                 .append(component)
         );

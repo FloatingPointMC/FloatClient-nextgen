@@ -18,10 +18,30 @@
 
 package io.github.floatingpointmc.client.irc.common;
 
+import io.github.floatingpointmc.client.irc.common.c2s.C2SChatMessage;
+import io.github.floatingpointmc.client.irc.common.c2s.C2SKeepAliveMessage;
+import io.github.floatingpointmc.client.irc.common.c2s.C2SLoginMessage;
+import io.github.floatingpointmc.client.irc.common.c2s.C2SLogoutMessage;
+import io.github.floatingpointmc.client.irc.common.c2s.C2SModMessage;
+import io.github.floatingpointmc.client.irc.common.c2s.C2SRegisterMessage;
+import io.github.floatingpointmc.client.irc.common.s2c.S2CAcceptedMessage;
+import io.github.floatingpointmc.client.irc.common.s2c.S2CChatMessage;
+import io.github.floatingpointmc.client.irc.common.s2c.S2CDeniedMessage;
+import io.github.floatingpointmc.client.irc.common.s2c.S2CKeepAliveMessage;
+import io.github.floatingpointmc.client.irc.common.s2c.S2CKickMessage;
+import io.github.floatingpointmc.fpt.codec.Codec;
 import io.github.floatingpointmc.fpt.protocol.Protocol;
-import io.github.floatingpointmc.fpt.protocol.message.impl.C2SMessage;
 
 public class IRC {
-    public static final Protocol PROTOCOL = Protocol.create("FloatClient", 1)
-            .registerC2S(C2SMessage.class);
+    public static final Protocol PROTOCOL = Protocol.create("FloatClient", 8)
+            .codec(Codec.defaultCodecMap()
+                    .put(C2SModMessage.Type.class, Codec.enumCodec(C2SModMessage.Type.class))
+                    .put(S2CAcceptedMessage.Type.class, Codec.enumCodec(S2CAcceptedMessage.Type.class))
+                    .put(S2CChatMessage.UserRank.class, Codec.enumCodec(S2CChatMessage.UserRank.class))
+                    .put(S2CDeniedMessage.Denial.class, S2CDeniedMessage.CODEC)
+                    .put(S2CKickMessage.Kick.class, S2CKickMessage.CODEC))
+            .registerC2S(C2SLoginMessage.class, C2SChatMessage.class, C2SLogoutMessage.class,
+                    C2SKeepAliveMessage.class, C2SModMessage.class, C2SRegisterMessage.class)
+            .registerS2C(S2CChatMessage.class, S2CAcceptedMessage.class, S2CDeniedMessage.class,
+                    S2CKeepAliveMessage.class, S2CKickMessage.class);
 }

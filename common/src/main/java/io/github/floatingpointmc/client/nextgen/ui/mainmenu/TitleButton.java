@@ -18,13 +18,13 @@
 
 package io.github.floatingpointmc.client.nextgen.ui.mainmenu;
 
+import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.component.impl.AnimatedButton;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 
@@ -45,6 +45,6 @@ public class TitleButton extends AnimatedButton {
         RenderUtil.drawRoundedRect(graphics, x + 6.5f, y + 6.5f, x + height - 6.5f, y + height - 6.5f, 3, MathUtil.reAlpha(Colors.DARK_THEME, 89));
         RenderUtil.drawRoundedOutline(graphics, x + 6, y + 6, height - 6, y + height - 6, 3, 0.5f, MathUtil.reAlpha(Colors.LIGHT_THEME, 189));
         RenderUtil.drawImage(graphics, icon, x + 10, y + 10, height - 20, height - 20);
-        FontRegistry.GEIST.drawString(graphics, Component.translatable(key).getString(), 6, x + 28, y + 6, Colors.EXTREME_LIGHT_THEME, true);
+        FontRegistry.GEIST.drawString(graphics, LanguageManager.get(key), 6, x + 28, y + 6, Colors.EXTREME_LIGHT_THEME, true);
     }
 }

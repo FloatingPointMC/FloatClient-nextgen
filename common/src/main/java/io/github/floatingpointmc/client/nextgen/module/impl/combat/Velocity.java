@@ -38,7 +38,7 @@ public class Velocity extends Module {
 
     public Velocity() {
         super("velocity", Category.COMBAT);
-        addArguments(mode);
+        addArguments(mode, jumpResetHurtTime, jumpWhen);
     }
 
     @Override

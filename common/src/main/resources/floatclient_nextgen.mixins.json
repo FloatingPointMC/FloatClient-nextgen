@@ -8,6 +8,7 @@
     "BlurLifecycleMixin",
     "ChatScreenMixin",
     "ClientPacketListenerMixin",
+    "EditBoxMixin",
     "FirstPersonHandsAndItemsRendererMixin",
     "GameRendererMixin",
     "GuiMixin",

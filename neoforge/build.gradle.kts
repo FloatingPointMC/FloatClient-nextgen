@@ -48,6 +48,8 @@ repositories {
 }
 
 dependencies {
+    implementation(project(":irc-client")) { exclude(group = "io.netty") }
+    add("shadowBundle", project(":irc-client")) { exclude(group = "io.netty") }
     minecraft("net.minecraft:minecraft:${rootProject.property("minecraft_version")}")
     add("neoForge", "net.neoforged:neoforge:${rootProject.property("neoforge_version")}")
 

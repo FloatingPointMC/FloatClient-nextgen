@@ -18,6 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.ui.clickui.component.argument.impl;
 
+import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.RangeSlider;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.ClickUI;
@@ -87,7 +88,8 @@ public class RangeSliderComponent extends ArgumentComponent<RangeSlider> {
         RenderUtil.drawRoundedRect(graphics, x + 2, y + 13, x + 70, y + 15, 1, lightWhite);
         RenderUtil.drawRoundedRect(graphics, x + xStart - 2, y + 11, x + 4 + xStart, y + 17, 3, white);
         RenderUtil.drawRoundedRect(graphics, x + xEnd - 2, y + 11, x + 4 + xEnd, y + 17, 3, white);
-        String text = formatter.format(argument.getMinValue()) + "-" + formatter.format(argument.getMaxValue());
+        String text = LanguageManager.get("setting.range").formatted(
+                formatter.format(argument.getMinValue()), formatter.format(argument.getMaxValue()));
         int bg = MathUtil.reAlpha(Colors.MAIN_THEME, (int) (ClickUI.alphaAnimation.calculate() * 0.18f));
         int textColor = MathUtil.reAlpha(0xD6C7FA, ClickUI.alphaAnimation.calculate());
         float textWidth = FontRegistry.GEIST.width(text, 3.5f);

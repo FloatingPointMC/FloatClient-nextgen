@@ -19,19 +19,40 @@
 package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
 import io.github.floatingpointmc.client.nextgen.event.impl.player.ChatEvent;
+import io.github.floatingpointmc.client.nextgen.irc.IRCChatInput;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChatScreen.class)
 public class ChatScreenMixin {
-    @Inject(method = "handleChatInput", at = @At(value = "INVOKE", target = "Ljava/lang/String;startsWith(Ljava/lang/String;)Z"), cancellable = true)
+    @Shadow protected EditBox input;
+
+    @Inject(method = "init", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/EditBox;setValue(Ljava/lang/String;)V"))
+    private void enableIrcInput(CallbackInfo callback) {
+        ((IRCChatInput) input).floatClient$enableIrcInput();
+    }
+
+    @Inject(method = "handleChatInput", at = @At("HEAD"), cancellable = true)
     private void onChat(String msg, boolean addToRecent, CallbackInfo ci) {
+        if (((IRCChatInput) input).floatClient$inputRejected()) {
+            ci.cancel();
+            if (addToRecent) {
+                Minecraft.getInstance().gui.hud.getChat().addRecentChat(msg);
+            }
+            return;
+        }
         ChatEvent event = new ChatEvent(msg);
         StandaloneEventAPI.getApi().call(event);
         if (event.canceled) ci.cancel();
+        if (addToRecent) {
+            Minecraft.getInstance().gui.hud.getChat().addRecentChat(msg);
+        }
     }
 }

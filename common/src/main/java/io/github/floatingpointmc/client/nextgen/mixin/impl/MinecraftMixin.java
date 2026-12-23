@@ -25,6 +25,7 @@ import io.github.floatingpointmc.client.nextgen.FloatMetadataResources;
 import io.github.floatingpointmc.client.nextgen.account.UserWrapper;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
+import io.github.floatingpointmc.client.nextgen.irc.IRCGame;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.Animation;
 import io.github.floatingpointmc.client.nextgen.util.io.KeyboardUtil;
 import io.github.floatingpointmc.client.nextgen.util.player.InteractionUtil;
@@ -57,6 +58,7 @@ public class MinecraftMixin {
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void tick(CallbackInfo ci) {
+        IRCGame.tick();
         StandaloneEventAPI.getApi().call(new TickEvent());
     }
 

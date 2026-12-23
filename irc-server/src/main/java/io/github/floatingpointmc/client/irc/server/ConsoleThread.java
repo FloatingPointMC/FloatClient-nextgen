@@ -27,17 +27,28 @@ import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
 
 @Log4j2
-public class ConsoleThread extends Thread {
+public class ConsoleThread extends Thread implements AutoCloseable {
+    private final ServerMessageHandler handler;
+    private final CountDownLatch stop;
     private final Terminal terminal;
     private final LineReader reader;
 
-    public ConsoleThread() throws IOException {
+    ConsoleThread(ServerMessageHandler handler, CountDownLatch stop) throws IOException {
         super("Console Thread");
+        this.handler = handler;
+        this.stop = stop;
         setDaemon(true);
         terminal = TerminalBuilder.builder()
                 .system(true)
+                .encoding(StandardCharsets.UTF_8)
+                .stdinEncoding(StandardCharsets.UTF_8)
+                .stdoutEncoding(StandardCharsets.UTF_8)
+                .stderrEncoding(StandardCharsets.UTF_8)
                 .build();
         reader = LineReaderBuilder.builder()
                 .terminal(terminal)
@@ -47,7 +58,7 @@ public class ConsoleThread extends Thread {
 
     @Override
     public void run() {
-        while (true) {
+        while (stop.getCount() != 0) {
             String line;
             try {
                 line = reader.readLine("> ");
@@ -56,21 +67,46 @@ public class ConsoleThread extends Thread {
             } catch (EndOfFileException e) {
                 break;
             }
-            handleCommand(line);
+            try {
+                handleCommand(line);
+            } catch (IllegalArgumentException invalid) {
+                log.warn("用法：ban|mute <账号> <秒数，-1 表示永久> <原因>，unban|unmute <账号> 或 kick <账号> [原因]");
+            } catch (Exception failure) {
+                log.error("管理操作失败：{}", failure.getClass().getSimpleName());
+            }
         }
     }
 
     private void handleCommand(String line) {
         if (line.isBlank()) return;
-        String[] args = line.split(" ");
-        switch (args[0]) {
-            case "stop", "end", "exit" -> {
-                IRCServer.INSTANCE.stopServer();
-                while (true) {
-                    Thread.onSpinWait();
+        line = line.strip();
+        String[] parts = line.split("\\s+", 2);
+        String verb = parts[0].toLowerCase(Locale.ROOT);
+        switch (verb) {
+            case "stop", "end", "exit" -> stop.countDown();
+            case "op", "deop" -> {
+                if (parts.length != 2 || parts[1].chars().anyMatch(Character::isWhitespace)) {
+                    log.warn("用法：{} <账号>", verb);
+                    return;
                 }
+                boolean enabled = verb.equals("op");
+                String failure = handler.setOperator(parts[1], enabled);
+                if (failure != null) log.warn("{} 失败：{}", verb, failure);
+                else log.info("已{}账号 {} 的管理员权限", enabled ? "授予" : "撤销", parts[1]);
             }
-            default -> log.info("Unknown command: {}", args[0]);
+            case "ban", "mute", "unban", "unmute", "kick" -> {
+                var command = Moderation.parse(line);
+                var failure = handler.moderate(command);
+                if (failure != null) log.warn("{}", failure);
+                else log.info("已对账号 {} 执行 {}", command.username(), verb);
+            }
+            default -> log.info("可用命令：op, deop, ban, mute, unban, unmute, kick, stop");
         }
+    }
+
+    @Override
+    public void close() throws IOException {
+        JLineAppender.setReader(null);
+        terminal.close();
     }
 }

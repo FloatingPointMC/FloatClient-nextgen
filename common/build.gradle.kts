@@ -20,6 +20,7 @@ loom {
 }
 
 dependencies {
+    compileOnly(project(":irc-client"))
     minecraft("net.minecraft:minecraft:${rootProject.property("minecraft_version")}")
     compileOnly("net.fabricmc:fabric-loader:${rootProject.property("fabric_loader_version")}")
     compileOnly("com.viaversion:viaversion-common:5.13.1-SNAPSHOT")

@@ -19,9 +19,13 @@
 package io.github.floatingpointmc.client.nextgen.ui.mainmenu;
 
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
+import io.github.floatingpointmc.client.nextgen.irc.IRCGame;
+import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.ui.account.AccountScreen;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
+import io.github.floatingpointmc.client.nextgen.ui.component.impl.AnimatedButton;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
+import io.github.floatingpointmc.client.nextgen.ui.irc.IRCScreen;
 import io.github.floatingpointmc.client.nextgen.util.math.FunctionUtil;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
@@ -45,6 +49,10 @@ public class FloatTitleScreen extends Screen {
     private static final TitleButton SINGLEPLAYER;
     private static final TitleButton MULTIPLAYER;
     private static final AccountButton ACCOUNT;
+    private AnimatedButton irc;
+    private String ircLabel;
+    private int ircRight;
+    private int ircLeft;
     private int fadingStage;
     private @Nullable FunctionUtil<Float> animation;
 
@@ -84,6 +92,35 @@ public class FloatTitleScreen extends Screen {
         animation = null;
     }
 
+    private void updateIrcButton() {
+        String username = IRCGame.onlineUsername();
+        String label = username == null ? LanguageManager.get("menu.irc.guest")
+                : LanguageManager.get("menu.irc").formatted(username);
+        int right = width - 18 - (int) Math.ceil(ACCOUNT.buttonWidth()) - 8;
+        if (right == ircRight && label.equals(ircLabel)) return;
+        ircRight = right;
+        ircLabel = label;
+
+        int logoRight = 46 + (int) Math.ceil(FontRegistry.GEIST.width(FloatClientNextgen.NAME, 6));
+        int available = right - logoRight - 8 - 16;
+        if (FontRegistry.GEIST.width(label, 6) > available) {
+            String ellipsis = LanguageManager.get("gui.ellipsis");
+            int end = label.length();
+            while (end > 0 && FontRegistry.GEIST.width(label.substring(0, end) + ellipsis, 6) > available) {
+                end--;
+            }
+            label = label.substring(0, end) + ellipsis;
+        }
+        int buttonWidth = (int) Math.ceil(FontRegistry.GEIST.width(label, 6)) + 16;
+        ircLeft = right - buttonWidth;
+        irc = new AnimatedButton(label, buttonWidth, 28,
+                new Color(MathUtil.reAlpha(Colors.EXTREME_DARK_THEME, 65)),
+                new Color(MathUtil.reAlpha(Colors.PINK, 166)),
+                new Color(MathUtil.reAlpha(Colors.DARK_THEME, 85)),
+                new Color(MathUtil.reAlpha(Colors.LIGHT_THEME, 166)),
+                () -> minecraft.gui.setScreen(new IRCScreen(this)));
+    }
+
     @Override
     public void extractRenderState(@NotNull GuiGraphicsExtractor graphics) {
         RenderUtil.drawImage(graphics, BACKGROUND, 0, 0, graphics.guiWidth(), graphics.guiHeight());
@@ -112,12 +149,16 @@ public class FloatTitleScreen extends Screen {
         int mouseX = (int) minecraft.mouseHandler.getScaledXPos(minecraft.getWindow());
         int mouseY = (int) minecraft.mouseHandler.getScaledYPos(minecraft.getWindow());
         RenderUtil.drawImage(graphics, ICON, 18, 8, 28, 28);
-        FontRegistry.GEIST.drawString(graphics, "Float", 6, 46, 10, Colors.EXTREME_LIGHT_THEME, true);
+        FontRegistry.GEIST.drawString(graphics, FloatClientNextgen.NAME, 6, 46, 10, Colors.EXTREME_LIGHT_THEME, true);
         FontRegistry.SANS.drawString(graphics, "Nextgen", 3, 46.5f, 24, Colors.EXTREME_LIGHT_THEME, true);
         ACCOUNT.draw(graphics, width - 18, 10, mouseX, mouseY);
+        updateIrcButton();
+        irc.draw(graphics, ircLeft, 10, mouseX, mouseY);
         SINGLEPLAYER.draw(graphics, startX + 20, centerY - 60, mouseX, mouseY);
         MULTIPLAYER.draw(graphics, startX + 20, centerY - 20, mouseX, mouseY);
-        FontRegistry.SANS.drawString(graphics, "%s%s%s | Minecraft %s".formatted(FloatClientNextgen.NAME, FloatClientNextgen.EDITION, FloatClientNextgen.VERSION, SharedConstants.getCurrentVersion().name()), 3, 18, height - 30, Colors.EXTREME_LIGHT_THEME, true);
+        String version = "%s%s%s | Minecraft %s".formatted(FloatClientNextgen.NAME,
+                FloatClientNextgen.EDITION, FloatClientNextgen.VERSION, SharedConstants.getCurrentVersion().name());
+        FontRegistry.SANS.drawString(graphics, version, 3, 18, height - 30, Colors.EXTREME_LIGHT_THEME, true);
         FontRegistry.SANS.drawString(graphics, "© 2026 FloatingPoint-MC", 3, 18, height - 20, Colors.EXTREME_LIGHT_THEME, true);
         String mojang = Component.translatable("title.credits").getString();
         FontRegistry.SANS.drawString(graphics, mojang, 3, width - FontRegistry.GEIST.width(mojang, 3) - 18, height - 20, Colors.EXTREME_LIGHT_THEME, true);
@@ -129,6 +170,7 @@ public class FloatTitleScreen extends Screen {
         int centerY = height / 2;
         if (fadingStage < 1 || animation == null) return true;
         ACCOUNT.click(width - 18, 10, mouseX, mouseY);
+        if (irc != null) irc.click(ircLeft, 10, mouseX, mouseY);
         int startX = (int) (width * 0.05f + animation.calculate() - 200);
         SINGLEPLAYER.click(startX + 20, centerY - 60, mouseX, mouseY);
         MULTIPLAYER.click(startX + 20, centerY - 20, mouseX, mouseY);

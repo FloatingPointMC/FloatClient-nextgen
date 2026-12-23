@@ -18,53 +18,44 @@
 
 package io.github.floatingpointmc.client.irc.server;
 
-import com.zaxxer.hikari.HikariConfig;
-import com.zaxxer.hikari.HikariDataSource;
 import io.github.floatingpointmc.client.irc.common.IRC;
 import io.github.floatingpointmc.fpt.server.FPTServer;
 import io.github.floatingpointmc.fpt.server.FPTServerFactory;
-import io.github.floatingpointmc.fpt.transport.netty.websocket.WebSocketTransport;
-import lombok.extern.log4j.Log4j2;
+import io.github.floatingpointmc.fpt.transport.TransportProvider;
+import io.github.floatingpointmc.fpt.transport.netty.NettyProvider;
+import io.netty.handler.ssl.SslContextBuilder;
+import io.netty.handler.ssl.SslProvider;
 
-import java.io.IOException;
+import javax.net.ssl.SSLException;
+import java.io.File;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
-@Log4j2
-public class IRCServer {
-    public static IRCServer INSTANCE;
-    private final Storage storage;
+public final class IRCServer implements AutoCloseable {
+    private static final int TICK_MILLIS = 50;
     private final FPTServer server;
+    private final ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().name("IRC tick").factory());
 
-    public IRCServer(String portStr, String dbUrl, String dbUser, String dbPass) {
-        INSTANCE = this;
-        HikariConfig hikariConfig = new HikariConfig();
-        hikariConfig.setJdbcUrl(dbUrl);
-        hikariConfig.setUsername(dbUser);
-        hikariConfig.setPassword(dbPass);
-        storage = new Storage(this, new HikariDataSource(hikariConfig));
-        try {
-            int port = Integer.parseInt(portStr);
-            log.info("Starting server...");
-            server = FPTServerFactory.create("0.0.0.0", port, IRC.PROTOCOL)
-                    .transport(new WebSocketTransport())
-                    .handler(new ServerMessageHandler())
-                    .run();
-        } catch (NumberFormatException e) {
-            log.error("Invalid port number: {}", portStr);
-            throw e;
-        }
+    IRCServer(String host, int port, TransportProvider transport, ServerMessageHandler handler) {
+        server = FPTServerFactory.create(host, port, IRC.PROTOCOL).transport(transport).handler(handler).run();
+        ticker.scheduleAtFixedRate(handler::tick, TICK_MILLIS, TICK_MILLIS, TimeUnit.MILLISECONDS);
     }
 
-    public void run() throws IOException {
-        new ConsoleThread().start();
-        log.info("Done.");
-        while (server.isRunning()) {
-            Thread.onSpinWait();
-        }
+    static TransportProvider transport(String cert, String key) throws SSLException {
+        var websocket = new NettyProvider("websocket", IRCWebSocket::install);
+        return websocket.tls(SslContextBuilder.forServer(new File(cert), new File(key))
+                .sslProvider(SslProvider.JDK).protocols("TLSv1.3", "TLSv1.2").build());
     }
 
-    public void stopServer() {
-        log.info("Stopping server...");
+    int port() {
+        return server.getPort();
+    }
+
+    @Override
+    public void close() {
+        ticker.close();
         server.stop();
-        storage.stop();
     }
 }

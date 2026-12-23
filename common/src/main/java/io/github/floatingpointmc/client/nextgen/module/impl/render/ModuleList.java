@@ -121,9 +121,10 @@ public class ModuleList extends Module {
                 switch (suffix) {
                     case SelectionList selectionList ->
                             this.suffix = LanguageManager.get("module.%s.%s.entry.%s".formatted(module.getIdentity(), selectionList.identity, selectionList.getValue()));
-                    case CheckBox checkBox -> this.suffix = checkBox.getValue() ? "Enabled" : "Disabled";
+                    case CheckBox checkBox -> this.suffix = LanguageManager.get(checkBox.getValue() ? "setting.enabled" : "setting.disabled");
                     case Slider slider -> this.suffix = formatter.format(slider.getValue());
-                    case RangeSlider rangeSlider -> this.suffix = formatter.format(rangeSlider.getMinValue()) + "-" + formatter.format(rangeSlider.getMaxValue());
+                    case RangeSlider rangeSlider -> this.suffix = LanguageManager.get("setting.range").formatted(
+                            formatter.format(rangeSlider.getMinValue()), formatter.format(rangeSlider.getMaxValue()));
                     default -> {
                     }
                 }

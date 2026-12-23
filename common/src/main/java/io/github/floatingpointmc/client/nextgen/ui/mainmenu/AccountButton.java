@@ -37,10 +37,15 @@ public class AccountButton extends AnimatedButton {
         super(key, width, height, unhoveredFill, unhoveredBorder, hoveredFill, hoveredBorder, clickListener);
     }
 
+    float buttonWidth() {
+        return FontRegistry.GEIST.width(mc.getUser().getName(), 6) + 32;
+    }
+
     @Override
     public void draw(@NotNull GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
-        float fontWidth = FontRegistry.GEIST.width(mc.getUser().getName(), 6);
-        if (MathUtil.isHovered(x - fontWidth - 32, y, x, y + 28, mouseX, mouseY)) {
+        float buttonWidth = buttonWidth();
+        float left = x - buttonWidth;
+        if (MathUtil.isHovered(left, y, x, y + 28, mouseX, mouseY)) {
             if (!hovered) {
                 hovered = true;
                 animation = FunctionUtil.linear(animation.calculate(), 1, 100);
@@ -49,15 +54,14 @@ public class AccountButton extends AnimatedButton {
             hovered = false;
             animation = FunctionUtil.linear(animation.calculate(), 0, 100);
         }
-        renderBackground(graphics, x - fontWidth - 32, y, fontWidth + 32, 28);
-        PlayerFaceExtractor.extractRenderState(graphics, mc.getSkinManager().createLookup(mc.getGameProfile(), false).get().body().texturePath(), (int) (x - fontWidth - 26), y + 4, 20, true, false, -1);
-        FontRegistry.GEIST.drawString(graphics, mc.getUser().getName(), 6, x - fontWidth - 4, y + 6, Colors.EXTREME_LIGHT_THEME);
+        renderBackground(graphics, left, y, buttonWidth, 28);
+        PlayerFaceExtractor.extractRenderState(graphics, mc.getSkinManager().createLookup(mc.getGameProfile(), false).get().body().texturePath(), (int) (left + 6), y + 4, 20, true, false, -1);
+        FontRegistry.GEIST.drawString(graphics, mc.getUser().getName(), 6, left + 28, y + 6, Colors.EXTREME_LIGHT_THEME);
     }
 
     @Override
     public void click(float x, float y, double mouseX, double mouseY) {
-        float fontWidth = FontRegistry.GEIST.width(mc.getUser().getName(), 6);
-        if (MathUtil.isHovered(x - fontWidth - 32, y, x, y + 28, mouseX, mouseY)) {
+        if (MathUtil.isHovered(x - buttonWidth(), y, x, y + 28, mouseX, mouseY)) {
             clickListener.run();
         }
     }

@@ -72,7 +72,7 @@ public class AccountScreen extends Screen {
     private int accountScroll;
 
     public AccountScreen() {
-        super(Component.literal(LanguageManager.get("account.title")));
+        super(Component.literal("ACCOUNT MANAGER"));
         loadAccounts();
         if (temporaryAccount != null) activeAccount = temporaryAccount;
         layoutButtons();
@@ -88,7 +88,7 @@ public class AccountScreen extends Screen {
         int panelX = 0, panelY = 0, panelWidth = PANEL_WIDTH;
         graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 430, 0xE60F001B);
         graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 2, Colors.LIGHT_THEME);
-        drawText(graphics, LanguageManager.get("account.title"), panelX + 24, panelY + 20, 7, Colors.PINK);
+        drawText(graphics, title.getString(), panelX + 24, panelY + 20, 7, Colors.PINK);
 
         switch (view) {
             case MANAGER -> drawManager(graphics, panelX, panelY, panelWidth);

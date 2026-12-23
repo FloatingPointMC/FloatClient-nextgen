@@ -19,6 +19,7 @@
 package io.github.floatingpointmc.client.nextgen.command.impl;
 
 import io.github.floatingpointmc.client.nextgen.command.Command;
+import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.ModuleRegistry;
 import io.github.floatingpointmc.client.nextgen.util.io.KeyboardUtil;
@@ -38,35 +39,26 @@ public final class Bind extends Command {
     @Override
     public void execute(@NotNull String @NotNull [] args) {
         if (args.length != 2) {
-            PlayerUtil.addMessage(Component.literal("Usage: .bind <module> <key>").withColor(TextColor.RED));
+            PlayerUtil.addMessage(Component.literal(LanguageManager.get("command.bind.usage")).withColor(TextColor.RED));
             return;
         }
         Optional<Module> module = ModuleRegistry.get(args[0].toLowerCase());
         if (module.isEmpty()) {
-            PlayerUtil.addMessage(Component.literal("Module '%s' not found!".formatted(args[0])).withColor(TextColor.RED));
+            PlayerUtil.addMessage(Component.literal(LanguageManager.get("command.module_missing").formatted(args[0])).withColor(TextColor.RED));
             return;
         }
-        if ("none".equalsIgnoreCase(args[1])) {
-            module.get().setKey(0);
-            PlayerUtil.addMessage(Component.literal("Bound ").withColor(TextColor.GREEN)
-                    .append(Component.literal(module.get().getName()).withColor(TextColor.AQUA))
-                    .append(Component.literal(" to ").withColor(TextColor.GREEN))
-                    .append(Component.literal("None").withColor(TextColor.YELLOW))
-                    .append(Component.literal("!").withColor(TextColor.GREEN))
-            );
-            return;
-        }
-        int key = KeyboardUtil.NAME_TO_KEY.getOrDefault(args[1].toUpperCase(), -1);
+        boolean unbind = "none".equalsIgnoreCase(args[1]);
+        int key = unbind ? 0 : KeyboardUtil.NAME_TO_KEY.getOrDefault(args[1].toUpperCase(), -1);
         if (key == -1) {
-            PlayerUtil.addMessage(Component.literal("Unknown key '%s'!".formatted(args[1])).withColor(TextColor.RED));
+            PlayerUtil.addMessage(Component.literal(LanguageManager.get("command.bind.unknown").formatted(args[1]))
+                    .withColor(TextColor.RED));
             return;
         }
         module.get().setKey(key);
-        PlayerUtil.addMessage(Component.literal("Bound ").withColor(TextColor.GREEN)
-                .append(Component.literal(module.get().getName()).withColor(TextColor.AQUA))
-                .append(Component.literal(" to ").withColor(TextColor.GREEN))
-                .append(Component.literal(KeyboardUtil.KEY_TO_NAME.get(key)).withColor(TextColor.YELLOW))
-                .append(Component.literal("!").withColor(TextColor.GREEN))
-        );
+        String keyName = unbind ? LanguageManager.get("command.bind.none") : KeyboardUtil.KEY_TO_NAME.get(key);
+        PlayerUtil.addMessage(Component.translatableWithFallback("floatclient_nextgen.command.bind.success",
+                LanguageManager.get("command.bind.success"),
+                Component.literal(module.get().getName()).withColor(TextColor.AQUA),
+                Component.literal(keyName).withColor(TextColor.YELLOW)).withColor(TextColor.GREEN));
     }
 }

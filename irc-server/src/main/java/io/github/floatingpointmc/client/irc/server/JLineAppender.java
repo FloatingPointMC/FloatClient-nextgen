@@ -1,3 +1,21 @@
+/*
+ * FloatClient-nextgen - A free auxiliary mod for Minecraft Java Edition.
+ * Copyright (C) 2026  FloatingPoint-MC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package io.github.floatingpointmc.client.irc.server;
 
 import org.apache.logging.log4j.core.*;
@@ -10,7 +28,6 @@ import org.apache.logging.log4j.core.config.plugins.PluginFactory;
 import org.apache.logging.log4j.core.layout.PatternLayout;
 import org.jline.reader.LineReader;
 
-import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 
 @Plugin(
@@ -21,13 +38,15 @@ import java.nio.charset.StandardCharsets;
 )
 public final class JLineAppender extends AbstractAppender {
     private static volatile LineReader reader;
+    private final StringLayout messageLayout;
 
     public JLineAppender(
             String name,
             Filter filter,
-            Layout<? extends Serializable> layout
+            StringLayout layout
     ) {
         super(name, filter, layout, true, Property.EMPTY_ARRAY);
+        messageLayout = layout;
     }
 
     public static void setReader(LineReader reader) {
@@ -37,15 +56,11 @@ public final class JLineAppender extends AbstractAppender {
     @Override
     public void append(LogEvent event) {
         LineReader current = reader;
-
+        String message = messageLayout.toSerializable(event);
         if (current == null) {
+            System.out.writeBytes(message.getBytes(StandardCharsets.UTF_8));
             return;
         }
-
-        String message = new String(
-                getLayout().toByteArray(event),
-                StandardCharsets.UTF_8
-        );
 
         synchronized (current) {
             current.printAbove(message.stripTrailing());
@@ -56,7 +71,7 @@ public final class JLineAppender extends AbstractAppender {
     public static JLineAppender createAppender(
             @PluginAttribute("name") String name,
             @PluginElement("Filter") Filter filter,
-            @PluginElement("Layout") Layout<? extends Serializable> layout
+            @PluginElement("Layout") StringLayout layout
     ) {
         if (name == null) {
             LOGGER.error("No name provided for JLineAppender");

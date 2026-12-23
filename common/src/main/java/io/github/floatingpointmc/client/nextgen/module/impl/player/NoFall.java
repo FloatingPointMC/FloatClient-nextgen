@@ -20,6 +20,7 @@ package io.github.floatingpointmc.client.nextgen.module.impl.player;
 
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PreMotionEvent;
+import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
@@ -169,7 +170,7 @@ public class NoFall extends Module {
                     } else if (!warned) {
                         warned = true;
                         // Notification
-                        PlayerUtil.addMessage(Component.literal("no water bucket"));
+                        PlayerUtil.addMessage(Component.literal(LanguageManager.get("missing.water_bucket")));
                     }
                 }
             }

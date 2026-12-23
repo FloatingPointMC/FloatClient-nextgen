@@ -22,6 +22,7 @@ package io.github.floatingpointmc.client.nextgen.module.impl.render;
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PostMotionEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.render.Render2DEvent;
+import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.ModuleRegistry;
@@ -58,7 +59,7 @@ public class HUD extends Module {
     @EventHandler
     public void onRender2D(@NotNull Render2DEvent e) {
         if (mc.player == null) return;
-        String client = String.format("%s %s%s", FloatClientNextgen.NAME, FloatClientNextgen.EDITION, FloatClientNextgen.VERSION);
+        String client = FloatClientNextgen.NAME + " " + FloatClientNextgen.EDITION + FloatClientNextgen.VERSION;
         float clientWidth = FontRegistry.SANS.width(client, 8);
         RenderUtil.drawRoundedRect(e.graphics, 6, 7, clientWidth + 34, 27, 3, new Color(15, 15, 20, 121).getRGB());if (bloom.getValue()) {
             BlurUtil.bloomKawase(e.graphics, 3, 2,
@@ -68,13 +69,13 @@ public class HUD extends Module {
         RenderUtil.drawImage(e.graphics, ICON, 9, 9, 16, 16);
         FontRegistry.SANS.drawString(e.graphics, client, 8, 26, 5, 0xFFFCFCFC, true);
 
-        String info = "Block Rate: " + (int) ((totalBlockTicks / 20.0) * 100) + "%";
+        String info = LanguageManager.get("hud.block_rate").formatted((int) ((totalBlockTicks / 20.0) * 100));
         int height = mc.getWindow().getGuiScaledHeight();
         FontRegistry.BALOO.drawString(e.graphics, info, 6f, 4, height - 32
                 , Color.WHITE.getRGB());
-        FontRegistry.BALOO.drawString(e.graphics, "Speed: %sbps".formatted(FORMAT.format(moveSpeed)), 6f, 10 + FontRegistry.BALOO.width(info, 6f), height - 32, Color.WHITE.getRGB());
+        FontRegistry.BALOO.drawString(e.graphics, LanguageManager.get("hud.speed").formatted(FORMAT.format(moveSpeed)), 6f, 10 + FontRegistry.BALOO.width(info, 6f), height - 32, Color.WHITE.getRGB());
         Vec3 position = mc.player.getPosition(mc.getDeltaTracker().getRealtimeDeltaTicks());
-        FontRegistry.BALOO.drawString(e.graphics, "Position: %d %d %d".formatted((int) position.x, (int) position.y, (int) position.z), 6f, 4, height - 18, Color.WHITE.getRGB());
+        FontRegistry.BALOO.drawString(e.graphics, LanguageManager.get("hud.position").formatted((int) position.x, (int) position.y, (int) position.z), 6f, 4, height - 18, Color.WHITE.getRGB());
     }
 
     @EventHandler
