@@ -28,7 +28,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named = "IRC_TEST_DBURL", matches = "jdbc:mariadb://.+")
 class SanctionsTest {
-    private final long accountId = ThreadLocalRandom.current().nextLong(100, Long.MAX_VALUE);
+    private final long accountId = ThreadLocalRandom.current().nextLong(100, Long.MAX_VALUE / 2);
+    private final long operatorId = allocateDistinctId(accountId);
+
+    private static long allocateDistinctId(long excluded) {
+        long candidate;
+        do {
+            candidate = ThreadLocalRandom.current().nextLong(100, Long.MAX_VALUE / 2);
+        } while (candidate == excluded);
+        return candidate;
+    }
 
     private Sanctions open() {
         return new Sanctions(System.getenv("IRC_TEST_DBURL"), System.getenv("IRC_TEST_DBUSER"),
@@ -39,20 +48,21 @@ class SanctionsTest {
     void persistsAndWithdrawsIndependentSanctions() throws IOException {
         try (var sanctions = open()) {
             assertFalse(sanctions.banned(accountId));
-            sanctions.apply(accountId, true, 0, "永久", 7);
-            sanctions.apply(accountId, false, 60, "mute");
+            assertFalse(sanctions.banned(operatorId));
+            sanctions.apply(accountId, true, 0, "永久", operatorId);
+            sanctions.apply(accountId, false, 60, "mute", operatorId);
             assertEquals(new Sanctions.Status(-1, "永久"), sanctions.status(accountId, true));
             assertTrue(sanctions.status(accountId, false).seconds() > 0);
-            assertFalse(sanctions.banned(7));
+            assertFalse(sanctions.banned(operatorId));
         }
         try (var sanctions = open()) {
             assertEquals(new Sanctions.Status(-1, "永久"), sanctions.status(accountId, true));
             assertEquals("mute", sanctions.status(accountId, false).reason());
-            sanctions.revoke(accountId, true, 7);
+            sanctions.revoke(accountId, true, operatorId);
             assertFalse(sanctions.banned(accountId));
             assertTrue(sanctions.muted(accountId));
-            sanctions.revoke(accountId, false);
-            sanctions.revoke(accountId, false);
+            sanctions.revoke(accountId, false, operatorId);
+            sanctions.revoke(accountId, false, operatorId);
         }
         try (var sanctions = open()) {
             assertFalse(sanctions.banned(accountId));

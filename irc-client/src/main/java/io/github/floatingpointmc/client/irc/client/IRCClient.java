@@ -41,28 +41,54 @@ import io.netty.handler.ssl.SslProvider;
 
 import java.io.EOFException;
 import java.io.FileNotFoundException;
+import java.net.SocketTimeoutException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 public final class IRCClient implements AutoCloseable {
+    public static final long DEFAULT_KEEP_ALIVE_TIMEOUT_MILLIS = 15_000L;
+    private static final ScheduledExecutorService WATCHDOG = Executors.newSingleThreadScheduledExecutor(task -> {
+        Thread thread = new Thread(task, "IRC keep-alive watchdog");
+        thread.setDaemon(true);
+        return thread;
+    });
+
     private final String host;
     private final int port;
     private final Consumer<S2CMessage> onResponse;
     private final Consumer<Throwable> onDisconnect;
+    private final long keepAliveTimeoutMillis;
+    private final long keepAliveTimeoutNanos;
+    private final X509Certificate localTrustOverride;
     private Thread connector;
     private Connection connection;
+    private ScheduledFuture<?> watchdogTask;
+    private volatile long lastActivityNanos;
     private boolean closed;
 
     public IRCClient(String host, int port, Consumer<S2CMessage> onResponse, Consumer<Throwable> onDisconnect) {
+        this(host, port, onResponse, onDisconnect, DEFAULT_KEEP_ALIVE_TIMEOUT_MILLIS, null);
+    }
+
+    IRCClient(String host, int port, Consumer<S2CMessage> onResponse, Consumer<Throwable> onDisconnect,
+              long keepAliveTimeoutMillis, X509Certificate localTrustOverride) {
         if (host == null || host.isBlank() || port < 1 || port > 65535) throw new IllegalArgumentException("Invalid IRC endpoint");
+        if (keepAliveTimeoutMillis <= 0) throw new IllegalArgumentException("Keep-alive timeout must be positive");
         this.host = host;
         this.port = port;
         this.onResponse = Objects.requireNonNull(onResponse);
         this.onDisconnect = Objects.requireNonNull(onDisconnect);
+        this.keepAliveTimeoutMillis = keepAliveTimeoutMillis;
+        this.keepAliveTimeoutNanos = TimeUnit.MILLISECONDS.toNanos(keepAliveTimeoutMillis);
+        this.localTrustOverride = localTrustOverride;
     }
 
     public synchronized CompletableFuture<Void> connect() {
@@ -76,11 +102,16 @@ public final class IRCClient implements AutoCloseable {
                 var tls = SslContextBuilder.forClient().sslProvider(SslProvider.JDK)
                         .protocols("TLSv1.3", "TLSv1.2").endpointIdentificationAlgorithm("HTTPS");
                 if (host.equals("127.0.0.1") || host.equals("::1") || host.equalsIgnoreCase("localhost")) {
-                    try (var input = IRCClient.class.getResourceAsStream("/irc_pub.pem")) {
-                        if (input == null) throw new FileNotFoundException("Missing bundled IRC certificate");
-                        var certificate = (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(input);
-                        certificate.checkValidity();
-                        tls.trustManager(certificate);
+                    if (localTrustOverride != null) {
+                        localTrustOverride.checkValidity();
+                        tls.trustManager(localTrustOverride);
+                    } else {
+                        try (var input = IRCClient.class.getResourceAsStream("/irc_pub.pem")) {
+                            if (input == null) throw new FileNotFoundException("Missing bundled IRC certificate");
+                            var certificate = (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(input);
+                            certificate.checkValidity();
+                            tls.trustManager(certificate);
+                        }
                     }
                 }
                 var provider = transport.tls(tls.build());
@@ -99,7 +130,9 @@ public final class IRCClient implements AutoCloseable {
     }
 
     public CompletableFuture<Void> register(String username, String password, String email, String inviteCode) {
-        if (!validCredentials(username, password)) return invalid("username or password");
+        if (!CredentialRules.validUsername(username) || !CredentialRules.validPassword(password)) {
+            return invalid("username or password");
+        }
         String address = Objects.requireNonNullElse(email, "").strip();
         String code = Objects.requireNonNullElse(inviteCode, "").strip();
         if (!RequestRules.validEmail(address)) return invalid("email");
@@ -108,12 +141,10 @@ public final class IRCClient implements AutoCloseable {
     }
 
     public CompletableFuture<Void> login(String username, String password) {
-        if (!validCredentials(username, password)) return invalid("username or password");
+        if (!CredentialRules.validUsername(username) || !CredentialRules.validLoginPassword(password)) {
+            return invalid("username or password");
+        }
         return send(new C2SLoginMessage(username.toLowerCase(Locale.ROOT), password));
-    }
-
-    private static boolean validCredentials(String username, String password) {
-        return CredentialRules.validUsername(username) && CredentialRules.validPassword(password);
     }
 
     private static CompletableFuture<Void> invalid(String field) {
@@ -155,10 +186,47 @@ public final class IRCClient implements AutoCloseable {
         return sent;
     }
 
+    private void startWatchdogLocked() {
+        cancelWatchdogLocked();
+        long periodMillis = Math.max(50L, Math.min(1_000L, keepAliveTimeoutMillis / 4L));
+        watchdogTask = WATCHDOG.scheduleAtFixedRate(this::checkKeepAliveTimeout,
+                periodMillis, periodMillis, TimeUnit.MILLISECONDS);
+    }
+
+    private void cancelWatchdogLocked() {
+        if (watchdogTask != null) {
+            watchdogTask.cancel(false);
+            watchdogTask = null;
+        }
+    }
+
+    private void checkKeepAliveTimeout() {
+        Connection active;
+        synchronized (this) {
+            if (closed || connection == null) {
+                cancelWatchdogLocked();
+                return;
+            }
+            if (System.nanoTime() - lastActivityNanos < keepAliveTimeoutNanos) {
+                return;
+            }
+            closed = true;
+            active = connection;
+            connection = null;
+            cancelWatchdogLocked();
+        }
+        try {
+            active.close();
+        } finally {
+            onDisconnect.accept(new SocketTimeoutException("IRC keep-alive timed out"));
+        }
+    }
+
     @Override
     public synchronized void close() {
         if (closed) return;
         closed = true;
+        cancelWatchdogLocked();
         if (connector != null && connector != Thread.currentThread()) connector.interrupt();
         connector = null;
         if (connection != null) connection.close();
@@ -171,8 +239,13 @@ public final class IRCClient implements AutoCloseable {
         @Override
         public void onConnectionActive(FPTClient client, Connection active) {
             synchronized (IRCClient.this) {
-                if (closed) active.close();
-                else connection = active;
+                if (closed) {
+                    active.close();
+                } else {
+                    connection = active;
+                    lastActivityNanos = System.nanoTime();
+                    startWatchdogLocked();
+                }
             }
         }
 
@@ -181,6 +254,7 @@ public final class IRCClient implements AutoCloseable {
             synchronized (IRCClient.this) {
                 if (closed) return;
                 closed = true;
+                cancelWatchdogLocked();
                 connection = null;
             }
             onDisconnect.accept(new EOFException("IRC peer disconnected"));
@@ -198,6 +272,7 @@ public final class IRCClient implements AutoCloseable {
         private synchronized void replyKeepAlive(Connection source, long id) {
             if (id <= 0 || id <= lastKeepAliveId) return;
             lastKeepAliveId = id;
+            lastActivityNanos = System.nanoTime();
             try {
                 source.sendAsync(new C2SKeepAliveMessage(id)).whenComplete((ignored, failure) -> {
                     if (failure != null) source.close();

@@ -25,6 +25,15 @@ dependencies {
     compileOnly("net.fabricmc:fabric-loader:${rootProject.property("fabric_loader_version")}")
     compileOnly("com.viaversion:viaversion-common:5.13.1-SNAPSHOT")
     standaloneEventBundle("io.github.vlouboos:standaloneevent-common:1.7")
+    testImplementation(project(":irc-common"))
+    testImplementation("io.github.vlouboos:standaloneevent-common:1.7")
+    testImplementation(platform("org.junit:junit-bom:6.0.0"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }
 
 val standaloneEventRuntime = configurations.create("standaloneEventRuntime") {

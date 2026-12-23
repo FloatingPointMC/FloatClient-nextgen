@@ -32,7 +32,9 @@ import io.github.floatingpointmc.sanctionmanager.core.config.storage.StorageConf
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Date;
+import java.util.Optional;
 import java.util.UUID;
 
 public final class Sanctions implements AutoCloseable {
@@ -41,14 +43,44 @@ public final class Sanctions implements AutoCloseable {
     private final SanctionManagerCore manager;
 
     public Sanctions(String dbUrl, String dbUser, String dbPass) {
-        var storage = StorageConfig.database(DatabaseConfig.of(dbUrl, 4, consumer -> {
-            try (var credential = new Credential(dbUser, dbPass.toCharArray())) {
+        String urlWithTimeouts = withDefaultTimeouts(dbUrl);
+        var storage = StorageConfig.database(DatabaseConfig.of(urlWithTimeouts, 4, consumer -> {
+            char[] password = dbPass.toCharArray();
+            try (var credential = new Credential(dbUser, password)) {
                 consumer.accept(credential);
+            } finally {
+                Arrays.fill(password, '\0');
             }
         }));
         var cache = CacheConfig.memory(MemoryCacheConfig.of(4096, 4096));
         manager = SanctionManagerFactory.create(CoreConfig.of(storage, cache))
                 .types(EntryType.of(BAN), EntryType.of(MUTE)).initialize();
+    }
+
+    static String withDefaultTimeouts(String dbUrl) {
+        if (dbUrl == null) return null;
+        StringBuilder updated = new StringBuilder(dbUrl);
+        boolean hasQuery = dbUrl.indexOf('?') >= 0;
+        if (!containsQueryParam(dbUrl, "connectTimeout")) {
+            updated.append(hasQuery ? '&' : '?').append("connectTimeout=3000");
+            hasQuery = true;
+        }
+        if (!containsQueryParam(dbUrl, "socketTimeout")) {
+            updated.append(hasQuery ? '&' : '?').append("socketTimeout=5000");
+        }
+        return updated.toString();
+    }
+
+    private static boolean containsQueryParam(String url, String key) {
+        int queryStart = url.indexOf('?');
+        if (queryStart < 0) return false;
+        String query = url.substring(queryStart + 1);
+        for (String pair : query.split("&")) {
+            int eq = pair.indexOf('=');
+            String name = eq >= 0 ? pair.substring(0, eq) : pair;
+            if (name.equalsIgnoreCase(key)) return true;
+        }
+        return false;
     }
 
     @Override
@@ -90,12 +122,9 @@ public final class Sanctions implements AutoCloseable {
         var target = new UUID(0, accountId);
         var operator = new UUID(0, operatorId);
         String type = ban ? BAN : MUTE;
-        var service = manager.getEntryService();
-        var previous = service.queryLatestActive(target, type);
         var entry = manager.getEntryFactory().create(type, target, operator, reason,
                 seconds == 0 ? null : Duration.ofSeconds(seconds));
-        service.execute(entry);
-        previous.ifPresent(old -> withdraw(old, operator, "Replaced"));
+        manager.getEntryService().replaceActive(entry, operator, "Replaced");
     }
 
     public void revoke(long accountId, boolean ban) {
@@ -103,13 +132,20 @@ public final class Sanctions implements AutoCloseable {
     }
 
     synchronized void revoke(long accountId, boolean ban, long operatorId) {
-        var service = manager.getEntryService();
-        service.queryLatestActive(new UUID(0, accountId), ban ? BAN : MUTE)
-                .ifPresent(entry -> withdraw(entry, new UUID(0, operatorId), "Revoked"));
+        manager.getEntryService().withdrawAllActive(
+                new UUID(0, accountId), ban ? BAN : MUTE, new UUID(0, operatorId), "Revoked");
     }
 
-    private void withdraw(Entry entry, UUID operator, String reason) {
-        var wrapper = entry instanceof EntryWrapper wrapped ? wrapped : manager.getEntryFactory().wrap(entry);
-        manager.getEntryService().withdraw(wrapper, operator, reason);
+    synchronized Optional<Entry> queryEntryById(long entryId) {
+        return manager.getEntryService().queryById(entryId);
+    }
+
+    synchronized java.util.List<Entry> queryAllForAccount(long accountId, boolean ban) {
+        return manager.getEntryService().query(new UUID(0, accountId),
+                io.github.floatingpointmc.sanctionmanager.api.model.QueryOptions.create()
+                        .includeExpired(true)
+                        .includeWithdrawn(true)
+                        .includeOverridden(true)
+                        .types(ban ? BAN : MUTE));
     }
 }

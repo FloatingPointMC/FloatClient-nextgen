@@ -57,13 +57,15 @@ public final class JLineAppender extends AbstractAppender {
     public void append(LogEvent event) {
         LineReader current = reader;
         String message = messageLayout.toSerializable(event);
+        String trimmed = message.stripTrailing();
+        WebConsoleLogHub.publish(trimmed);
         if (current == null) {
             System.out.writeBytes(message.getBytes(StandardCharsets.UTF_8));
             return;
         }
 
         synchronized (current) {
-            current.printAbove(message.stripTrailing());
+            current.printAbove(trimmed);
         }
     }
 

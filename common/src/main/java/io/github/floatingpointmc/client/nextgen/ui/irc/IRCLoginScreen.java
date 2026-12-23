@@ -129,7 +129,9 @@ public final class IRCLoginScreen extends Screen {
         if (username.rejected || !CredentialRules.validUsername(username.getValue())) {
             error = LanguageManager.get("irc.error.username").formatted(CredentialRules.MAX_USERNAME_LENGTH);
             setFocused(username);
-        } else if (password.rejected || !CredentialRules.validPassword(password.characters, password.getValue().length())) {
+        } else if (password.rejected || !(register
+                ? CredentialRules.validPassword(password.characters, password.getValue().length())
+                : CredentialRules.validLoginPassword(password.characters, password.getValue().length()))) {
             error = password.rejected ? LanguageManager.get("irc.error.password_input")
                     : LanguageManager.get("irc.error.password").formatted(
                             CredentialRules.MIN_PASSWORD_LENGTH, CredentialRules.MAX_PASSWORD_LENGTH);

@@ -20,6 +20,7 @@ package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
 import io.github.floatingpointmc.client.nextgen.event.impl.player.ChatEvent;
 import io.github.floatingpointmc.client.nextgen.irc.IRCChatInput;
+import io.github.floatingpointmc.client.nextgen.irc.IRCInputPolicy;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
@@ -43,16 +44,18 @@ public class ChatScreenMixin {
     private void onChat(String msg, boolean addToRecent, CallbackInfo ci) {
         if (((IRCChatInput) input).floatClient$inputRejected()) {
             ci.cancel();
-            if (addToRecent) {
+            if (addToRecent && IRCInputPolicy.allowChatHistory(msg)) {
                 Minecraft.getInstance().gui.hud.getChat().addRecentChat(msg);
             }
             return;
         }
         ChatEvent event = new ChatEvent(msg);
         StandaloneEventAPI.getApi().call(event);
-        if (event.canceled) ci.cancel();
-        if (addToRecent) {
-            Minecraft.getInstance().gui.hud.getChat().addRecentChat(msg);
+        if (event.canceled) {
+            ci.cancel();
+            if (addToRecent && event.addToHistory && IRCInputPolicy.allowChatHistory(msg)) {
+                Minecraft.getInstance().gui.hud.getChat().addRecentChat(msg);
+            }
         }
     }
 }

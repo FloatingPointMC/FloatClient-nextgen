@@ -80,8 +80,8 @@ chmod +x gradlew
 
 | 平台 | 可安装的模组 JAR |
 | --- | --- |
-| Fabric | `fabric/build/libs/nextgen-fabric-0.0.3-SNAPSHOT.jar` |
-| NeoForge | `neoforge/build/libs/nextgen-neoforge-0.0.3-SNAPSHOT.jar` |
+| Fabric | `fabric/build/libs/nextgen-fabric-<VERSION>.jar` |
+| NeoForge | `neoforge/build/libs/nextgen-neoforge-<VERSION>.jar` |
 
 选择与目标加载器匹配、没有 `-dev` 或 `-sources` 后缀的 JAR。`common` 的产物不能作为独立模组安装。当前工程不使用 `remapJar`，发布包由 `shadowJar` 生成。
 

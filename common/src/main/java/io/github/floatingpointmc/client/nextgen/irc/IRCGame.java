@@ -60,7 +60,7 @@ public final class IRCGame {
 
     private IRCGame() {
         boolean local = Boolean.parseBoolean(System.getenv("FLOAT_IRC_LOCAL"));
-        client = new IRCClient(local ? "127.0.0.1" : "fp-irc.icpc.gay", 4399,
+        client = new IRCClient(local ? "127.0.0.1" : "fp-irc.icpc.gay", 443,
                 response -> dispatch(() -> receive(response)),
                 _ -> dispatch(() -> finish(LanguageManager.get("irc.disconnected"))));
     }
@@ -147,7 +147,10 @@ public final class IRCGame {
 
     public static void authenticate(boolean register, String username, int[] password, int length, String email, String inviteCode) {
         if (hasSession()) return;
-        if (!CredentialRules.validUsername(username) || !CredentialRules.validPassword(password, length)) {
+        boolean validPassword = register
+                ? CredentialRules.validPassword(password, length)
+                : CredentialRules.validLoginPassword(password, length);
+        if (!CredentialRules.validUsername(username) || !validPassword) {
             updateStatus(LanguageManager.get("irc.credentials_invalid"));
             return;
         }
@@ -199,6 +202,7 @@ public final class IRCGame {
                 }
             }
         }
+        root.printStackTrace();
         return LanguageManager.get(tls ? "irc.tls_failed" : "irc.connection_error").formatted(root.getClass().getSimpleName());
     }
 

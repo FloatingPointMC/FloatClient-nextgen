@@ -27,6 +27,7 @@ import io.github.floatingpointmc.client.nextgen.command.impl.irc.Mute;
 import io.github.floatingpointmc.client.nextgen.command.impl.irc.Unban;
 import io.github.floatingpointmc.client.nextgen.command.impl.irc.Unmute;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.ChatEvent;
+import io.github.floatingpointmc.client.nextgen.irc.IRCInputPolicy;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
@@ -65,17 +66,20 @@ public final class CommandRegistry {
 
     @EventHandler
     public static void onChat(@NotNull ChatEvent e) {
-        String input = e.message.stripLeading();
-        if (input.startsWith(".") && !input.substring(1).isBlank()) {
+        if (!IRCInputPolicy.allowChatHistory(e.message)) {
+            e.addToHistory = false;
+        }
+        String input = IRCInputPolicy.stripLeadingBlank(e.message);
+        if (input.startsWith(".") && !IRCInputPolicy.stripLeadingBlank(input.substring(1)).isEmpty()) {
             e.canceled = true;
-            String[] cmd = input.substring(1).split("\\s", 2);
+            String[] cmd = IRCInputPolicy.splitFirstToken(input.substring(1));
             String command = cmd[0].toLowerCase(Locale.ROOT);
             String body = cmd.length == 2 ? cmd[1] : "";
             String[] args = switch (command) {
                 case "irc" -> new String[]{body};
-                case "kick" -> body.isBlank() ? new String[0] : body.stripLeading().split("\\s", 2);
+                case "kick" -> body.isBlank() ? new String[0] : IRCInputPolicy.splitFirstToken(IRCInputPolicy.stripLeadingBlank(body));
                 case "ban", "mute" -> sanctionArgs(body);
-                default -> body.isBlank() ? new String[0] : body.strip().split("\\s+");
+                default -> IRCInputPolicy.stripBlank(body).isEmpty() ? new String[0] : IRCInputPolicy.stripBlank(body).split("\\s+");
             };
             for (Command impl : commands) {
                 if (impl.aliases.contains(command)) {

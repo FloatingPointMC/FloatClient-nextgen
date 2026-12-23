@@ -52,6 +52,7 @@ public final class Storage implements AutoCloseable {
                         email VARCHAR(254) NULL
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
                     """);
+            ensureEmailColumn(connection);
             statement.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS irc_operator_overrides (
                         account_id BIGINT NOT NULL PRIMARY KEY,
@@ -65,6 +66,20 @@ public final class Storage implements AutoCloseable {
         } catch (RuntimeException | Error failure) {
             dataSource.close();
             throw failure;
+        }
+    }
+
+    private static void ensureEmailColumn(java.sql.Connection connection) throws SQLException {
+        String check = """
+                SELECT 1 FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'irc_accounts' AND COLUMN_NAME = 'email'
+                """;
+        try (var statement = connection.prepareStatement(check);
+             var rows = statement.executeQuery()) {
+            if (rows.next()) return;
+        }
+        try (var statement = connection.createStatement()) {
+            statement.executeUpdate("ALTER TABLE irc_accounts ADD COLUMN email VARCHAR(254) NULL");
         }
     }
 

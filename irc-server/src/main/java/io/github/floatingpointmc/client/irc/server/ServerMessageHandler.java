@@ -42,28 +42,47 @@ import org.jetbrains.annotations.NotNull;
 
 import java.net.InetSocketAddress;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 
 @Log4j2
 public final class ServerMessageHandler implements ServerHandler, AutoCloseable {
     private record Invalid(S2CDeniedMessage.Type error) implements Message {}
+    private record PendingCleanup(long accountId, String username, long banEpoch, long createdNanos) {}
+    record ModerationResult(S2CDeniedMessage.Type denial, String warning) {}
+    record ConsoleOutcome(String error, String warning) {}
+    record OnlineUser(String username, boolean admin) {}
+    record OnlineSnapshot(int onlineCount, List<OnlineUser> users) {}
     private static final int KEEP_ALIVE_TICKS = 20;
     private static final int MAX_MISSED_REPLIES = 15;
     private static final int SESSION_CHECK_TICKS = 100;
+    private static final long CLEANUP_RETRY_MAX_AGE_NANOS = TimeUnit.SECONDS.toNanos(65);
     private final Storage storage;
-    private final Sessions sessions;
+    private final SessionStore sessions;
     private final Sanctions sanctions;
     private final ConcurrentHashMap<Connection, Peer> peers = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Peer> online = new ConcurrentHashMap<>();
     private final Object[] locks = new Object[1024];
     private final Set<Long> adminIds = ConcurrentHashMap.newKeySet();
+    private final AtomicLong sessionEpochCounter = new AtomicLong();
+    private final ConcurrentHashMap<Long, Long> sessionEpochs = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Long, PendingCleanup> pendingCleanups = new ConcurrentHashMap<>();
+    private final CopyOnWriteArrayList<Consumer<OnlineSnapshot>> onlineListeners = new CopyOnWriteArrayList<>();
+    private final AtomicBoolean cleanupRunning = new AtomicBoolean();
     private final Object crossAccountLock = new Object();
     private final Semaphore work = new Semaphore(8, true);
     private final ExecutorService workers = Executors.newThreadPerTaskExecutor(
@@ -72,6 +91,10 @@ public final class ServerMessageHandler implements ServerHandler, AutoCloseable 
     private long ticks;
 
     public ServerMessageHandler(Storage storage, Sessions sessions, Sanctions sanctions) {
+        this(storage, (SessionStore) sessions, sanctions);
+    }
+
+    ServerMessageHandler(Storage storage, SessionStore sessions, Sanctions sanctions) {
         this.storage = storage;
         this.sessions = sessions;
         this.sanctions = sanctions;
@@ -124,7 +147,7 @@ public final class ServerMessageHandler implements ServerHandler, AutoCloseable 
 
     private static Message preprocess(Message message) {
         if (message instanceof C2SLoginMessage login) {
-            if (!CredentialRules.validUsername(login.username) || !CredentialRules.validPassword(login.password)) {
+            if (!CredentialRules.validUsername(login.username) || !CredentialRules.validLoginPassword(login.password)) {
                 return new C2SLoginMessage();
             }
             return new C2SLoginMessage(login.username, login.password);
@@ -156,13 +179,55 @@ public final class ServerMessageHandler implements ServerHandler, AutoCloseable 
     }
 
     void tick() {
-        boolean heartbeat = ++ticks % KEEP_ALIVE_TICKS == 0;
+        long currentTick = ++ticks;
+        boolean heartbeat = currentTick % KEEP_ALIVE_TICKS == 0;
         for (Peer peer : peers.values()) {
             try {
                 peer.tick(heartbeat);
             } catch (RuntimeException failure) {
                 log.warn("IRC tick failed for connection", failure);
                 peer.stop();
+            }
+        }
+        if (!closed && currentTick % SESSION_CHECK_TICKS == 0 && !pendingCleanups.isEmpty()
+                && cleanupRunning.compareAndSet(false, true)) {
+            workers.execute(() -> {
+                try {
+                    retryPendingCleanups();
+                } finally {
+                    cleanupRunning.set(false);
+                }
+            });
+        }
+    }
+
+    int pendingCleanupCount() {
+        return pendingCleanups.size();
+    }
+
+    void retryPendingCleanups() {
+        long now = System.nanoTime();
+        for (var entry : pendingCleanups.entrySet()) {
+            PendingCleanup pending = entry.getValue();
+            if (now - pending.createdNanos >= CLEANUP_RETRY_MAX_AGE_NANOS) {
+                pendingCleanups.remove(entry.getKey(), pending);
+                continue;
+            }
+            synchronized (lock(pending.username)) {
+                if (pendingCleanups.get(pending.accountId) != pending) continue;
+                long currentEpoch = sessionEpochs.getOrDefault(pending.accountId, 0L);
+                if (currentEpoch != pending.banEpoch || online.get(pending.username) != null) {
+                    // A newer legitimate session was issued (e.g. after unban and re-login); never revoke it.
+                    pendingCleanups.remove(pending.accountId, pending);
+                    continue;
+                }
+                try {
+                    sessions.invalidate(pending.accountId);
+                    pendingCleanups.remove(pending.accountId, pending);
+                    log.info("已完成账号 {} 的延迟会话清理", pending.username);
+                } catch (RuntimeException failure) {
+                    log.warn("延迟会话清理仍失败（账号 {}）：{}", pending.username, failure.getClass().getSimpleName());
+                }
             }
         }
     }
@@ -177,18 +242,50 @@ public final class ServerMessageHandler implements ServerHandler, AutoCloseable 
         workers.close();
     }
 
+    OnlineSnapshot onlineSnapshot() {
+        List<OnlineUser> users = new ArrayList<>();
+        for (Peer peer : online.values()) {
+            String username = peer.name;
+            if (username != null && !peer.stopped) {
+                users.add(new OnlineUser(username, adminIds.contains(peer.id)));
+            }
+        }
+        users.sort(Comparator.comparing(OnlineUser::admin).reversed().thenComparing(OnlineUser::username));
+        return new OnlineSnapshot(users.size(), List.copyOf(users));
+    }
+
+    AutoCloseable addOnlineListener(Consumer<OnlineSnapshot> listener) {
+        onlineListeners.add(listener);
+        return () -> onlineListeners.remove(listener);
+    }
+
+    private void notifyOnlineChanged() {
+        if (onlineListeners.isEmpty()) return;
+        OnlineSnapshot snapshot = onlineSnapshot();
+        for (Consumer<OnlineSnapshot> listener : onlineListeners) {
+            try {
+                listener.accept(snapshot);
+            } catch (RuntimeException ignored) {
+                // Never let a web console subscriber disrupt IRC traffic.
+            }
+        }
+    }
+
     String setOperator(String username, boolean enabled) {
         if (!CredentialRules.validUsername(username)) return "用户名无效";
         String name = username.toLowerCase(Locale.ROOT);
+        boolean changed;
         synchronized (lock(name)) {
             if (closed) throw new IllegalStateException("服务已关闭");
             var account = storage.find(name);
             if (account == null) return "账号不存在";
             storage.setOperator(account.id(), enabled);
-            if (enabled) adminIds.add(account.id());
-            else adminIds.remove(account.id());
-            return null;
+            changed = enabled ? adminIds.add(account.id()) : adminIds.remove(account.id());
         }
+        if (changed && online.containsKey(name)) {
+            notifyOnlineChanged();
+        }
+        return null;
     }
 
     public void moderate(String username, boolean ban, boolean revoke, long seconds, String reason) {
@@ -198,9 +295,15 @@ public final class ServerMessageHandler implements ServerHandler, AutoCloseable 
     }
 
     String moderate(Moderation command) {
-        var failure = moderate(command, null);
-        if (failure == null) return null;
-        return switch (failure) {
+        return moderateForConsole(command).error();
+    }
+
+    ConsoleOutcome moderateForConsole(Moderation command) {
+        var result = moderateWithOutcome(command, null);
+        if (result.denial() == null) {
+            return new ConsoleOutcome(null, result.warning());
+        }
+        String error = switch (result.denial()) {
             case INVALID_USERNAME -> "用户名无效";
             case INVALID_DURATION -> command.type() == Type.BAN || command.type() == Type.MUTE
                     ? "时长需为 -1（永久）或 1–315360000 秒" : "该操作的时长必须为 0";
@@ -212,10 +315,11 @@ public final class ServerMessageHandler implements ServerHandler, AutoCloseable 
             case SESSION_EXPIRED -> "会话已失效";
             default -> "管理操作无效";
         };
+        return new ConsoleOutcome(error, null);
     }
 
-    private S2CDeniedMessage.Type moderate(Moderation command, Peer actor) {
-        if (command.error() != null) return command.error();
+    private ModerationResult moderateWithOutcome(Moderation command, Peer actor) {
+        if (command.error() != null) return new ModerationResult(command.error(), null);
         String name = command.username().toLowerCase(Locale.ROOT);
         int targetIndex = lockIndex(name);
         int actorIndex = actor == null ? targetIndex : lockIndex(actor.name);
@@ -227,38 +331,50 @@ public final class ServerMessageHandler implements ServerHandler, AutoCloseable 
         }
     }
 
-    private S2CDeniedMessage.Type moderateLocked(Moderation command, Peer actor, String name) {
+    private ModerationResult moderateLocked(Moderation command, Peer actor, String name) {
         if (closed) throw new IllegalStateException("服务已关闭");
-        if (actor != null && !actor.current()) return S2CDeniedMessage.Type.SESSION_EXPIRED;
+        if (actor != null && !actor.current()) return new ModerationResult(S2CDeniedMessage.Type.SESSION_EXPIRED, null);
         // The console can revoke permissions between the initial check and acquiring both account locks.
-        if (actor != null && !adminIds.contains(actor.id)) return S2CDeniedMessage.Type.MOD_PERMISSION_DENIED;
+        if (actor != null && !adminIds.contains(actor.id)) return new ModerationResult(S2CDeniedMessage.Type.MOD_PERMISSION_DENIED, null);
         long seconds = command.seconds();
         var action = command.type();
         boolean revoke = action == Type.UNBAN || action == Type.UNMUTE;
         boolean ban = action == Type.BAN || action == Type.UNBAN;
         String detail = command.reason();
         var account = storage.find(name);
-        if (account == null) return S2CDeniedMessage.Type.PLAYER_NOT_FOUND;
+        if (account == null) return new ModerationResult(S2CDeniedMessage.Type.PLAYER_NOT_FOUND, null);
         long id = account.id();
-        if (actor != null && actor.id == id) return S2CDeniedMessage.Type.SELF_TARGET;
+        if (actor != null && actor.id == id) return new ModerationResult(S2CDeniedMessage.Type.SELF_TARGET, null);
         var peer = online.get(name);
-        if (peer != null && peer.id != id) return S2CDeniedMessage.Type.TARGET_CHANGED;
-        if (action == Type.KICK && (peer == null || !peer.current())) return S2CDeniedMessage.Type.PLAYER_OFFLINE;
-        if (actor != null && !actor.current()) return S2CDeniedMessage.Type.SESSION_EXPIRED;
+        if (peer != null && peer.id != id) return new ModerationResult(S2CDeniedMessage.Type.TARGET_CHANGED, null);
+        if (action == Type.KICK && (peer == null || !peer.current())) return new ModerationResult(S2CDeniedMessage.Type.PLAYER_OFFLINE, null);
+        if (actor != null && !actor.current()) return new ModerationResult(S2CDeniedMessage.Type.SESSION_EXPIRED, null);
         if (action == Type.KICK) {
             peer.terminate(new S2CKickMessage(S2CKickMessage.Type.KICKED, 0, detail));
-            return null;
+            return new ModerationResult(null, null);
         }
         long operator = actor == null ? 0 : actor.id;
         if (revoke) sanctions.revoke(id, ban, operator);
         else sanctions.apply(id, ban, seconds == -1 ? 0 : seconds, detail, operator);
+        String warning = null;
         if (ban && !revoke) {
             if (peer != null) peer.checkBan();
-            sessions.invalidate(id);
+            long banEpoch = sessionEpochs.getOrDefault(id, 0L);
+            try {
+                sessions.invalidate(id);
+                pendingCleanups.remove(id);
+            } catch (RuntimeException failure) {
+                PendingCleanup cleanup = new PendingCleanup(id, name, banEpoch, System.nanoTime());
+                pendingCleanups.merge(id, cleanup, (existing, replacement) ->
+                        replacement.banEpoch >= existing.banEpoch ? replacement : existing);
+                warning = "封禁已在数据库生效，但 Redis 会话清理失败（" + failure.getClass().getSimpleName()
+                        + "）；无需重复封禁，已加入待重试清理";
+                if (actor != null) log.warn("{}", warning);
+            }
         } else if (!ban && peer != null && peer.current()) {
             peer.setMuted(sanctions.status(id, false), true);
         }
-        return null;
+        return new ModerationResult(null, warning);
     }
 
     private final class Peer implements Runnable {
@@ -313,13 +429,17 @@ public final class ServerMessageHandler implements ServerHandler, AutoCloseable 
             return queue.remove();
         }
 
-        private synchronized void stop() {
-            stopped = true;
-            String username = name;
-            if (username != null) online.remove(username, this);
-            queue.forEach(ServerMessageHandler::clearCredentials);
-            queue.clear();
-            notifyAll();
+        private void stop() {
+            boolean removed;
+            synchronized (this) {
+                stopped = true;
+                String username = name;
+                removed = username != null && online.remove(username, this);
+                queue.forEach(ServerMessageHandler::clearCredentials);
+                queue.clear();
+                notifyAll();
+            }
+            if (removed) notifyOnlineChanged();
         }
 
         private void disconnect() {
@@ -330,6 +450,7 @@ public final class ServerMessageHandler implements ServerHandler, AutoCloseable 
         private void send(S2CMessage response) {
             if (!active()) return;
             if (pendingWrites.incrementAndGet() > 64) {
+                pendingWrites.decrementAndGet();
                 disconnect();
                 return;
             }
@@ -339,6 +460,7 @@ public final class ServerMessageHandler implements ServerHandler, AutoCloseable 
                     if (failure != null) disconnect();
                 });
             } catch (RuntimeException failure) {
+                pendingWrites.decrementAndGet();
                 disconnect();
             }
         }
@@ -452,8 +574,8 @@ public final class ServerMessageHandler implements ServerHandler, AutoCloseable 
                     return;
                 }
             }
-            var failure = moderate(command, this);
-            if (failure != null) send(new S2CDeniedMessage(failure));
+            var result = moderateWithOutcome(command, this);
+            if (result.denial() != null) send(new S2CDeniedMessage(result.denial()));
             else send(new S2CAcceptedMessage(S2CAcceptedMessage.Type.MOD));
         }
 
@@ -500,16 +622,21 @@ public final class ServerMessageHandler implements ServerHandler, AutoCloseable 
                     send(new S2CDeniedMessage(S2CDeniedMessage.Type.LOGIN_WRONG_CREDENTIALS));
                     return;
                 }
-                id = account.id();
-                var ban = sanctions.status(id, true);
+                long accountId = account.id();
+                var ban = sanctions.status(accountId, true);
                 if (ban.seconds() != 0) {
                     send(new S2CDeniedMessage(S2CDeniedMessage.Type.LOGIN_BANNED, ban.seconds()));
                     return;
                 }
-                var initialMute = sanctions.status(id, false);
+                var initialMute = sanctions.status(accountId, false);
                 if (!active()) return;
-                token = sessions.issue(id);
-                if (token == null || token.isBlank()) throw new IllegalStateException("Missing session");
+                String issuedToken = sessions.issue(accountId);
+                if (issuedToken == null || issuedToken.isBlank()) throw new IllegalStateException("Missing session");
+                long newEpoch = sessionEpochCounter.incrementAndGet();
+                sessionEpochs.put(accountId, newEpoch);
+                pendingCleanups.computeIfPresent(accountId, (_, pending) -> pending.banEpoch < newEpoch ? null : pending);
+                id = accountId;
+                token = issuedToken;
                 name = username;
                 Peer previous;
                 synchronized (this) {
@@ -517,6 +644,7 @@ public final class ServerMessageHandler implements ServerHandler, AutoCloseable 
                     previous = online.put(name, this);
                 }
                 if (previous != null) previous.terminate(S2CKickMessage.Type.REPLACED);
+                notifyOnlineChanged();
                 send(new S2CAcceptedMessage(S2CAcceptedMessage.Type.LOGIN));
                 setMuted(initialMute, false);
             }
@@ -568,13 +696,15 @@ public final class ServerMessageHandler implements ServerHandler, AutoCloseable 
         }
 
         private void unbind() {
-            online.remove(name, this);
+            String currentName = name;
+            boolean removed = currentName != null && online.remove(currentName, this);
             name = null;
             muted = false;
             String previous = token;
             token = null;
             sessions.revoke(id, previous);
             id = 0;
+            if (removed) notifyOnlineChanged();
         }
     }
 }

@@ -47,35 +47,40 @@ class GuestChatTest {
         String user = System.getenv("IRC_TEST_DBUSER");
         String password = System.getenv("IRC_TEST_DBPASS");
         var transport = IRCServer.transport(System.getenv("IRC_TEST_CERT"), System.getenv("IRC_TEST_KEY"));
+        String prefix = "test:" + UUID.randomUUID() + ":";
         try (var storage = new Storage(url, user, password);
-             var sessions = new Sessions(System.getenv("IRC_TEST_REDIS"));
+             var sessions = new Sessions(System.getenv("IRC_TEST_REDIS"), prefix);
              var sanctions = new Sanctions(url, user, password);
              var handler = new ServerMessageHandler(storage, sessions, sanctions);
              var server = new IRCServer("127.0.0.1", 0, transport, handler);
              var player = new Player(server.port());
              var target = new Player(server.port())) {
-            assertNotNull(handler.setOperator("bad name", true));
-            assertNotNull(handler.setOperator(player.name, true));
-            player.registerAndLogin();
-            target.registerAndLogin();
-            long id = storage.find(player.name).id();
-            assertFalse(storage.loadAdminIds().contains(id));
-            player.client.chat("", "before op").join();
-            assertEquals(S2CChatMessage.UserRank.USER, player.next(S2CChatMessage.class).userRank);
-            assertNull(handler.setOperator(player.name.toUpperCase(Locale.ROOT), true));
-            assertTrue(storage.loadAdminIds().contains(id));
-            player.client.chat("", "operator").join();
-            assertEquals(S2CChatMessage.UserRank.ADMIN, player.next(S2CChatMessage.class).userRank);
-            player.client.moderate(new C2SModMessage(target.name, 60, "test", C2SModMessage.Type.MUTE)).join();
-            player.expectAccepted(S2CAcceptedMessage.Type.MOD);
+            try {
+                assertNotNull(handler.setOperator("bad name", true));
+                assertNotNull(handler.setOperator(player.name, true));
+                player.registerAndLogin();
+                target.registerAndLogin();
+                long id = storage.find(player.name).id();
+                assertFalse(storage.loadAdminIds().contains(id));
+                player.client.chat("", "before op").join();
+                assertEquals(S2CChatMessage.UserRank.USER, player.next(S2CChatMessage.class).userRank);
+                assertNull(handler.setOperator(player.name.toUpperCase(Locale.ROOT), true));
+                assertTrue(storage.loadAdminIds().contains(id));
+                player.client.chat("", "operator").join();
+                assertEquals(S2CChatMessage.UserRank.ADMIN, player.next(S2CChatMessage.class).userRank);
+                player.client.moderate(new C2SModMessage(target.name, 60, "test", C2SModMessage.Type.MUTE)).join();
+                player.expectAccepted(S2CAcceptedMessage.Type.MOD);
 
-            assertNull(handler.setOperator(player.name, false));
-            assertFalse(storage.loadAdminIds().contains(id));
-            player.client.chat("", "ordinary player").join();
-            assertEquals(S2CChatMessage.UserRank.USER, player.next(S2CChatMessage.class).userRank);
-            player.client.moderate(new C2SModMessage(target.name, 0, "", C2SModMessage.Type.UNMUTE)).join();
-            assertEquals(S2CDeniedMessage.Type.MOD_PERMISSION_DENIED, player.next(S2CDeniedMessage.class).type());
-            assertTrue(sanctions.muted(storage.find(target.name).id()));
+                assertNull(handler.setOperator(player.name, false));
+                assertFalse(storage.loadAdminIds().contains(id));
+                player.client.chat("", "ordinary player").join();
+                assertEquals(S2CChatMessage.UserRank.USER, player.next(S2CChatMessage.class).userRank);
+                player.client.moderate(new C2SModMessage(target.name, 0, "", C2SModMessage.Type.UNMUTE)).join();
+                assertEquals(S2CDeniedMessage.Type.MOD_PERMISSION_DENIED, player.next(S2CDeniedMessage.class).type());
+                assertTrue(sanctions.muted(storage.find(target.name).id()));
+            } finally {
+                sessions.deletePrefixedKeys();
+            }
         }
     }
 
@@ -85,37 +90,42 @@ class GuestChatTest {
         String user = System.getenv("IRC_TEST_DBUSER");
         String password = System.getenv("IRC_TEST_DBPASS");
         var transport = IRCServer.transport(System.getenv("IRC_TEST_CERT"), System.getenv("IRC_TEST_KEY"));
+        String prefix = "test:" + UUID.randomUUID() + ":";
         try (var storage = new Storage(url, user, password);
-             var sessions = new Sessions(System.getenv("IRC_TEST_REDIS"));
+             var sessions = new Sessions(System.getenv("IRC_TEST_REDIS"), prefix);
              var sanctions = new Sanctions(url, user, password);
              var handler = new ServerMessageHandler(storage, sessions, sanctions);
              var server = new IRCServer("127.0.0.1", 0, transport, handler);
              var sender = new Player(server.port());
              var guest = new Player(server.port())) {
-            sender.registerAndLogin();
-            String message = "你好，世界 🌍 Café {} 100%";
-            sender.client.chat("Player", message).join();
-            guest.expectChat(message);
-            String rejected = "disallowed-" + guest.name;
-            guest.client.chat("", rejected).join();
-            guest.expectLoginRequired();
-            String log = Files.readString(Path.of("logs/latest.log"));
-            String expected = "[IRC] <" + sender.name + "> [Player] " + message;
-            assertEquals(1, log.lines().filter(line -> line.endsWith(expected)).count());
-            assertFalse(log.contains(rejected));
-            assertFalse(log.contains(sender.password));
-            guest.registerAndLogin();
-            guest.client.logout().join();
-            guest.expectAccepted(S2CAcceptedMessage.Type.LOGOUT);
-            guest.client.moderate(new C2SModMessage(sender.name, 0, "", C2SModMessage.Type.KICK)).join();
-            guest.expectLoginRequired();
-            // Stay idle beyond the former one-minute login deadline while answering heartbeats.
-            Thread.sleep(63_000);
-            sender.client.chat("Player", "after logout").join();
-            guest.expectChat("after logout");
-            guest.login();
-            guest.client.chat("", "logged in again").join();
-            guest.expectChat("logged in again");
+            try {
+                sender.registerAndLogin();
+                String message = "你好，世界 🌍 Café {} 100%";
+                sender.client.chat("Player", message).join();
+                guest.expectChat(message);
+                String rejected = "disallowed-" + guest.name;
+                guest.client.chat("", rejected).join();
+                guest.expectLoginRequired();
+                String log = Files.readString(Path.of("logs/latest.log"));
+                String expected = "[IRC] <" + sender.name + "> [Player] " + message;
+                assertEquals(1, log.lines().filter(line -> line.endsWith(expected)).count());
+                assertFalse(log.contains(rejected));
+                assertFalse(log.contains(sender.password));
+                guest.registerAndLogin();
+                guest.client.logout().join();
+                guest.expectAccepted(S2CAcceptedMessage.Type.LOGOUT);
+                guest.client.moderate(new C2SModMessage(sender.name, 0, "", C2SModMessage.Type.KICK)).join();
+                guest.expectLoginRequired();
+                // Stay idle beyond the former one-minute login deadline while answering heartbeats.
+                Thread.sleep(63_000);
+                sender.client.chat("Player", "after logout").join();
+                guest.expectChat("after logout");
+                guest.login();
+                guest.client.chat("", "logged in again").join();
+                guest.expectChat("logged in again");
+            } finally {
+                sessions.deletePrefixedKeys();
+            }
         }
     }
 

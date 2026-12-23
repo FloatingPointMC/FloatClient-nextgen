@@ -27,11 +27,11 @@ dependencies {
     implementation("io.netty:netty-common:4.2.19.Final")
     implementation("io.netty:netty-handler:4.2.19.Final")
     implementation("org.jline:jline:4.4.3")
-    implementation("org.apache.logging.log4j:log4j-api:2.26.0")
-    implementation("org.apache.logging.log4j:log4j-core:2.26.0")
-    annotationProcessor("org.apache.logging.log4j:log4j-core:2.26.0")
+    implementation("org.apache.logging.log4j:log4j-api:2.26.1")
+    implementation("org.apache.logging.log4j:log4j-core:2.26.1")
+    annotationProcessor("org.apache.logging.log4j:log4j-core:2.26.1")
     implementation("com.zaxxer:HikariCP:7.1.0")
-    runtimeOnly("org.mariadb.jdbc:mariadb-java-client:3.5.10")
+    runtimeOnly("org.mariadb.jdbc:mariadb-java-client:3.5.11")
     implementation("io.lettuce:lettuce-core:7.9.0.RELEASE")
     implementation("io.github.floatingpointmc:sanctionmanager-core:1.0-SNAPSHOT") {
         exclude(group = "com.mysql")
@@ -39,7 +39,7 @@ dependencies {
         exclude(group = "org.xerial")
     }
     implementation(platform("io.netty:netty-bom:4.2.19.Final"))
-    runtimeOnly("org.apache.logging.log4j:log4j-slf4j2-impl:2.26.0")
+    runtimeOnly("org.apache.logging.log4j:log4j-slf4j2-impl:2.26.1")
     testImplementation(platform("org.junit:junit-bom:6.0.0"))
     testImplementation(project(":irc-client"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -48,6 +48,12 @@ dependencies {
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
+    options.compilerArgs.addAll(
+        listOf(
+            "-Alog4j.graalvm.groupId=${project.group}",
+            "-Alog4j.graalvm.artifactId=${project.name}"
+        )
+    )
 }
 
 tasks.shadowJar {

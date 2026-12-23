@@ -15,6 +15,8 @@ dependencies {
     implementation("io.github.floatingpointmc:fpt-transport-netty-websocket:0.1.1")
     testImplementation(platform("org.junit:junit-bom:6.0.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
+    testImplementation("io.github.floatingpointmc:fpt-server:0.1.1")
+    testImplementation("io.netty:netty-codec-http:4.2.19.Final")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

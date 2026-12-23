@@ -1,3 +1,21 @@
+/*
+ * FloatClient-nextgen - A free auxiliary mod for Minecraft Java Edition.
+ * Copyright (C) 2026  FloatingPoint-MC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package io.github.floatingpointmc.client.irc.common;
 
 import io.github.floatingpointmc.client.irc.common.c2s.C2SModMessage;
@@ -24,8 +42,12 @@ public final class RequestRules {
         return name != null && GAME_NAME.matcher(name).matches();
     }
 
+    public static boolean isBlank(String text) {
+        return text == null || text.isEmpty() || text.codePoints().allMatch(CredentialRules::isBlankCodePoint);
+    }
+
     public static boolean validText(String text) {
-        return text != null && text.length() <= 512 && !text.isBlank()
+        return text != null && text.length() <= 512 && !isBlank(text)
                 && text.codePointCount(0, text.length()) <= 256 && text.codePoints().noneMatch(value ->
                 switch (Character.getType(value)) {
                     case Character.CONTROL, Character.FORMAT, Character.SURROGATE,

@@ -1,11 +1,29 @@
+/*
+ * FloatClient-nextgen - A free auxiliary mod for Minecraft Java Edition.
+ * Copyright (C) 2026  FloatingPoint-MC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
 import io.github.floatingpointmc.client.nextgen.irc.IRCChatInput;
+import io.github.floatingpointmc.client.nextgen.irc.IRCInputPolicy;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.StringUtil;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -13,12 +31,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.regex.Pattern;
-
 @Mixin(EditBox.class)
 public abstract class EditBoxMixin implements IRCChatInput {
-    @Unique private static final int IRC_INPUT_LIMIT = 256;
-    @Unique private static final Pattern IRC_COMMAND = Pattern.compile("(?i)^\\p{javaWhitespace}*\\.(irc|ban|mute|kick|unban|unmute)(?:\\s|$)");
     @Shadow private int maxLength;
     @Shadow private int cursorPos;
     @Shadow private int highlightPos;
@@ -51,18 +65,21 @@ public abstract class EditBoxMixin implements IRCChatInput {
 
     @Unique
     private void floatClient$checkInput(String next, CallbackInfo callback) {
-        boolean irc = IRC_COMMAND.matcher(next).find();
-        if (irc && (next.length() > IRC_INPUT_LIMIT || !StringUtil.filterText(next).equals(next))) {
+        boolean irc = IRCInputPolicy.isIrcCommand(next);
+        if (irc && !IRCInputPolicy.isValidIrcEditInput(next)) {
             floatClient$rejected = true;
             PlayerUtil.addMessage(Component.literal(LanguageManager.get("irc.error.input")), "IRC");
             callback.cancel();
             return;
         }
-        maxLength = irc ? IRC_INPUT_LIMIT : floatClient$chatLimit;
+        maxLength = irc ? IRCInputPolicy.IRC_EDIT_MAX_LENGTH : floatClient$chatLimit;
     }
 
     @Inject(method = "onValueChange", at = @At("HEAD"))
     private void onEdit(String value, CallbackInfo callback) {
         floatClient$rejected = false;
+        if (floatClient$chatLimit != 0 && !IRCInputPolicy.isIrcCommand(value)) {
+            maxLength = floatClient$chatLimit;
+        }
     }
 }

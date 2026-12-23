@@ -19,10 +19,13 @@
 package io.github.floatingpointmc.client.nextgen.event.impl.player;
 
 import io.github.vlouboos.standaloneevent.api.Event;
-import lombok.AllArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
-@AllArgsConstructor
 public final class ChatEvent extends Event {
     public @NotNull String message;
+    public boolean addToHistory = true;
+
+    public ChatEvent(@NotNull String message) {
+        this.message = message;
+    }
 }

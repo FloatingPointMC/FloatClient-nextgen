@@ -19,8 +19,11 @@
 package io.github.floatingpointmc.client.irc.server;
 
 import io.lettuce.core.ClientOptions;
+import io.lettuce.core.KeyScanCursor;
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.RedisURI;
+import io.lettuce.core.ScanArgs;
+import io.lettuce.core.ScanCursor;
 import io.lettuce.core.ScriptOutputType;
 import io.lettuce.core.SetArgs;
 import io.lettuce.core.SocketOptions;
@@ -34,7 +37,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Base64;
 
-public final class Sessions implements AutoCloseable {
+public final class Sessions implements SessionStore {
     private static final Duration TIMEOUT = Duration.ofSeconds(3);
     private static final long TTL_SECONDS = 60;
     private static final long RENEW_THRESHOLD_MILLIS = Duration.ofSeconds(30).toMillis();
@@ -73,8 +76,14 @@ public final class Sessions implements AutoCloseable {
 
     private final RedisClient client;
     private final StatefulRedisConnection<String, String> connection;
+    private final String keyPrefix;
 
     public Sessions(String redisUri) {
+        this(redisUri, "");
+    }
+
+    Sessions(String redisUri, String keyPrefix) {
+        this.keyPrefix = keyPrefix == null ? "" : keyPrefix;
         var uri = RedisURI.create(redisUri);
         uri.setTimeout(TIMEOUT);
         client = RedisClient.create(uri);
@@ -92,6 +101,7 @@ public final class Sessions implements AutoCloseable {
         }
     }
 
+    @Override
     public String issue(long accountId) {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
@@ -103,6 +113,7 @@ public final class Sessions implements AutoCloseable {
         return token;
     }
 
+    @Override
     public boolean valid(long accountId, String token) {
         if (token == null || token.length() != 43) return false;
         Long valid = connection.sync().eval(VALID, ScriptOutputType.INTEGER, new String[]{sessionKey(accountId)},
@@ -110,27 +121,46 @@ public final class Sessions implements AutoCloseable {
         return valid == 1L;
     }
 
+    @Override
     public void revoke(long accountId, String token) {
         if (token != null && token.length() == 43) {
             connection.sync().eval(REVOKE, ScriptOutputType.INTEGER, new String[]{sessionKey(accountId)}, digest(token));
         }
     }
 
+    @Override
     public void invalidate(long accountId) {
         connection.sync().del(sessionKey(accountId));
     }
 
+    @Override
     public boolean allow(String bucket, int max, int seconds) {
         if (bucket == null || bucket.isBlank() || max <= 0 || seconds <= 0) {
             throw new IllegalArgumentException("Expected a nonblank bucket and positive limit and window");
         }
-        Long allowed = connection.sync().eval(ALLOW, ScriptOutputType.INTEGER, new String[]{"irc:rate:" + digest(bucket)},
+        Long allowed = connection.sync().eval(ALLOW, ScriptOutputType.INTEGER, new String[]{keyPrefix + "irc:rate:" + digest(bucket)},
                 Integer.toString(max), Integer.toString(seconds));
         return allowed == 1L;
     }
 
-    private static String sessionKey(long accountId) {
-        return "irc:session:" + accountId;
+    void deletePrefixedKeys() {
+        if (keyPrefix.isEmpty()) {
+            throw new IllegalStateException("Refusing to scan keys without an isolation prefix");
+        }
+        var sync = connection.sync();
+        ScanCursor cursor = ScanCursor.INITIAL;
+        ScanArgs args = ScanArgs.Builder.matches(keyPrefix + "*").limit(200);
+        do {
+            KeyScanCursor<String> page = sync.scan(cursor, args);
+            if (!page.getKeys().isEmpty()) {
+                sync.del(page.getKeys().toArray(new String[0]));
+            }
+            cursor = page;
+        } while (!cursor.isFinished());
+    }
+
+    private String sessionKey(long accountId) {
+        return keyPrefix + "irc:session:" + accountId;
     }
 
     private static String digest(String value) {

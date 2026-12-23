@@ -18,6 +18,11 @@ java -jar irc-server/build/libs/float-irc.jar
 | `FLOATSERVER_DBURL` | 如 `jdbc:mariadb://127.0.0.1:3306/float_irc`，不在 URL 中携带凭据 |
 | `FLOATSERVER_DBUSER` / `FLOATSERVER_DBPASS` | 账号与处罚表需要 CREATE、SELECT、INSERT、UPDATE 权限。升级缺少 `reason` 列的旧处罚表时还需要 ALTER 权限 |
 | `FLOATSERVER_REDIS` | 如 `redis://127.0.0.1:6379/0`，使用可信隔离网络或加密隧道，需支持 Lua |
+| `FLOATSERVER_WEB_HOST` | 后端管理网页绑定地址，默认 `0.0.0.0`（便于 Docker 端口映射）；仅本机访问可设为 `127.0.0.1` |
+| `FLOATSERVER_WEB_PORT` | 后端管理网页端口，默认 `8080`；设为 `-1` 关闭网页监听 |
+| `FLOATSERVER_WEB_TOKEN` | 管理网页访问令牌（建议在 Docker 部署时显式设置）。未设置且绑定非回环地址时，启动会自动生成随机令牌并打印在日志中 |
+
+Docker 部署时可将管理网页端口映射至宿主机回环地址（如 `-p 127.0.0.1:8080:8080`）或置于 HTTPS 反向代理后，并配置 `FLOATSERVER_WEB_TOKEN`。网页左侧提供实时日志与命令 Terminal，右侧显示当前已登录在线人数及每个在线用户的 `Username`（不含 IGN）。
 
 仅服务端控制台可执行 `op <账号>` 和 `deop <账号>`，分别授予和撤销 IRC 管理员权限。请使用已注册的 IRC 用户名，大小写不敏感，离线账号也可操作。在线玩家无需重新登录，下一条发言的管理员标记和管理权限立即更新。设置按账号 ID 保存到 MariaDB 的 `irc_operator_overrides` 表，重启后仍生效。服务端启动时只从数据库加载已授权的账号。升级前仅通过环境变量获得权限的账号，需要在控制台执行 `op <账号>` 重新授权。
 
