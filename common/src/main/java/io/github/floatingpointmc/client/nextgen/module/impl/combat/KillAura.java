@@ -20,6 +20,7 @@ package io.github.floatingpointmc.client.nextgen.module.impl.combat;
 
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.AttackEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
@@ -37,6 +38,7 @@ import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
 import io.github.floatingpointmc.client.nextgen.util.player.InteractionUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.RayTraceUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
+import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -193,7 +195,7 @@ public class KillAura extends Module {
                 Attackable target = this.targets.poll();
                 Entity entity = target.target();
 
-                if (!raytrace.getValue() && target.hitVec().distanceToSqr(selfEye) > attackRange) return;
+                if (!raytrace.getValue() && target.hitVec().distanceToSqr(selfEye) > attackRange) continue;
                 if (mc.player.isBlocking() && !suspendedAttack && !autoBlocking.isCurrent("full")) {
                     InteractionUtil.requestUsingItem(mc.player.getUsedItemHand());
                     mc.player.connection.send(new ServerboundPlayerActionPacket(
@@ -207,7 +209,9 @@ public class KillAura extends Module {
                     }
                 }
                 suspendedAttack = false;
-                if (Criticals.enabled) Criticals.crit(entity);
+                AttackEvent ev = new AttackEvent(entity);
+                StandaloneEventAPI.getApi().call(ev);
+                if (ev.canceled) return;
                 mc.player.connection.send(new ServerboundAttackPacket(entity.getId()));
                 InteractionHand hand = getHand();
                 if (FloatClientNextgen.client.getViaVersionAccessor().isLegacySwing()) {

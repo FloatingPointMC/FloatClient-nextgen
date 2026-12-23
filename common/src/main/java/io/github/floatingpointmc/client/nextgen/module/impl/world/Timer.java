@@ -35,6 +35,6 @@ public class Timer extends Module {
 
     @EventHandler
     public void onTick(TickEvent event) {
-        TimerUtil.append(speed.getValue().intValue());
+        TimerUtil.append(speed.getValue().floatValue());
     }
 }

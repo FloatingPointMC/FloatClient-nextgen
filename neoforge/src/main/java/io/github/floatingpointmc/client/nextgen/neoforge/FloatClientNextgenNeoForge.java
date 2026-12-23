@@ -18,7 +18,6 @@
 
 package io.github.floatingpointmc.client.nextgen.neoforge;
 
-import dev.architectury.registry.client.keymappings.neoforge.KeyMappingRegistryImpl;
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.IFloat;
 import io.github.floatingpointmc.client.nextgen.viaversion.EmptyAccessor;
@@ -28,7 +27,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.lifecycle.ClientStartedEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import org.apache.logging.log4j.LogManager;
 import org.jetbrains.annotations.NotNull;
 
 @Mod("floatclient_nextgen")
@@ -47,7 +45,6 @@ public final class FloatClientNextgenNeoForge implements IFloat {
 
     @Override
     public @NotNull KeyMapping applyKeyMapping(@NotNull KeyMapping keyMapping) {
-        KeyMappingRegistryImpl.register(keyMapping);
         return keyMapping;
     }
 

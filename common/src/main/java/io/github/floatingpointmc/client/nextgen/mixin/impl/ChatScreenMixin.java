@@ -19,9 +19,15 @@
 package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
 import io.github.floatingpointmc.client.nextgen.event.impl.player.ChatEvent;
+import io.github.floatingpointmc.client.nextgen.module.impl.render.HUD;
+import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
+import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
+import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import io.github.floatingpointmc.client.nextgen.irc.IRCChatInput;
 import io.github.floatingpointmc.client.nextgen.irc.IRCInputPolicy;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -29,11 +35,26 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChatScreen.class)
 public class ChatScreenMixin {
     @Shadow protected EditBox input;
+
+    @Inject(method = "init", at = @At("TAIL"))
+    private void floatclient$padInput(CallbackInfo ci) {
+        input.setX(input.getX() + 5);
+        input.setWidth(input.getWidth() - 14);
+    }
+
+    @Redirect(method = "extractRenderState", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V", ordinal = 0))
+    private void floatclient$inputBackground(GuiGraphicsExtractor graphics, int x, int y, int right, int bottom, int color) {
+        if (HUD.CHAT_BACKGROUND.getValue()) {
+            RenderUtil.glass(graphics, x, y - 2, right, bottom + 1, 7, MathUtil.reAlpha(Colors.PANEL, color >>> 24));
+        }
+    }
 
     @Inject(method = "init", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/EditBox;setValue(Ljava/lang/String;)V"))
     private void enableIrcInput(CallbackInfo callback) {

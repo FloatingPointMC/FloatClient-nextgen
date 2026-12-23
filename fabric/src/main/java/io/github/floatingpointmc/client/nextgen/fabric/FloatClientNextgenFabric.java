@@ -19,6 +19,7 @@
 package io.github.floatingpointmc.client.nextgen.fabric;
 
 import com.viaversion.viafabricplus.ViaFabricPlus;
+import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import io.github.floatingpointmc.client.nextgen.IFloat;
 import io.github.floatingpointmc.client.nextgen.viaversion.EmptyAccessor;
@@ -31,6 +32,9 @@ import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Supplier;
 
 @Log4j2
 public final class FloatClientNextgenFabric implements ModInitializer, IFloat {
@@ -46,12 +50,7 @@ public final class FloatClientNextgenFabric implements ModInitializer, IFloat {
         try {
             Class.forName("com.viaversion.viafabricplus.ViaFabricPlus");
             log.info("Found ViaFabricPlus.");
-            accessor = new FullAccessor() {
-                @Override
-                public @NotNull ProtocolVersion getClientVersion() {
-                    return ViaFabricPlus.api().targetVersion();
-                }
-            };
+            accessor = new FullAccessor(() -> ViaFabricPlus.api().targetVersion(), () -> ViaFabricPlus.api().userConnection());
         } catch (ClassNotFoundException _) {
         }
         FloatClientNextgen.init(this);

@@ -22,6 +22,7 @@ import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
 import lombok.experimental.UtilityClass;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.equipment.ArmorMaterial;
@@ -31,6 +32,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 import static net.minecraft.tags.ItemTags.*;
 import static net.minecraft.world.item.Items.*;
@@ -281,20 +283,25 @@ public class InventoryUtil {
         if (start != -1) {
             ItemStack stack = mc.player.getInventory().getItem(start);
             if (isBow(stack)) {
-                currentPower = EnchantmentHelper.getItemEnchantmentLevel(mc.level.registryAccess().getOrThrow(POWER), stack);
+                currentPower = getBowPower(stack);
                 res = start;
             }
         }
         for (int i = 0; i < 36; i++) {
             ItemStack stack = mc.player.getInventory().getItem(i);
             if (!isBow(stack)) continue;
-            double newPower = EnchantmentHelper.getItemEnchantmentLevel(mc.level.registryAccess().getOrThrow(POWER), stack);
+            double newPower = getBowPower(stack);
             if (newPower > currentPower) {
                 currentPower = newPower;
                 res = i;
             }
         }
         return res;
+    }
+
+    public int getBowPower(ItemStack stack) {
+        assert mc.level != null;
+        return EnchantmentHelper.getItemEnchantmentLevel(mc.level.registryAccess().getOrThrow(POWER), stack);
     }
 
     public boolean isSword(@NotNull ItemStack stack) {
@@ -370,38 +377,15 @@ public class InventoryUtil {
         return -1;
     }
 
-    public int findFoodSlot() {
-        assert mc.player != null && mc.level != null;
-        ItemStack stack;
+    public int findSlot(Predicate<ItemStack> matches) {
+        assert mc.player != null;
+        var inventory = mc.player.getInventory();
         for (int i = 0; i < 9; i++) {
-            stack = mc.player.getInventory().getItem(i);
-            if (isInvalidFood(stack)) continue;
-            return i;
+            if (matches.test(inventory.getItem(i))) return i;
         }
-        stack = mc.player.getInventory().getItem(40);
-        if (!isInvalidFood(stack)) return 40;
+        if (matches.test(inventory.getItem(40))) return 40;
         for (int i = 9; i < 36; i++) {
-            stack = mc.player.getInventory().getItem(i);
-            if (isInvalidFood(stack)) continue;
-            return i;
-        }
-        return -1;
-    }
-
-    public int findPotionSlot() {
-        assert mc.player != null && mc.level != null;
-        ItemStack stack;
-        for (int i = 0; i < 9; i++) {
-            stack = mc.player.getInventory().getItem(i);
-            if (isInvalidPotion(stack)) continue;
-            return i;
-        }
-        stack = mc.player.getInventory().getItem(40);
-        if (!isInvalidPotion(stack)) return 40;
-        for (int i = 9; i < 36; i++) {
-            stack = mc.player.getInventory().getItem(i);
-            if (isInvalidPotion(stack)) continue;
-            return i;
+            if (matches.test(inventory.getItem(i))) return i;
         }
         return -1;
     }
@@ -424,19 +408,10 @@ public class InventoryUtil {
         return -1;
     }
 
-    public boolean garbage(@NotNull ItemStack stack) {
-        return !stack.isEmpty()
-                && isInvalidBlock(stack)
-                && isInvalidThrowable(stack)
-                && isInvalidPotion(stack)
-                && isInvalidFood(stack)
-                && !stack.is(ARROW)
-                && !stack.is(SPECTRAL_ARROW)
-                && !stack.is(TIPPED_ARROW);
-    }
-
     public boolean isInvalidBlock(ItemStack stack) {
-        return stack.isEmpty() || !(stack.getItem() instanceof BlockItem block) || BlockUtil.PROHIBITED.contains(block.getBlock());
+        return stack.isEmpty()
+                || !(stack.getItem() instanceof BlockItem block)
+                || BlockUtil.PROHIBITED.contains(block.getBlock());
     }
 
     public boolean isInvalidFood(ItemStack stack) {
@@ -444,7 +419,7 @@ public class InventoryUtil {
     }
 
     public boolean isInvalidPotion(ItemStack stack) {
-        return stack.isEmpty() || !(stack.getItem() instanceof PotionItem potion);
+        return stack.isEmpty() || !(stack.getItem() instanceof PotionItem);
     }
 
     public boolean isInvalidThrowable(ItemStack stack) {
@@ -463,6 +438,14 @@ public class InventoryUtil {
             return i;
         }
         return -1; // Never achieve
+    }
+
+    public void click(int containerId, int slot, int button, @NotNull ContainerInput containerInput) {
+        assert mc.gameMode != null && mc.player != null;
+        if (slot < 9) slot += 36;
+        else if (slot == 40) slot = 45; // Offhand in the player inventory menu
+        else if (slot >= 36) slot = 44 - slot;
+        mc.gameMode.handleContainerInput(containerId, slot, button, containerInput, mc.player);
     }
 
     private record Armor(List<Item> items, ArmorMaterial material) {

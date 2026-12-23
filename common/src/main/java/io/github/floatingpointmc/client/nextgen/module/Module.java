@@ -18,6 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.module;
 
+import io.github.floatingpointmc.client.nextgen.event.impl.client.ModuleToggleEvent;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
 import io.github.floatingpointmc.client.nextgen.util.container.Timer;
@@ -68,7 +69,9 @@ public class Module {
     }
 
     public final void setEnabled(boolean enabled) {
+        boolean previous = this.enabled;
         setEnabled(enabled, true);
+        if (previous != this.enabled) StandaloneEventAPI.getApi().call(new ModuleToggleEvent(this));
     }
 
     public final void setEnabled(boolean enabled, boolean withSound) {

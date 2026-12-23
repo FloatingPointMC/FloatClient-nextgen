@@ -33,11 +33,11 @@ import java.util.List;
 
 @UtilityClass
 public class KeyboardUtil {
-    public static final ArrayDeque<InputConstants.Key> KEY_BUFFER = new ArrayDeque<>();
-    public static final Int2IntMap KEY_TICK_DOWN = new Int2IntOpenHashMap();
-    public static final Object2IntMap<String> NAME_TO_KEY;
-    public static final Int2ObjectMap<String> KEY_TO_NAME;
-    public static final Lazy<List<KeyMapping>> movementKeys;
+    public final ArrayDeque<InputConstants.Key> KEY_BUFFER = new ArrayDeque<>();
+    public final Int2IntMap KEY_TICK_DOWN = new Int2IntOpenHashMap();
+    public final Object2IntMap<String> NAME_TO_KEY;
+    public final Int2ObjectMap<String> KEY_TO_NAME;
+    public final Lazy<List<KeyMapping>> movementKeys;
 
     static {
         Object2IntMap<String> nameToKey = new Object2IntOpenHashMap<>();
@@ -278,14 +278,14 @@ public class KeyboardUtil {
         );
     }
 
-    public static boolean consumeTickDown(int keyCode) {
+    public boolean consumeTickDown(int keyCode) {
         int oldVal = KEY_TICK_DOWN.getOrDefault(keyCode, 0);
         if (oldVal == 0) return false;
         KEY_TICK_DOWN.put(keyCode, oldVal - 1);
         return true;
     }
 
-    public static void tickDown(int keyCode) {
+    public void tickDown(int keyCode) {
         KEY_TICK_DOWN.compute(keyCode, (_, v) -> v == null ? 1 : v + 1);
     }
 }

@@ -21,10 +21,13 @@ package io.github.floatingpointmc.client.nextgen.module.impl.movement;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.StepEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import org.jetbrains.annotations.Nullable;
 
 public class Step extends Module {
     private static final SelectionList mode = new SelectionList("mode", "vanilla", "vanilla", "watchdog");
@@ -47,6 +50,11 @@ public class Step extends Module {
         enabled = false;
     }
 
+    @Override
+    public @Nullable Argument<?> getSuffix() {
+        return mode;
+    }
+
     @EventHandler
     public void onStep(StepEvent event) {
         assert mc.player != null;
@@ -59,23 +67,25 @@ public class Step extends Module {
             double[] offsets = Step.offsets[getIndex(stepHeight)];
             for (double offset : offsets) {
                 mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.position().add(0, offset, 0), mc.player.onGround(), mc.player.horizontalCollision));
+                mc.player.connection.send(new ServerboundClientTickEndPacket());
             }
         }
     }
 
-
     private static int getIndex(double height) {
-        if (height > 0.5001) {
+        if (height > 0.6f) {
             if (height < 0.8751) {
                 return 1;
             } else if (height < 1.0001) {
                 return 2;
             } else if (height < 1.5001) {
                 return 3;
-            } else if (height < 2.0001) {
+            } else if (height < 1.8751) {
                 return 4;
-            } else if (height < 2.5001) {
+            } else if (height < 2.0001) {
                 return 5;
+            } else if (height < 2.5001) {
+                return 6;
             }
         }
         return 0;

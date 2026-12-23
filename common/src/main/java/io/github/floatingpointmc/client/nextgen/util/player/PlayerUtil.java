@@ -18,8 +18,8 @@
 
 package io.github.floatingpointmc.client.nextgen.util.player;
 
+import io.github.floatingpointmc.client.nextgen.event.impl.player.PreMotionEvent;
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
-import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
@@ -43,6 +43,7 @@ public class PlayerUtil {
     private final Minecraft mc = Minecraft.getInstance();
     public double fallDistance;
     public Vec3 lastOnGround;
+    private double lastSendY;
 
     static {
         StandaloneEventAPI.getApi().register(PlayerUtil.class);
@@ -82,10 +83,6 @@ public class PlayerUtil {
                 * scale;
     }
 
-    public boolean isUsingItemServerSide() {
-        return true;
-    }
-
     public double getBaseMovementSpeed() {
         assert mc.player != null;
         double base = mc.player.isSprinting() ? 0.2873 : 0.215859;
@@ -95,13 +92,18 @@ public class PlayerUtil {
         return base;
     }
 
-    @EventHandler(1)
-    public static void onTick(PlayerTickedEvent e) {
+    public boolean touchGround(double offset) {
+        assert mc.level != null && mc.player != null;
+        return mc.level.getCollisions(mc.player, mc.player.getBoundingBox().move(0, -offset, 0)).iterator().hasNext();
+    }
+
+    @EventHandler(-2)
+    public void onPre(PreMotionEvent e) {
         assert mc.player != null;
         if (mc.player.onGround()) {
             fallDistance = 0;
             lastOnGround = mc.player.position();
-        }
-        else if (mc.player.getKnownMovement().y < 0) fallDistance -= mc.player.getKnownMovement().y;
+        } else if (e.y < lastSendY) fallDistance += lastSendY - e.y;
+        lastSendY = e.y;
     }
 }

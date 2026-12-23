@@ -23,6 +23,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSink;
+import net.minecraft.util.StringDecomposer;
 
 import java.awt.FontFormatException;
 import java.awt.font.FontRenderContext;
@@ -68,6 +70,34 @@ public final class GuiTextLayout {
         if (!Float.isFinite(size) || size <= 0) throw new IllegalArgumentException("Expected a positive fonts size");
         var spans = new ArrayList<Span>();
         spans.add(new Span(text, Style.EMPTY));
+        var key = new Key(List.copyOf(spans), face, size);
+        return CACHE.computeIfAbsent(key, GuiTextLayout::new);
+    }
+
+    public static GuiTextLayout measure(Component text, Identifier face, float size) {
+        if (!Float.isFinite(size) || size <= 0) throw new IllegalArgumentException("Expected a positive fonts size");
+        var spans = new ArrayList<Span>();
+        var sink = new FormattedCharSink() {
+            private final StringBuilder run = new StringBuilder();
+            private Style current = Style.EMPTY;
+
+            void flush() {
+                if (!run.isEmpty()) spans.add(new Span(run.toString(), current));
+                run.setLength(0);
+            }
+
+            @Override
+            public boolean accept(int index, Style style, int codePoint) {
+                if (!Objects.equals(current.getColor(), style.getColor())) {
+                    flush();
+                    current = Style.EMPTY.withColor(style.getColor());
+                }
+                run.appendCodePoint(codePoint);
+                return true;
+            }
+        };
+        StringDecomposer.iterateFormatted(text, Style.EMPTY, sink);
+        sink.flush();
         var key = new Key(List.copyOf(spans), face, size);
         return CACHE.computeIfAbsent(key, GuiTextLayout::new);
     }
@@ -150,5 +180,9 @@ public final class GuiTextLayout {
         width = Math.max(width, pen);
     }
 
-    static void clear() { CACHE.clear(); FACES.clear(); }
+    static void clear() {
+        WrappedText.clear();
+        CACHE.clear();
+        FACES.clear();
+    }
 }

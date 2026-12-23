@@ -18,6 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.util.render;
 
+import io.github.floatingpointmc.client.nextgen.ui.component.GlassStyle;
 import io.github.floatingpointmc.client.nextgen.ui.shader.Shader;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.impl.ShaderRenderState;
 import lombok.experimental.UtilityClass;
@@ -42,12 +43,14 @@ import org.jetbrains.annotations.Nullable;
 @Log4j2
 @UtilityClass
 public class RenderUtil {
-    private static final Shader ROUNDED_RECT;
-    private static final Shader ROUNDED_OUTLINE;
-    private static final Shader ROUNDED_RECT_GRADIENT;
-    private static final Shader ROUNDED_RECT_GRADIENT_HORIZONTAL;
-    private static final Shader CHEVRON;
-    private static final ConcurrentLinkedQueue<WorldOperation> WORLD_OPERATIONS = new ConcurrentLinkedQueue<>();
+    private final Shader ROUNDED_RECT;
+    private final Shader ROUNDED_OUTLINE;
+    private final Shader ROUNDED_RECT_GRADIENT;
+    private final Shader ROUNDED_RECT_GRADIENT_HORIZONTAL;
+    private final Shader CHEVRON;
+    private final ConcurrentLinkedQueue<WorldOperation> WORLD_OPERATIONS = new ConcurrentLinkedQueue<>();
+
+    private final Shader GLASS = new Shader("liquid_glass");
 
     static {
         ROUNDED_RECT = new Shader("rounded_rect");
@@ -57,20 +60,76 @@ public class RenderUtil {
         CHEVRON = new Shader("chevron");
     }
 
-    public static void init() {
+    public void init() {
         log.info("Loaded render utilities.");
     }
 
-    public static void drawRoundedRect(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, int color) {
+    public void glass(GuiGraphicsExtractor graphics, float x, float y, float right, float bottom,
+                             float radius, int tint) {
+        var surface = glassState(graphics, x, y, right, bottom, radius, tint, false, null);
+        if (surface != null) surface.submit(graphics);
+    }
+
+    public @Nullable ShaderRenderState glassMask(GuiGraphicsExtractor graphics, float x, float y,
+                                                        float right, float bottom, float radius, int alpha) {
+        return glassState(graphics, x, y, right, bottom, radius, alpha << 24, true, null);
+    }
+
+    public @Nullable ShaderRenderState steppedGlass(GuiGraphicsExtractor graphics, float right, float top,
+                                                    float height, Shader.Row[] rows, float radius, int tint, boolean mask) {
+        return glassState(graphics, right - rows[0].width(), top, right, top + height, radius, tint, mask, rows);
+    }
+
+    private @Nullable ShaderRenderState glassState(GuiGraphicsExtractor graphics, float x, float y,
+                                                          float right, float bottom, float radius, int tint, boolean mask, Shader.Row @Nullable [] rows) {
+        float w = right - x, h = bottom - y;
+        if (w <= 0 || h <= 0 || (tint >>> 24) == 0) return null;
+        int left = (int) Math.floor(x), top = (int) Math.floor(y);
+        var bounds = new ScreenRectangle(left, top, (int) Math.ceil(right) - left,
+                (int) Math.ceil(bottom) - top).transformMaxBounds(graphics.pose());
+        var scissor = graphics.scissorStack.peek();
+        if (scissor != null) bounds = bounds.intersection(scissor);
+        if (bounds == null || bounds.width() <= 0 || bounds.height() <= 0) return null;
+        float r = GlassStyle.radius(radius, w, h);
+        // The final three floats fit the existing 32-byte Parameters block.
+        float sweep = -1, pointerX = 0, pointerY = 0;
+        var mc = Minecraft.getInstance();
+        if (mc.gui.screen() != null && !mc.options.highContrast().get()) {
+            // Convert the pointer back through panel translations, GUI scale and entrance motion.
+            var pose = graphics.pose();
+            float det = pose.determinant();
+            if (Math.abs(det) > 1e-6f) {
+                float dx = graphics.mouseX() - pose.m20(), dy = graphics.mouseY() - pose.m21();
+                pointerX = (dx * pose.m11() - dy * pose.m10()) / det - x;
+                pointerY = (dy * pose.m00() - dx * pose.m01()) / det - y;
+                sweep = 0f;
+            }
+        }
+        if (rows != null) {
+            // Bit 1 selects the continuous vertical UV of the stepped contour.
+            return GLASS.drawStepped(graphics, right, y, h, rows, r, scissor, bounds,
+                    w, h, r, tint, mask ? 3 : 2, sweep, pointerX, pointerY);
+        }
+        return GLASS.draw(graphics, x, y, right, bottom, scissor, bounds,
+                w, h, r, tint, mask ? 1 : 0, sweep, pointerX, pointerY);
+    }
+
+    public void drawRoundedRect(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, int color) {
         var state = roundedRect(graphics, x, y, x1, y1, radius, color);
         if (state != null) state.submit(graphics);
     }
 
-    public static @Nullable ShaderRenderState roundedRect(GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, int color) {
+    public @Nullable ShaderRenderState roundedRect(GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, int color) {
+        return roundedRows(graphics, x, y, x1, y1, radius, radius, color);
+    }
+
+    // Independently round the first and last groups of a stack of fading rows.
+    public @Nullable ShaderRenderState roundedRows(GuiGraphicsExtractor graphics, float x, float y, float x1, float y1,
+                                                   float topRadius, float bottomRadius, int color) {
         float width = x1 - x;
         float height = y1 - y;
         if (width <= 0 || height <= 0) return null;
-        float fraction = Math.clamp(radius / Math.min(width, height), 0f, 0.5f);
+        float size = Math.min(width, height);
         int left = (int) Math.floor(x);
         int top = (int) Math.floor(y);
         ScreenRectangle bounds = new ScreenRectangle(left, top,
@@ -83,15 +142,16 @@ public class RenderUtil {
                 (color >>> 8 & 0xFF) / 255f,
                 (color & 0xFF) / 255f,
                 (color >>> 24 & 0xFF) / 255f,
-                fraction);
+                GlassStyle.radius(topRadius, width, height) / size,
+                GlassStyle.radius(bottomRadius, width, height) / size);
     }
 
-    public static void drawRoundedOutline(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x2, float y2, float radius, float thickness, int c) {
+    public void drawRoundedOutline(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x2, float y2, float radius, float thickness, int c) {
         float width = x2 - x;
         float height = y2 - y;
         if (width <= 0 || height <= 0 || thickness <= 0) return;
         float scale = Math.min(width, height);
-        float radiusFraction = Math.clamp(radius / scale, 0f, 0.5f);
+        float radiusFraction = GlassStyle.radius(radius, width, height) / scale;
         float thicknessFraction = Math.clamp(thickness / scale, 0f, 1f);
         int left = (int) Math.floor(x);
         int top = (int) Math.floor(y);
@@ -108,17 +168,17 @@ public class RenderUtil {
                 radiusFraction, thicknessFraction).submit(graphics);
     }
 
-    public static void drawRoundedGradientRect(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, int topColor, int bottomColor) {
+    public void drawRoundedGradientRect(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, int topColor, int bottomColor) {
         drawRoundedGradientRect(graphics, x, y, x1, y1, radius, y1 - y, topColor, bottomColor);
     }
 
-    public static void drawRoundedGradientRect(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, float y2, int topColor, int bottomColor) {
+    public void drawRoundedGradientRect(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, float y1, float radius, float y2, int topColor, int bottomColor) {
         float width = x1 - x;
         float height = y1 - y;
         if (width <= 0 || height <= 0) return;
-        float cornerRadius = Math.clamp(radius, 0f, 0.5f * Math.min(width, height));
-        ScreenRectangle bounds = new ScreenRectangle((int) x, (int) y,
-                (int) (Math.ceil(x + width) - x), (int) (Math.ceil(y + height) - y)).transformMaxBounds(graphics.pose());
+        float cornerRadius = GlassStyle.radius(radius, width, height);
+        ScreenRectangle bounds = new ScreenRectangle((int) Math.floor(x), (int) Math.floor(y),
+                (int) (Math.ceil(x1) - Math.floor(x)), (int) (Math.ceil(y1) - Math.floor(y))).transformMaxBounds(graphics.pose());
         ScreenRectangle scissor = graphics.scissorStack.peek();
         if (scissor != null) bounds = bounds.intersection(scissor);
         if (bounds == null || bounds.width() <= 0 || bounds.height() <= 0) return;
@@ -126,13 +186,13 @@ public class RenderUtil {
                 width, height, cornerRadius, y2, topColor, bottomColor).submit(graphics);
     }
 
-    public static void drawRoundedGradientHorizontal(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, int y1, int radius, int leftColor, int rightColor) {
+    public void drawRoundedGradientHorizontal(@NotNull GuiGraphicsExtractor graphics, float x, float y, float x1, int y1, int radius, int leftColor, int rightColor) {
         float width = x1 - x;
         float height = y1 - y;
         if (width <= 0 || height <= 0) return;
-        float cornerRadius = Math.clamp(radius, 0f, 0.5f * Math.min(width, height));
-        ScreenRectangle bounds = new ScreenRectangle((int) x, (int) y,
-                (int) (Math.ceil(x + width) - x), (int) (Math.ceil(y + height) - y)).transformMaxBounds(graphics.pose());
+        float cornerRadius = GlassStyle.radius(radius, width, height);
+        ScreenRectangle bounds = new ScreenRectangle((int) Math.floor(x), (int) Math.floor(y),
+                (int) (Math.ceil(x1) - Math.floor(x)), (int) (Math.ceil(y1) - Math.floor(y))).transformMaxBounds(graphics.pose());
         ScreenRectangle scissor = graphics.scissorStack.peek();
         if (scissor != null) bounds = bounds.intersection(scissor);
         if (bounds == null || bounds.width() <= 0 || bounds.height() <= 0) return;
@@ -140,15 +200,15 @@ public class RenderUtil {
                 width, height, cornerRadius, leftColor, rightColor).submit(graphics);
     }
 
-    public static void drawImage(@NotNull GuiGraphicsExtractor graphics, @NotNull Identifier location, int x, int y, int width, int height) {
+    public void drawImage(@NotNull GuiGraphicsExtractor graphics, @NotNull Identifier location, int x, int y, int width, int height) {
         drawImage(graphics, location, x, y, width, height, -1);
     }
 
-    public static void drawImage(@NotNull GuiGraphicsExtractor graphics, @NotNull Identifier location, int x, int y, int width, int height, int color) {
+    public void drawImage(@NotNull GuiGraphicsExtractor graphics, @NotNull Identifier location, int x, int y, int width, int height, int color) {
         graphics.blit(GuiPipeline.TEXTURED, location, x, y, 0, 0, width, height, width, height, color);
     }
 
-    public static void drawChevron(@NotNull GuiGraphicsExtractor graphics, float centerX, float centerY,
+    public void drawChevron(@NotNull GuiGraphicsExtractor graphics, float centerX, float centerY,
                                    float angle, int color) {
         final float size = 5f;
         final float half = size * 0.5f;
@@ -167,42 +227,15 @@ public class RenderUtil {
                 angle, 0.5f, size, size).submit(graphics);
     }
 
-    public static void drawBlock(@NotNull BlockPos blockPos, int lineColor, int fillColor) {
-        drawBoundingBox(new AABB(blockPos), lineColor, fillColor);
+    public void drawBlock(@NotNull BlockPos blockPos, int lineColor, int fillColor) {
+        drawESPBox(new AABB(blockPos), lineColor, fillColor);
     }
 
-    public static void drawBoundingBox(@NotNull AABB boundingBox, int lineColor, int fillColor) {
-        Vec3 a = new Vec3(boundingBox.minX, boundingBox.minY, boundingBox.minZ);
-        Vec3 b = new Vec3(boundingBox.maxX, boundingBox.minY, boundingBox.minZ);
-        Vec3 c = new Vec3(boundingBox.maxX, boundingBox.maxY, boundingBox.minZ);
-        Vec3 d = new Vec3(boundingBox.minX, boundingBox.maxY, boundingBox.minZ);
-        Vec3 e = new Vec3(boundingBox.minX, boundingBox.minY, boundingBox.maxZ);
-        Vec3 f = new Vec3(boundingBox.maxX, boundingBox.minY, boundingBox.maxZ);
-        Vec3 g = new Vec3(boundingBox.maxX, boundingBox.maxY, boundingBox.maxZ);
-        Vec3 h = new Vec3(boundingBox.minX, boundingBox.maxY, boundingBox.maxZ);
-
-        draw3DRect(a, b, c, d, fillColor);
-        draw3DRect(e, h, g, f, fillColor);
-        draw3DRect(a, e, f, b, fillColor);
-        draw3DRect(d, c, g, h, fillColor);
-        draw3DRect(a, d, h, e, fillColor);
-        draw3DRect(b, f, g, c, fillColor);
-
-        draw3DLine(a, b, lineColor);
-        draw3DLine(b, c, lineColor);
-        draw3DLine(c, d, lineColor);
-        draw3DLine(d, a, lineColor);
-        draw3DLine(e, f, lineColor);
-        draw3DLine(f, g, lineColor);
-        draw3DLine(g, h, lineColor);
-        draw3DLine(h, e, lineColor);
-        draw3DLine(a, e, lineColor);
-        draw3DLine(b, f, lineColor);
-        draw3DLine(c, g, lineColor);
-        draw3DLine(d, h, lineColor);
+    public void drawESPBox(@NotNull AABB box, int lineColor, int fillColor) {
+        WORLD_OPERATIONS.add(() -> Gizmos.cuboid(box, GizmoStyle.strokeAndFill(lineColor, 3.0F, fillColor)).setAlwaysOnTop());
     }
 
-    public static void draw2DESPOnEntity(@NotNull Entity entity, int lineColor, int fillColor) {
+    public void draw2DESPOnEntity(@NotNull Entity entity, int lineColor, int fillColor, boolean followCamera) {
         AABB box = entity.getBoundingBox();
         float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
         Vec3 interpolatedPosition = entity.getPosition(partialTick);
@@ -211,39 +244,26 @@ public class RenderUtil {
         double centerX = interpolatedPosition.x + (box.minX - currentPosition.x) + box.getXsize() * 0.5D;
         double centerY = interpolatedPosition.y + (box.minY - currentPosition.y) + box.getYsize() * 0.5D;
         double centerZ = interpolatedPosition.z + (box.minZ - currentPosition.z) + box.getZsize() * 0.5D;
-        double halfWidth = Math.max(box.getXsize(), box.getZsize()) * 0.5D;
         double halfHeight = box.getYsize() * 0.5D;
-
-        var camera = Minecraft.getInstance().gameRenderer.mainCamera();
-        Vector3fc cameraLeft = camera.leftVector();
-        Vector3fc cameraUp = camera.upVector();
-        Vec3 horizontal = new Vec3(cameraLeft.x(), cameraLeft.y(), cameraLeft.z()).normalize();
-        Vec3 verticalAxis = new Vec3(cameraUp.x(), cameraUp.y(), cameraUp.z()).normalize();
-
         Vec3 center = new Vec3(centerX, centerY, centerZ);
-        Vec3 halfHorizontal = horizontal.scale(halfWidth);
-        Vec3 vertical = verticalAxis.scale(halfHeight);
+        var camera = Minecraft.getInstance().gameRenderer.mainCamera();
+        double halfWidth = Math.max(box.getXsize(), box.getZsize()) * 0.5D;
+        Vector3fc left = camera.leftVector();
+        Vector3fc up = camera.upVector();
+        Vec3 halfHorizontal = new Vec3(left.x(), followCamera ? left.y() : 0, left.z()).normalize().scale(halfWidth);
+        Vec3 vertical = followCamera
+                ? new Vec3(up.x(), up.y(), up.z()).normalize().scale(halfHeight)
+                : new Vec3(0, halfHeight, 0);
+
         Vec3 a = center.subtract(halfHorizontal).subtract(vertical);
         Vec3 b = center.add(halfHorizontal).subtract(vertical);
         Vec3 c = center.add(halfHorizontal).add(vertical);
         Vec3 d = center.subtract(halfHorizontal).add(vertical);
-        draw3DRect(a, b, c, d, fillColor);
-        draw3DLine(a, b, lineColor);
-        draw3DLine(b, c, lineColor);
-        draw3DLine(c, d, lineColor);
-        draw3DLine(d, a, lineColor);
-    }
-
-    public static void draw3DRect(@NotNull Vec3 a, @NotNull Vec3 b, @NotNull Vec3 c, @NotNull Vec3 d, int color) {
-        WORLD_OPERATIONS.add(new RectOperation(a, b, c, d, color));
-    }
-
-    public static void draw3DLine(@NotNull Vec3 start, @NotNull Vec3 end, int color) {
-        WORLD_OPERATIONS.add(new LineOperation(start, end, color));
+        WORLD_OPERATIONS.add(() -> Gizmos.rect(a, b, c, d, GizmoStyle.strokeAndFill(lineColor, 3.0F, fillColor)).setAlwaysOnTop());
     }
 
     /** Called from LevelRenderer while its render-thread GizmoCollector is active. */
-    public static void flushWorldOperations(@NotNull LevelRenderer levelRenderer) {
+    public void flushWorldOperations(@NotNull LevelRenderer levelRenderer) {
         if (WORLD_OPERATIONS.isEmpty()) return;
         try (var ignored = levelRenderer.collectPerFrameRenderThreadGizmos()) {
             WorldOperation operation;
@@ -253,19 +273,5 @@ public class RenderUtil {
 
     private interface WorldOperation {
         void submit();
-    }
-
-    private record RectOperation(Vec3 a, Vec3 b, Vec3 c, Vec3 d, int color) implements WorldOperation {
-        @Override
-        public void submit() {
-            Gizmos.rect(a, b, c, d, GizmoStyle.fill(color));
-        }
-    }
-
-    private record LineOperation(Vec3 start, Vec3 end, int color) implements WorldOperation {
-        @Override
-        public void submit() {
-            Gizmos.line(start, end, color);
-        }
     }
 }

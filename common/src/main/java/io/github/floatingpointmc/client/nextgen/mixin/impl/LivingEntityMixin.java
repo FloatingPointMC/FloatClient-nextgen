@@ -39,6 +39,8 @@ public abstract class LivingEntityMixin extends EntityMixin {
         return 0;
     }
 
+    @Shadow public abstract boolean isFallFlying();
+
     @Redirect(method = "jumpFromGround", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getYRot()F"))
     private float getYaw(LivingEntity entity) {
         if (entity != Minecraft.getInstance().player) return entity.getYRot();

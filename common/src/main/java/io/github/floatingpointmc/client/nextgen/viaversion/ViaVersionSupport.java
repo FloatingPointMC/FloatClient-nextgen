@@ -18,16 +18,24 @@
 
 package io.github.floatingpointmc.client.nextgen.viaversion;
 
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public interface ViaVersionSupport {
-    Minecraft mc = Minecraft.getInstance();
+    @NotNull Minecraft mc = Minecraft.getInstance();
 
     boolean isLegacySwing();
 
     void sendUsingSwingPacket();
 
-    @NotNull ProtocolVersion getClientVersion();
+    void sendStopSneaking();
+
+    void sendStartSneaking();
+
+    boolean canStartSprinting(boolean raw);
+
+    @Nullable Vec3 patchStep(@NotNull Entity instance, @NotNull Vec3 movement);
 }

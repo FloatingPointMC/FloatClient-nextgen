@@ -27,16 +27,15 @@ import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
 import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.*;
-import io.github.floatingpointmc.client.nextgen.module.impl.combat.AntiBot;
-import io.github.floatingpointmc.client.nextgen.module.impl.combat.Criticals;
-import io.github.floatingpointmc.client.nextgen.module.impl.combat.KillAura;
-import io.github.floatingpointmc.client.nextgen.module.impl.combat.Velocity;
+import io.github.floatingpointmc.client.nextgen.module.impl.combat.*;
+import io.github.floatingpointmc.client.nextgen.module.impl.misc.AutoPlay;
+import io.github.floatingpointmc.client.nextgen.module.impl.misc.Disabler;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.PingSpoof;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.Target;
+import io.github.floatingpointmc.client.nextgen.module.impl.misc.Team;
 import io.github.floatingpointmc.client.nextgen.module.impl.movement.*;
-import io.github.floatingpointmc.client.nextgen.module.impl.player.InvManager;
-import io.github.floatingpointmc.client.nextgen.module.impl.player.NoFall;
-import io.github.floatingpointmc.client.nextgen.module.impl.player.NoRotate;
+import io.github.floatingpointmc.client.nextgen.module.impl.player.*;
+import io.github.floatingpointmc.client.nextgen.module.impl.misc.InvFilter;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.*;
 import io.github.floatingpointmc.client.nextgen.module.impl.world.*;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
@@ -70,6 +69,7 @@ public class ModuleRegistry {
         var miscImplementations = new ReferenceLinkedOpenHashSet<Module>();
         add(implementations, combatImplementations,
                 new AntiBot(),
+                new AutoHeal(),
                 new Criticals(),
                 new KillAura(),
                 new Velocity()
@@ -91,12 +91,18 @@ public class ModuleRegistry {
                 new Animation(),
                 new ClickGUI(),
                 new ESP(),
+                new FullBright(),
                 new HUD(),
-                new ModuleList(),
+                new NameTags(),
                 new NoHurtCam(),
-                new Rotation()
+                new Notification(),
+                new Rotation(),
+                new Tracer(),
+                new XRay()
         );
         add(implementations, playerImplementations,
+                new AutoTool(),
+                new FastEat(),
                 new InvManager(),
                 new NoFall(),
                 new NoRotate()
@@ -109,8 +115,12 @@ public class ModuleRegistry {
                 new Timer()
         );
         add(implementations, miscImplementations,
+                new AutoPlay(),
+                new Disabler(),
+                new InvFilter(),
                 new PingSpoof(),
-                new Target()
+                new Target(),
+                new Team()
         );
         implementationsByCategory.put(Category.COMBAT, ReferenceSets.unmodifiable(combatImplementations));
         implementationsByCategory.put(Category.MOVEMENT, ReferenceSets.unmodifiable(movementImplementations));
@@ -124,8 +134,33 @@ public class ModuleRegistry {
         StandaloneEventAPI.getApi().register(ModuleRegistry.class);
     }
 
+    private static void migrateHudSettings(JsonObject json) {
+        if (!json.has("modulelist") && !json.has("sessioninfo")) return;
+        JsonObject hud = json.get("hud") instanceof JsonObject existing ? existing : new JsonObject();
+        JsonObject settings = hud.get("arguments") instanceof JsonObject args ? args : new JsonObject();
+        for (String id : List.of("modulelist", "sessioninfo")) {
+            if (!(json.get(id) instanceof JsonObject old)) continue;
+            if (!settings.has(id) && old.has("enabled")) settings.add(id, old.get("enabled"));
+            if (id.equals("modulelist") && old.get("arguments") instanceof JsonObject options
+                    && !settings.has("norendermodule") && options.has("norendermodule")) {
+                settings.add("norendermodule", options.get("norendermodule"));
+            }
+        }
+        hud.add("arguments", settings);
+        json.add("hud", hud);
+    }
+
     public static void init() {
         JsonObject json = ConfigManager.readConfig("module");
+        migrateHudSettings(json);
+        if (!json.has("invfilter") && json.get("invmanager") instanceof JsonObject manager
+                && manager.get("arguments") instanceof JsonObject arguments && arguments.has("maxblocks")) {
+            JsonObject filter = new JsonObject();
+            JsonObject filterArguments = new JsonObject();
+            filterArguments.add("maxblocks", arguments.get("maxblocks"));
+            filter.add("arguments", filterArguments);
+            json.add("invfilter", filter);
+        }
         for (Module module : modules.values()) {
             if (json.has(module.getIdentity())) {
                 JsonElement moduleElement = json.getAsJsonObject(module.getIdentity());
@@ -155,15 +190,13 @@ public class ModuleRegistry {
                                         if (sliderArray.size() == 2 && sliderArray.get(0).isJsonPrimitive() && sliderArray.get(1).isJsonPrimitive()) {
                                             JsonPrimitive left = sliderArray.get(0).getAsJsonPrimitive(), right = sliderArray.get(1).getAsJsonPrimitive();
                                             if (left.isNumber() && right.isNumber()) {
-                                                rangeSlider.setMinValue(left.getAsDouble());
-                                                rangeSlider.setMaxValue(right.getAsDouble());
+                                                double l = left.getAsDouble(), r = right.getAsDouble();
+                                                if (r - l >= -1e-4) rangeSlider.setValues(l, r);
                                             }
                                         }
                                     }
                                     case ReorderableList<?> reorderableList when argumentJson.isJsonArray() -> {
                                         JsonArray reorderableArray = argumentJson.getAsJsonArray();
-                                        if (!reorderableList.isResizable() && reorderableArray.size() != reorderableList.getValue().size())
-                                            continue;
                                         applyJsonToReorderableList(reorderableList, reorderableArray);
                                     }
                                     default -> {
@@ -185,10 +218,10 @@ public class ModuleRegistry {
                 continue;
             }
             JsonObject elementJson = element.getAsJsonObject();
-            if (elementJson.has("element") && elementJson.has("enabled")) {
+            if (elementJson.has("raw") && elementJson.has("enabled")) {
                 ReorderableList.Element<T> e = ReorderableList.Element.newElement(list.getElementClass());
-                if (elementJson.get("element").isJsonPrimitive()) {
-                    e.setValue(elementJson.get("element").getAsString());
+                if (elementJson.get("raw").isJsonPrimitive()) {
+                    e.setValue(elementJson.get("raw").getAsString());
                 }
                 if (elementJson.get("enabled").isJsonPrimitive()) {
                     e.setEnabled(elementJson.get("enabled").getAsBoolean());
@@ -196,6 +229,7 @@ public class ModuleRegistry {
                 elements.add(e);
             }
         }
+        if (!list.isResizable() && elements.size() != list.getValue().size()) return;
         list.setValue(elements);
     }
 
@@ -219,7 +253,7 @@ public class ModuleRegistry {
         JsonObject argumentsJson = new JsonObject();
         for (Argument<?> argument : module.getArguments()) {
             switch (argument) {
-                case CheckBox checkBox -> argumentsJson.addProperty(checkBox.identity, checkBox.getValue());
+                case CheckBox checkBox -> argumentsJson.addProperty(checkBox.identity, checkBox.getConfiguredValue());
                 case Slider slider -> argumentsJson.addProperty(slider.identity, slider.getValue());
                 case SelectionList selectionList ->
                         argumentsJson.addProperty(selectionList.identity, selectionList.getValue());

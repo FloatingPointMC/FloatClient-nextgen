@@ -33,13 +33,13 @@ import org.jetbrains.annotations.NotNull;
 
 @UtilityClass
 public class RayTraceUtil {
-    private static final Minecraft mc = Minecraft.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
 
-    public static @NotNull HitResult rayTrace(@NotNull Rotation rotation, double range) {
+    public @NotNull HitResult rayTrace(@NotNull Rotation rotation, double range) {
         return rayTrace(rotation, range, 0);
     }
 
-    public static @NotNull HitResult rayTrace(@NotNull Rotation rotation, double range, float partialTicks) {
+    public @NotNull HitResult rayTrace(@NotNull Rotation rotation, double range, float partialTicks) {
         assert mc.level != null && mc.player != null;
         Vec3 from = mc.player.getEyePosition(partialTicks);
         Vec3 viewVector = Entity.calculateViewVector(rotation.pitch(), rotation.yaw());

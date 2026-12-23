@@ -52,7 +52,7 @@ public class Target extends Module {
             if (living.getActiveEffects().stream().anyMatch(e -> e.is(MobEffects.INVISIBILITY)) && !invisible.getValue()) return true;
             switch (living) {
                 case Player p -> {
-                    return !player.getValue() || AntiBot.shouldNotAttack(p);
+                    return !player.getValue() || Team.isOnSameTeam(p) || AntiBot.shouldNotAttack(p);
                 }
                 case Animal _ -> {
                     return !animal.getValue();

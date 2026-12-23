@@ -23,14 +23,13 @@ import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.RangeSlider;
+import io.github.floatingpointmc.client.nextgen.module.impl.misc.InvFilter;
 import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
-
-import java.util.List;
 
 public class ChestStealer extends Module {
     private static final Timer clickTimer = new Timer();
@@ -53,32 +52,15 @@ public class ChestStealer extends Module {
             containerId = menu.containerId;
             if (clickTimer.isComplete(delay.getValue().longValue())) {
                 int size = menu.getRowCount() * 9;
-                obtain:
-                {
-                    while (true) {
-                        while (slot < size) {
-                            if (menu.slots.get(slot).hasItem()) {
-                                mc.gameMode.handleContainerInput(containerId, slot, 0, ContainerInput.QUICK_MOVE, mc.player);
-                                slot++;
-                                if (delay.getValue() != 0 && slot != size) {
-                                    break obtain;
-                                }
-                            } else slot++;
-                        }
-                        slot = 0;
-                        while (slot < size) {
-                            if (menu.slots.get(slot).hasItem()) {
-                                if (delay.getValue() != 0) {
-                                    break obtain;
-                                }
-                            }
-                            slot++;
-                        }
-                        if (slot == size) break obtain;
-                    }
+                while (slot < size) {
+                    int index = slot++;
+                    if (!InvFilter.shouldTake(menu.slots.get(index).getItem())) continue;
+                    mc.gameMode.handleContainerInput(containerId, index, 0, ContainerInput.QUICK_MOVE, mc.player);
+                    if (delay.getValue() != 0) break;
                 }
-                if (slot >= size && autoClose.getValue()) {
-                    mc.player.closeContainer();
+                if (slot >= size) {
+                    slot = 0;
+                    if (autoClose.getValue()) mc.player.closeContainer();
                 }
                 clickTimer.reset();
             }

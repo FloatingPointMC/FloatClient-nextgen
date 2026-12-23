@@ -20,6 +20,7 @@ package io.github.floatingpointmc.client.nextgen.module.impl.world;
 
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyboardInputEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
@@ -28,6 +29,7 @@ import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionLi
 import io.github.floatingpointmc.client.nextgen.util.container.Rotation;
 import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
 import io.github.floatingpointmc.client.nextgen.util.player.InventoryUtil;
+import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
 import io.github.floatingpointmc.client.nextgen.util.player.SprintUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.RayTraceUtil;
@@ -59,6 +61,8 @@ public class Scaffold extends Module {
     private final CheckBox raytrace = new CheckBox("raytrace", false, () -> !rotation.isCurrent("off"));
     private final CheckBox down = new CheckBox("down", false, () -> !raytrace.getValue());
     private final CheckBox slow = new CheckBox("slow", false, down::getValue);
+    private final CheckBox tower = new CheckBox("tower", false);
+    private final CheckBox towerMove = new CheckBox("towermove", false, tower::getValue);
     private final SelectionList picker = new SelectionList("picker", "spoof", "off", "spoof", "switch");
     private final SelectionList pickFromInventory = new SelectionList("pickfrominventory", "silent", () -> !picker.isCurrent("off"), "off", "silent", "invonly");
     private final CheckBox swing = new CheckBox("swing", true);
@@ -69,7 +73,7 @@ public class Scaffold extends Module {
 
     public Scaffold() {
         super("scaffold", Category.WORLD);
-        addArguments(rotation, keepRotation, raytrace, down, slow, picker, pickFromInventory, swing);
+        addArguments(rotation, keepRotation, raytrace, down, slow, tower, towerMove, picker, pickFromInventory, swing);
     }
 
     @Override
@@ -77,6 +81,11 @@ public class Scaffold extends Module {
         assert mc.player != null;
         targetRotation = null;
         oldSlot = mc.player.getInventory().getSelectedSlot();
+        if (keepRotation.getValue()) {
+            if (mc.player.onGround()) {
+                targetRotation = new Rotation(RotationUtil.getCurrentRotation().yaw(), 90);
+            }
+        }
     }
 
 
@@ -93,6 +102,11 @@ public class Scaffold extends Module {
             shouldDown = e.keyPresses.shift();
             e.keyPresses = new Input(e.keyPresses.forward(), e.keyPresses.backward(), e.keyPresses.left(), e.keyPresses.right(), e.keyPresses.jump(), false, e.keyPresses.sprint());
         } else shouldDown = false;
+    }
+
+    @EventHandler
+    public void onTick(TickEvent e) {
+        if (mc.options.keyShift.isDown() && down.getValue() && slow.getValue()) SprintUtil.requestStopSprinting();
     }
 
     @EventHandler
@@ -117,7 +131,7 @@ public class Scaffold extends Module {
                     if (pickFromInventory.isCurrent("silent")) {
                         int freeSlot = InventoryUtil.findFreeSlot();
                         mc.player.sendOpenInventory();
-                        mc.gameMode.handleContainerInput(0, slot, freeSlot, ContainerInput.SWAP, mc.player);
+                        InventoryUtil.click(0, slot, freeSlot, ContainerInput.SWAP);
                         mc.player.connection.send(new ServerboundContainerClosePacket(0));
                         slot = freeSlot;
                     } else if (pickFromInventory.isCurrent("invonly") && mc.gui.screen() instanceof AbstractContainerScreen<?>) {
@@ -128,9 +142,20 @@ public class Scaffold extends Module {
                 }
             }
         }
+        if (mc.player.input.keyPresses.jump() && tower.getValue()) {
+            if (towerMove.getValue() || !PlayerUtil.isMoving()) {
+                if (PlayerUtil.touchGround(0.76) && !PlayerUtil.touchGround(0.75) && mc.player.getDeltaMovement().get(Direction.Axis.Y) > 0.23 && mc.player.getDeltaMovement().get(Direction.Axis.Y) < 0.25) {
+                    mc.player.setDeltaMovement(mc.player.getDeltaMovement().with(Direction.Axis.Y, Math.round(mc.player.getY()) - mc.player.getY()));
+                }
+                if (PlayerUtil.touchGround(1e-4)) {
+                    mc.player.setDeltaMovement(mc.player.getDeltaMovement().with(Direction.Axis.Y, PlayerUtil.getJumpPower(1)));
+                } else if (Math.round(mc.player.getY()) - mc.player.getY() <= 1e-4 && mc.player.getY() - Math.round(mc.player.getY()) <= 1.0E-4) {
+                    mc.player.setDeltaMovement(mc.player.getDeltaMovement().with(Direction.Axis.Y, 0));
+                }
+            }
+        }
         BlockPos under = mc.player.blockPosition().below();
         if (shouldDown) {
-            if (slow.getValue()) SprintUtil.requestStopSprinting();
             if (mc.player.onGround()) under = under.below();
         }
         if (!BlockUtil.isBlockReplaceable(under)) {
@@ -201,7 +226,8 @@ public class Scaffold extends Module {
                 if (!heldItem.isEmpty() && (heldItem.getCount() != oldCount || mc.player.hasInfiniteMaterials())) {
                     mc.player.itemUsed(hand);
                 }
-            } else FloatClientNextgen.client.getViaVersionAccessor().sendUsingSwingPacket();
+            }
+            FloatClientNextgen.client.getViaVersionAccessor().sendUsingSwingPacket();
         }
         if (picker.isCurrent("spoof")) {
             if (slot != oldSlot && slot != 40) {

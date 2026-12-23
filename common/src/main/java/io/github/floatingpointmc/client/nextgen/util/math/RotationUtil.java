@@ -35,22 +35,22 @@ import org.jetbrains.annotations.Nullable;
 @Log4j2
 @UtilityClass
 public class RotationUtil {
-    private static final Minecraft mc = Minecraft.getInstance();
-    private static @Nullable Rotation currentRotation, prevRotation;
+    private final Minecraft mc = Minecraft.getInstance();
+    private @Nullable Rotation currentRotation, prevRotation;
     @Getter
-    private static int active;
-    public static float headPitch = 0, prevHeadPitch = 0;
+    private int active;
+    public float headPitch = 0, prevHeadPitch = 0;
 
     static {
         StandaloneEventAPI.getApi().register(RotationUtil.class);
     }
 
-    public static void init() {
+    public void init() {
         log.info("Loaded rotation utilities.");
     }
 
     @EventHandler(Long.MAX_VALUE)
-    public static void onTick(PlayerTickedEvent event) {
+    public void onTick(PlayerTickedEvent event) {
         if (mc.player == null) return;
         active = 0;
         Rotation current = new Rotation(mc.player.getYRot(), mc.player.getXRot());
@@ -64,42 +64,42 @@ public class RotationUtil {
     }
 
     @EventHandler(-1)
-    public static void onPreMotion(PreMotionEvent e) {
-        assert currentRotation != null;
+    public void onPreMotion(PreMotionEvent e) {
+        if (currentRotation == null) return;
         e.yaw = currentRotation.yaw();
         e.pitch = currentRotation.pitch();
         prevRotation = currentRotation;
         currentRotation = null;
     }
 
-    public static @NotNull Rotation getCurrentRotation() {
+    public @NotNull Rotation getCurrentRotation() {
         if (currentRotation != null) return currentRotation;
         if (prevRotation != null) return prevRotation;
         return new Rotation(0, 0);
     }
 
-    private static @NotNull Rotation getPrevRotation() {
+    private @NotNull Rotation getPrevRotation() {
         if (prevRotation != null) return prevRotation;
         return new Rotation(0, 0);
     }
 
-    public static void setCurrentRotation(@NotNull Rotation rotation, int weight) {
+    public void setCurrentRotation(@NotNull Rotation rotation, int weight) {
         if (weight >= active) {
             active = weight;
             currentRotation = rotation;
         }
     }
 
-    public static @NotNull Rotation getRotationWithOffset(@NotNull Rotation offset) {
+    public @NotNull Rotation getRotationWithOffset(@NotNull Rotation offset) {
         Rotation current = getPrevRotation();
         return new Rotation(current.yaw() + offset.yaw(), offset.pitch());
     }
 
-    public static @NotNull Rotation getRotationOffsetToVec(@NotNull Vec3 vec) {
+    public @NotNull Rotation getRotationOffsetToVec(@NotNull Vec3 vec) {
         return getRotationToVec(vec).offsetYaw(getPrevRotation());
     }
 
-    public static @NotNull Rotation getRotationToVec(@NotNull Vec3 vec) {
+    public @NotNull Rotation getRotationToVec(@NotNull Vec3 vec) {
         assert mc.player != null;
         Vec3 self = mc.player.getEyePosition();
         double xDist = vec.x - self.x;
@@ -110,7 +110,7 @@ public class RotationUtil {
         return new Rotation(yaw, pitch);
     }
 
-    public static @NotNull Rotation wrap(@NotNull Rotation offset, float rotationSpeed) {
+    public @NotNull Rotation wrap(@NotNull Rotation offset, float rotationSpeed) {
         if (offset.yaw() > rotationSpeed) return new Rotation(rotationSpeed, offset.pitch());
         if (offset.yaw() < -rotationSpeed) return new Rotation(-rotationSpeed, offset.pitch());
         return offset;

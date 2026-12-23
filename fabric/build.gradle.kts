@@ -3,13 +3,6 @@ import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 plugins {
     id("com.gradleup.shadow")
     id("dev.architectury.loom-no-remap")
-    id("architectury-plugin")
-}
-
-architectury {
-    platformSetupLoomIde()
-    compileOnly()
-    fabric()
 }
 
 configurations {
@@ -19,7 +12,6 @@ configurations {
     }
     compileClasspath { extendsFrom(configurations["common"]) }
     runtimeClasspath { extendsFrom(configurations["common"]) }
-    // named("developmentFabric") { extendsFrom(configurations["common"]) }
 
     // Files in this configuration will be bundled into your mod using the Shadow plugin.
     // Don't use the `shadow` configuration from the plugin itself as it's meant for excluding files.
@@ -31,6 +23,7 @@ configurations {
 
 loom {
     accessWidenerPath = project(":common").loom.accessWidenerPath
+    runs.configureEach { generateRunConfig.set(true) }
 
     mods {
         register("floatclient_nextgen") {
@@ -49,7 +42,7 @@ dependencies {
     compileOnly("com.viaversion:viafabricplus-api:5.2.0")
     add("common", project(":common"))
     add("common", project(mapOf("path" to ":common", "configuration" to "standaloneEventRuntime")))
-    add("shadowBundle", project(mapOf("path" to ":common", "configuration" to "transformProductionFabric")))
+    add("shadowBundle", project(":common")) { isTransitive = false }
     add("shadowBundle", project(mapOf("path" to ":common", "configuration" to "standaloneEventRuntime")))
 }
 

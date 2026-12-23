@@ -23,14 +23,14 @@ import io.github.floatingpointmc.client.nextgen.ui.blur.FullscreenPass;
 import io.github.floatingpointmc.client.nextgen.ui.blur.KawaseEffect;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationBoundary;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationRenderState;
+import lombok.experimental.UtilityClass;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 
-public final class BlurUtil {
+@UtilityClass
+public class BlurUtil {
     private static final BlurEffect BOX = new BlurEffect();
     private static final KawaseEffect KAWASE = new KawaseEffect();
-
-    private BlurUtil() {}
 
     public static void blurAll(GuiGraphicsExtractor graphics, float radius) {
         if (!(radius >= 0 && radius < (1 << 24))) throw new IllegalArgumentException("Invalid blur radius");

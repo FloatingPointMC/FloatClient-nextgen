@@ -32,10 +32,11 @@ import io.github.floatingpointmc.client.nextgen.ui.clickui.component.argument.im
 import io.github.floatingpointmc.client.nextgen.ui.clickui.component.argument.impl.SelectionListComponent;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.component.argument.impl.SliderComponent;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
-import io.github.floatingpointmc.client.nextgen.util.math.FunctionUtil;
+import io.github.floatingpointmc.client.nextgen.ui.font.WrappedText;
+import io.github.floatingpointmc.client.nextgen.ui.component.GlassStyle;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
-import lombok.Getter;
+import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.jetbrains.annotations.NotNull;
 
@@ -44,13 +45,18 @@ import java.util.ArrayList;
 public class ModuleComponent {
     private final Module module;
     private final ArrayList<ArgumentComponent<?>> components;
-    @Getter
-    private int expectHeight;
-    public boolean expanded = false, enabled = false, hovered = false;
-    @Getter
-    private @NotNull FunctionUtil<Integer> height;
-    private @NotNull FunctionUtil<Integer> hint = FunctionUtil.done(0), angle = FunctionUtil.done(-90), textRed, textGreen, textBlue;
-    private @NotNull FunctionUtil<Float> argumentAlpha = FunctionUtil.done(0f), enabledMark;
+    private static final int ROW = 22, INSET = 6, PAD = 6;
+    private static final int CONTROL_X = 14, BODY_GAP = 2, FOOTER = 3;
+    private final ArrayList<ArgumentComponent<?>> visible = new ArrayList<>();
+    private WrappedText title;
+    private int header = ROW;
+    private int bodyHeight;
+    private boolean expanded;
+    private int height = ROW;
+    private final Spring expansion = new Spring(0);
+    private final Spring angle = new Spring(-90);
+    private final Spring hover = new Spring(0);
+    private final Spring enabled;
 
     public ModuleComponent(Module module) {
         this.module = module;
@@ -65,102 +71,99 @@ public class ModuleComponent {
                 }
             }
         }
-        expectHeight = 20;
-        height = FunctionUtil.done(20);
-        enabledMark = FunctionUtil.done(module.isEnabled() ? 6f : 0f);
-        textRed = FunctionUtil.done(module.isEnabled() ? 198 : 150);
-        textGreen = FunctionUtil.done(module.isEnabled() ? 172 : 150);
-        textBlue = FunctionUtil.done(module.isEnabled() ? 248 : 160);
+        enabled = new Spring(module.isEnabled() ? 1 : 0);
     }
 
-    public void draw(@NotNull GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
-        int pureLight = MathUtil.reAlpha(Colors.LIGHT_THEME, ClickUI.alphaAnimation.calculate());
-        int pureWhite = MathUtil.reAlpha(0xFFFFFF, ClickUI.alphaAnimation.calculate());
-        int pureGrey = MathUtil.reAlpha(0xC3C3C3, ClickUI.alphaAnimation.calculate());
-        int nameColor = MathUtil.reAlpha(textRed.calculate() << 16 | textGreen.calculate() << 8 | textBlue.calculate(), ClickUI.alphaAnimation.calculate());
-        int mainShadow = MathUtil.reAlpha(Colors.MAIN_THEME, (int) (ClickUI.alphaAnimation.calculate() * 0.55f));
-        if (MathUtil.isHovered(x + 4, y, x + 96, y + 19, mouseX, mouseY)) {
-            if (!hovered) {
-                hint = FunctionUtil.linear(hint.calculate(), (int) (ClickUI.alphaAnimation.calculate() * 0.07f), 50);
-                hovered = true;
+    public int height() {
+        return height;
+    }
+
+    public void measure(int localMouseX) {
+        title = WrappedText.of(FontRegistry.GEIST, module.getName(), 4f,
+                components.isEmpty() ? CategoryComponent.WIDTH - 20 : CategoryComponent.WIDTH - 31);
+        header = Math.max(ROW, (int) Math.ceil(title.height()) + 8);
+        if (expanded) {
+            visible.clear();
+            int content = 0;
+            for (var component : components) {
+                if (!component.isDisplayable()) continue;
+                component.onPointerMove(localMouseX - CONTROL_X);
+                component.measure();
+                visible.add(component);
+                content += component.getHeight();
             }
-        } else if (hovered) {
-            hint = FunctionUtil.linear(hint.calculate(), 0, 50);
-            hovered = false;
+            bodyHeight = content == 0 ? 0 : BODY_GAP + 2 * PAD + content + FOOTER;
         }
-        if (enabled ^ module.isEnabled()) {
-            enabledMark = FunctionUtil.linear(enabledMark.calculate(), module.isEnabled() ? 6 : 0, 200);
-            textRed = FunctionUtil.linear(textRed.calculate(), module.isEnabled() ? 198 : 150, 200);
-            textGreen = FunctionUtil.linear(textGreen.calculate(), module.isEnabled() ? 172 : 150, 200);
-            textBlue = FunctionUtil.linear(textBlue.calculate(), module.isEnabled() ? 248 : 160, 200);
-            enabled = module.isEnabled();
+        // Animate the reveal, not each row's coordinates. A wrapped value and
+        // its hit area move together, even while the panel is opening.
+        height = header + Math.round(bodyHeight * expansion.approach(expanded ? 1 : 0));
+    }
+
+    public void draw(@NotNull GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY,
+                     int viewportTop, int viewportBottom) {
+        int alpha = ClickUI.alpha;
+        float active = enabled.approach(module.isEnabled() ? 1 : 0);
+        float center = y + header / 2f;
+        float focus = hover.approach(mouseY >= 0 && MathUtil.isHovered(x + 4, y, x + CategoryComponent.WIDTH - 4, y + header - 1, mouseX, mouseY) ? 1 : 0);
+        int nameColor = MathUtil.reAlpha(module.isEnabled() ? Colors.CLICK_ACTIVE : Colors.CLICK_LABEL, alpha);
+        if (focus > .01f) {
+            RenderUtil.drawRoundedRect(graphics, x + 5, y + 1, x + CategoryComponent.WIDTH - 5, y + header - 1, GlassStyle.nested(GlassStyle.CARD, 5),
+                    MathUtil.reAlpha(Colors.CLICK_HEADING, (int) (alpha * focus * .07f)));
         }
-        if (hint.calculate() > 0) {
-            RenderUtil.drawRoundedRect(graphics, x + 4, y, x + 96, y + 19, 4, MathUtil.reAlpha(pureWhite, hint.calculate()));
+        if (active > .01f) {
+            float half = 5 * active;
+            RenderUtil.drawRoundedRect(graphics, x + 5, center - half, x + 7, center + half, 1,
+                    MathUtil.reAlpha(Colors.CLICK_ACTIVE, (int) (alpha * active * .85f)));
         }
-        if (enabledMark.calculate() > 0) {
-            RenderUtil.drawRoundedRect(graphics, x + 5, y + 10 - enabledMark.calculate(), x + 7.5f, y + 9 + enabledMark.calculate(), 1, pureLight);
-            FontRegistry.GEIST.drawString(graphics, module.getName(), 4f, x + 12.5f, y + 4.5f, mainShadow, false);
+        title.draw(graphics, x + 12, center - title.height() / 2, nameColor);
+        if (!components.isEmpty()) {
+            RenderUtil.drawChevron(graphics, x + CategoryComponent.WIDTH - 12, center, angle.approach(expanded ? 90 : -90),
+                    MathUtil.reAlpha(expanded ? Colors.CLICK_ACTIVE : Colors.CLICK_ICON, alpha));
         }
-        FontRegistry.GEIST.drawString(graphics, module.getName(), 4f, x + 12, y + 4, nameColor, false);
-        if (!module.getArguments().isEmpty()) {
-            RenderUtil.drawChevron(graphics, x + 85, y + 10, angle.calculate(), pureGrey);
-            if (expanded || height.calculate() != 20) {
-                int currentY = 28;
-                RenderUtil.drawRoundedRect(graphics, x + 10, y + 24, x + 90, y + expectHeight - 5, 5, MathUtil.reAlpha(0x0A0A0C, (int) (argumentAlpha.calculate() * 76.5f)));
-                RenderUtil.drawRoundedOutline(graphics, x + 10, y + 24, x + 90, y + expectHeight - 5, 5, 1, MathUtil.reAlpha(0xFFFFFF, (int) (argumentAlpha.calculate() * 12.75f)));
-                graphics.enableScissor(x + 4, y, x + 96, y + height.calculate());
-                for (ArgumentComponent<?> component : components) {
-                    if (component.isDisplayable()) {
-                        component.draw(graphics, x + 14, y + currentY, mouseX, mouseY);
-                        currentY += component.getHeight();
-                    }
+        int bodyTop = y + header + BODY_GAP;
+        int bottom = y + height - FOOTER;
+        if (bottom <= bodyTop) return;
+        RenderUtil.drawRoundedRect(graphics, x + INSET, bodyTop, x + CategoryComponent.WIDTH - INSET, bottom,
+                GlassStyle.nested(GlassStyle.CARD, INSET),
+                MathUtil.reAlpha(Colors.INSET, alpha * (Colors.INSET >>> 24) / 255));
+        int currentY = bodyTop + PAD;
+        if (bottom - PAD <= currentY) return;
+        graphics.enableScissor(x + INSET, currentY, x + CategoryComponent.WIDTH - INSET, bottom - PAD);
+        try {
+            for (var component : visible) {
+                if (currentY >= bottom - PAD || currentY >= viewportBottom) break;
+                if (currentY + component.getHeight() > viewportTop) {
+                    component.draw(graphics, x + CONTROL_X, currentY, mouseX, mouseY);
                 }
-                graphics.disableScissor();
+                currentY += component.getHeight();
             }
+        } finally {
+            graphics.disableScissor();
         }
     }
 
     public boolean onMouseClicked(int x, int y, double mouseX, double mouseY, int mouseButton) {
-        if (MathUtil.isHovered(x + 4, y, x + 96, y + height.calculate(), mouseX, mouseY)) {
-            if (MathUtil.isHovered(x + 4, y, x + 96, y + 19, mouseX, mouseY)) {
-                if (mouseButton == 1 && module.isToggleable()) {
-                    module.setEnabled(!module.isEnabled());
-                } else if (mouseButton == 3 && !module.getArguments().isEmpty()) {
-                    expanded = !expanded;
+        if (mouseY < y || mouseY >= y + height || mouseX < x + 4 || mouseX > x + CategoryComponent.WIDTH - 4) return false;
+        if (mouseY < y + header) {
+            if (mouseButton == 1 && module.isToggleable()) {
+                module.setEnabled(!module.isEnabled());
+            } else if (mouseButton == 3 && !components.isEmpty()) {
+                expanded = !expanded;
+            }
+        } else if (expanded && mouseButton == 1 && mouseY < y + height - FOOTER - PAD) {
+            int currentY = y + header + BODY_GAP + PAD;
+            for (var component : visible) {
+                if (mouseY >= currentY && mouseY < currentY + component.getHeight()) {
+                    component.onMouseClicked(x + CONTROL_X, currentY, mouseX, mouseY);
+                    break;
                 }
-            } else if (expanded && mouseButton == 1) {
-                int currentY = 28;
-                for (ArgumentComponent<?> component : components) {
-                    if (component.isDisplayable()) {
-                        component.onMouseClicked(x + 14, y + currentY, mouseX, mouseY);
-                        currentY += component.getHeight();
-                    }
-                }
+                currentY += component.getHeight();
             }
         }
-        return false;
+        return true;
     }
 
     public void onMouseReleased(int mouseButton) {
         components.forEach(component -> component.onMouseReleased(mouseButton));
-    }
-
-
-    public void tick() {
-        int currentY = 20;
-        if (expanded) {
-            currentY += 8;
-            for (ArgumentComponent<?> component : components) {
-                if (component.isDisplayable()) currentY += component.getHeight();
-            }
-            currentY += 5;
-        }
-        if (expectHeight != currentY) {
-            expectHeight = currentY;
-            height = FunctionUtil.easeOutQuad(height.calculate(), expectHeight, 200);
-            angle = FunctionUtil.linear(angle.calculate(), expanded ? 90 : -90, 200);
-            argumentAlpha = FunctionUtil.linear(argumentAlpha.calculate(), expanded ? 1f : 0f, 200);
-        }
     }
 }

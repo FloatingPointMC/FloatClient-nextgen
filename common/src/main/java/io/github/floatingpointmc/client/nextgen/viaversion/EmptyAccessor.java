@@ -18,8 +18,10 @@
 
 package io.github.floatingpointmc.client.nextgen.viaversion;
 
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public class EmptyAccessor implements ViaVersionSupport {
     @Override
@@ -29,11 +31,23 @@ public class EmptyAccessor implements ViaVersionSupport {
 
     @Override
     public void sendUsingSwingPacket() {
-
     }
 
     @Override
-    public @NotNull ProtocolVersion getClientVersion() {
-        return ProtocolVersion.v26_4;
+    public void sendStopSneaking() {
+    }
+
+    @Override
+    public void sendStartSneaking() {
+    }
+
+    @Override
+    public boolean canStartSprinting(boolean raw) {
+        return raw;
+    }
+
+    @Override
+    public @Nullable Vec3 patchStep(@NotNull Entity instance, @NotNull Vec3 movement) {
+        return null;
     }
 }

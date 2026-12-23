@@ -1,11 +1,5 @@
 plugins {
     id("dev.architectury.loom-no-remap")
-    id("architectury-plugin")
-}
-
-architectury {
-    common(rootProject.property("enabled_platforms").toString().split(","))
-    compileOnly()
 }
 
 // The upstream API and provider share a Java package and must enter JPMS as one module.
@@ -17,6 +11,13 @@ configurations.compileOnly { extendsFrom(standaloneEventBundle) }
 
 loom {
     accessWidenerPath = file("src/main/resources/floatclient_nextgen.accesswidener")
+}
+
+// Minecraft resolves native TTF providers under font/, while the custom atlas uses fonts/.
+tasks.named<ProcessResources>("processResources") {
+    from("src/main/resources/assets/floatclient_nextgen/fonts/geist-bold.ttf") {
+        into("assets/floatclient_nextgen/font")
+    }
 }
 
 dependencies {

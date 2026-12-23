@@ -33,6 +33,10 @@ public class CheckBox extends Argument<Boolean> {
         super(identity, value, displayable);
     }
 
+    public boolean getConfiguredValue() {
+        return super.getValue();
+    }
+
     @Override
     public @NonNull Boolean getValue() {
         return super.getValue() && isDisplayable();

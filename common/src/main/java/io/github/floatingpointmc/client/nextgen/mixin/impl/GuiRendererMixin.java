@@ -25,10 +25,12 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.impl.ShaderRenderState;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationBoundary;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.GuiRenderer;
 import io.github.floatingpointmc.client.nextgen.ui.font.GlyphAtlas;
 import net.minecraft.client.renderer.DynamicGpuDataStorageMapped;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -49,6 +51,7 @@ import java.util.function.Supplier;
 
 @Mixin(GuiRenderer.class)
 public abstract class GuiRendererMixin {
+    @Shadow @Final private GuiRenderState renderState;
     @Shadow @Final private List<?> draws;
     @Shadow private RenderPipeline previousPipeline;
     @Unique private ShaderRenderState.Uniforms floatclient$previous;
@@ -131,7 +134,8 @@ public abstract class GuiRendererMixin {
 
     @Inject(method = "render", at = @At("RETURN"))
     private void floatclient$finishFrame(CallbackInfo ci) {
-        GlyphAtlas.endFrame();
+        // The HUD can still reference glyphs after the NameTags pass.
+        if (renderState == Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState) GlyphAtlas.endFrame();
         floatclient$styles.clear();
         floatclient$params.clear();
         floatclient$boundaries.clear();
