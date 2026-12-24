@@ -127,12 +127,14 @@ public class NameTags extends Module {
         }
 
         if (tags.isEmpty()) return;
-        if (!lenses.isEmpty()) BlurUtil.blurKawase(graphics, 1, 1, lenses.toArray(OperationRenderState[]::new));
+        if (!lenses.isEmpty()) BlurUtil.liquidGlass(graphics, 14f, 0.04f, lenses.toArray(OperationRenderState[]::new));
         if (!shadows.isEmpty()) {
             BlurUtil.bloomKawase(graphics, bloomValue.getValue().intValue(), 2, shadows.toArray(OperationRenderState[]::new));
         }
         tags.sort(Comparator.comparingDouble(Tag::distance).reversed());
-        int background = (backgroundAlpha.getValue().intValue() << 24) | 0x19142A;
+        int bgAlpha = backgroundAlpha.getValue().intValue();
+        int effectiveAlpha = blur.getValue() ? Math.round(bgAlpha * 0.45f) : bgAlpha;
+        int background = (effectiveAlpha << 24) | 0x12141C;
         for (Tag tag : tags) tag.draw(graphics, background);
 
         // Flush only the tags here, leaving the extracted HUD for its own pass.

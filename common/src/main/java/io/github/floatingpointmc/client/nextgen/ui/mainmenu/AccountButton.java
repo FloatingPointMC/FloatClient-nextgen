@@ -77,7 +77,7 @@ public class AccountButton extends AnimatedButton {
     @Override
     protected void renderBackground(GuiGraphicsExtractor graphics, float x, float y, float width, float height) {
         emphasis = highlight.approach(hovered ? 1 : focused ? .55f : 0);
-        Color fill = MathUtil.interpolate(NORMAL, NORMAL_HOVER, emphasis);
+        Color fill = MathUtil.interpolate(new Color(0x3612141E, true), new Color(0x58242838, true), emphasis);
         RenderUtil.glass(graphics, x, y, x + width, y + height, radius(), fill.getRGB());
         if (focused) {
             RenderUtil.drawRoundedOutline(graphics, x, y, x + width, y + height, radius(), 1.25f, Colors.CLICK_ACTIVE);

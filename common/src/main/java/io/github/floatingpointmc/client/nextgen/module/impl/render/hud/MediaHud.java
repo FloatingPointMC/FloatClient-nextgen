@@ -48,7 +48,6 @@ public final class MediaHud {
     private static final int COVER_PX = 36;
     private static final int PAD_X = 9;
     private static final int PAD_Y = 9;
-    private static final int LIQUID_TINT = 0x2412141C;
     private static final float MARQUEE_PAUSE_MS = 1500f;
     private static final float MARQUEE_SPEED_PX_S = 5.4f;
 
@@ -195,7 +194,7 @@ public final class MediaHud {
         cardTop = "topleft".equals(position) ? resolvedTop - slide : resolvedTop + slide;
         cardRight = cardLeft + width;
         cardBottom = cardTop + CARD_HEIGHT;
-        return RenderUtil.pureLiquidGlassMask(g, cardLeft, cardTop, cardRight, cardBottom, GlassStyle.CARD, alpha);
+        return RenderUtil.glassMask(g, cardLeft, cardTop, cardRight, cardBottom, GlassStyle.CARD, alpha);
     }
 
     public void draw(GuiGraphicsExtractor g, boolean showCover) {
@@ -205,8 +204,8 @@ public final class MediaHud {
             return;
         }
 
-        int liquidTint = MathUtil.reAlpha(LIQUID_TINT, Math.round((LIQUID_TINT >>> 24) * alphaProgress));
-        RenderUtil.pureLiquidGlass(g, cardLeft, cardTop, cardRight, cardBottom, GlassStyle.CARD, liquidTint);
+        int liquidTint = MathUtil.reAlpha(Colors.HUD, Math.round((Colors.HUD >>> 24) * alphaProgress));
+        RenderUtil.glass(g, cardLeft, cardTop, cardRight, cardBottom, GlassStyle.CARD, liquidTint);
 
         boolean activeTrack = frameSnapshot.hasTrack() && frameSnapshot.playbackState() != MediaPlaybackState.STOPPED;
         boolean playing = activeTrack && frameSnapshot.playbackState() == MediaPlaybackState.PLAYING;

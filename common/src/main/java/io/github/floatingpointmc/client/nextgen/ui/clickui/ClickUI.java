@@ -102,7 +102,7 @@ public final class ClickUI extends Screen {
         for (int i = 0; i < categories.size(); i++) {
             masks[i] = categories.get(i).prepare(graphics, mouseX, mouseY, layoutWidth, layoutHeight, alpha);
         }
-        BlurUtil.blurKawase(graphics, 2, 2, masks);
+        BlurUtil.liquidGlassPanel(graphics, masks);
         CategoryComponent hovered = null;
         if (topLayer == null) {
             for (var category : categories.reversed()) {

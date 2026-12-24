@@ -121,7 +121,7 @@ public class FloatTitleScreen extends Screen {
             float left = right - w;
             hovered = MathUtil.isHovered(left, y, right, y + AccountButton.HEIGHT, mouseX, mouseY);
             emphasis = highlight.approach(hovered ? 1 : focused ? .55f : 0);
-            Color fill = MathUtil.interpolate(NORMAL, NORMAL_HOVER, emphasis);
+            Color fill = MathUtil.interpolate(new Color(0x3612141E, true), new Color(0x58242838, true), emphasis);
             RenderUtil.glass(graphics, left, y, right, y + AccountButton.HEIGHT, radius(), fill.getRGB());
             if (focused) {
                 RenderUtil.drawRoundedOutline(graphics, left, y, right, y + AccountButton.HEIGHT,
@@ -161,7 +161,7 @@ public class FloatTitleScreen extends Screen {
         float ircMaxW = Math.max(64f, ircRight - 16f);
         float ircW = irc.pillWidth(ircMaxW);
         int mouseX = (int) (graphics.mouseX() / scale), mouseY = (int) (graphics.mouseY() / scale);
-        BlurUtil.blurKawase(graphics, 2, 2,
+        BlurUtil.liquidGlassPanel(graphics,
                 RenderUtil.glassMask(graphics, menuX, top, menuX + PANEL_WIDTH, top + PANEL_HEIGHT, PANEL_RADIUS, 255),
                 RenderUtil.glassMask(graphics, accountRight - account.profileWidth(), ACCOUNT_Y, accountRight,
                         ACCOUNT_Y + AccountButton.HEIGHT, account.radius(), 255),

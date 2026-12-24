@@ -229,28 +229,26 @@ public class HUD extends Module {
                 ? mediaHud.mask(g, mediaPosition.getValue(), mediaCover.getValue(), sessionMask != null, !showStats)
                 : null;
         if (listMask != null) e.topRightBottom = listMask.bounds().bottom();
-        BlurUtil.blurKawase(g, 1, 2,
+        BlurUtil.liquidGlass(g,
                 RenderUtil.glassMask(g, pillLeft, pillTop, pillRight, pillBottom, GlassStyle.CARD, 255),
                 drawStats ? RenderUtil.glassMask(g, cardLeft, cardTop, cardRight, cardBottom, GlassStyle.CARD, statsAlpha) : null,
                 sessionMask,
+                mediaMask,
                 listMask);
-        if (mediaMask != null) {
-            BlurUtil.liquidGlass(g, mediaMask);
-        }
 
         // Draw watermark
         RenderUtil.glass(g, pillLeft, pillTop, pillRight, pillBottom, GlassStyle.CARD, Colors.HUD);
         RenderUtil.drawImage(g, ICON, 11, 11, 14, 14);
-        FontRegistry.GEIST_BOLD.drawString(g, brand, 5.6f, brandX, pillTop + (24f - brandHeight) / 2f, Colors.PRIMARY);
+        FontRegistry.GEIST_BOLD.drawString(g, brand, 5.6f, brandX, pillTop + (24f - brandHeight) / 2f, Colors.PRIMARY, true);
         int wmDivInt = Math.round(wmDividerX);
         g.fill(wmDivInt, 12, wmDivInt + 1, 24, Colors.DIVIDER);
-        FontRegistry.GEIST.drawString(g, version, 4.4f, verX, pillTop + (24f - verHeight) / 2f, Colors.MENU_CAPTION);
+        FontRegistry.GEIST.drawString(g, version, 4.4f, verX, pillTop + (24f - verHeight) / 2f, Colors.SECONDARY, true);
 
         // Draw PlayerInfo
         if (drawStats) {
             int hudTint = MathUtil.reAlpha(Colors.HUD, Math.round((Colors.HUD >>> 24) * statsProgress));
             RenderUtil.glass(g, cardLeft, cardTop, cardRight, cardBottom, GlassStyle.CARD, hudTint);
-            int labelColor = MathUtil.reAlpha(Colors.MENU_CAPTION, statsAlpha);
+            int labelColor = MathUtil.reAlpha(Colors.SECONDARY, Math.round(statsAlpha * 0.85f));
             int primaryColor = MathUtil.reAlpha(Colors.PRIMARY, statsAlpha);
             int dividerColor = MathUtil.reAlpha(Colors.DIVIDER, Math.round((Colors.DIVIDER >>> 24) * statsProgress));
             int blockColor = MathUtil.reAlpha(MathUtil.interpolate(PRIMARY_COLOR, ACTIVE_COLOR, blockActive).getRGB(), statsAlpha);
@@ -261,25 +259,25 @@ public class HUD extends Module {
             float valueY = cardTop + 16f;
 
             float col1X = cardLeft + outerPad;
-            FontRegistry.GEIST.drawString(g, "SPEED", 3.3f, col1X, labelY, labelColor);
-            FontRegistry.GEIST_BOLD.drawString(g, speedVal, 5.2f, col1X, valueY, primaryColor);
+            FontRegistry.GEIST.drawString(g, "SPEED", 3.3f, col1X, labelY, labelColor, true);
+            FontRegistry.GEIST_BOLD.drawString(g, speedVal, 5.2f, col1X, valueY, primaryColor, true);
             float unitX = col1X + FontRegistry.GEIST_BOLD.width(speedVal, 5.2f);
             float unitY = valueY + (FontRegistry.GEIST_BOLD.height(speedVal, 5.2f) - FontRegistry.GEIST.height(speedUnit, 3.5f)) * 0.72f;
-            FontRegistry.GEIST.drawString(g, speedUnit, 3.5f, unitX, unitY, labelColor);
+            FontRegistry.GEIST.drawString(g, speedUnit, 3.5f, unitX, unitY, labelColor, true);
 
             int div1X = Math.round(col1X + speedColW + divPad);
             g.fill(div1X, divTop, div1X + 1, divBottom, dividerColor);
 
             float col2X = div1X + 1f + divPad;
-            FontRegistry.GEIST.drawString(g, "BLOCK", 3.3f, col2X, labelY, labelColor);
-            FontRegistry.GEIST_BOLD.drawString(g, blockVal, 5.2f, col2X, valueY, blockColor);
+            FontRegistry.GEIST.drawString(g, "BLOCK", 3.3f, col2X, labelY, labelColor, true);
+            FontRegistry.GEIST_BOLD.drawString(g, blockVal, 5.2f, col2X, valueY, blockColor, true);
 
             int div2X = Math.round(col2X + blockColW + divPad);
             g.fill(div2X, divTop, div2X + 1, divBottom, dividerColor);
 
             float col3X = div2X + 1f + divPad;
-            FontRegistry.GEIST.drawString(g, "XYZ", 3.3f, col3X, labelY, labelColor);
-            FontRegistry.GEIST_BOLD.drawString(g, xyzVal, 5.0f, col3X, valueY, primaryColor);
+            FontRegistry.GEIST.drawString(g, "XYZ", 3.3f, col3X, labelY, labelColor, true);
+            FontRegistry.GEIST_BOLD.drawString(g, xyzVal, 5.0f, col3X, valueY, primaryColor, true);
         }
 
         if (showModuleList.getValue()) moduleList.draw(g);

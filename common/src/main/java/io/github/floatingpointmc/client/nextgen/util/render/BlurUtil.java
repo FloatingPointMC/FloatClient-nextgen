@@ -49,6 +49,15 @@ public class BlurUtil {
     }
 
     public static void liquidGlass(GuiGraphicsExtractor graphics, OperationRenderState... mask) {
+        liquidGlass(graphics, 26f, 0.08f, mask);
+    }
+
+    public static void liquidGlassPanel(GuiGraphicsExtractor graphics, OperationRenderState... mask) {
+        liquidGlass(graphics, 22f, 0.05f, mask);
+    }
+
+    public static void liquidGlass(GuiGraphicsExtractor graphics, float refractPx, float dispersion,
+                                   OperationRenderState... mask) {
         boolean any = false;
         for (var element : mask) {
             if (element != null) {
@@ -60,7 +69,7 @@ public class BlurUtil {
         publish(graphics, (main, draw) -> {
             var target = LIQUID_GLASS.begin(main);
             draw.accept(target);
-            LIQUID_GLASS.render(main, target, 28f, 0.12f);
+            LIQUID_GLASS.render(main, target, refractPx, dispersion);
         }, mask);
     }
 

@@ -87,12 +87,20 @@ public final class WrappedText {
     }
 
     public void drawRight(GuiGraphicsExtractor graphics, float right, float top, int color) {
-        draw(graphics, right, top, color, true);
+        draw(graphics, right, top, color, true, false);
+    }
+
+    public void drawRight(GuiGraphicsExtractor graphics, float right, float top, int color, boolean shadow) {
+        draw(graphics, right, top, color, true, shadow);
     }
 
     private void draw(GuiGraphicsExtractor graphics, float x, float top, int color, boolean right) {
+        draw(graphics, x, top, color, right, false);
+    }
+
+    private void draw(GuiGraphicsExtractor graphics, float x, float top, int color, boolean right, boolean shadow) {
         for (GuiTextLayout line : lines) {
-            new TextRenderState(graphics, line, right ? x - line.width() : x, top, color, false).submit(graphics);
+            new TextRenderState(graphics, line, right ? x - line.width() : x, top, color, shadow).submit(graphics);
             top += line.height();
         }
     }

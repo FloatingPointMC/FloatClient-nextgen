@@ -50,8 +50,7 @@ public class RenderUtil {
     private final Shader CHEVRON;
     private final ConcurrentLinkedQueue<WorldOperation> WORLD_OPERATIONS = new ConcurrentLinkedQueue<>();
 
-    private final Shader GLASS = new Shader("liquid_glass");
-    private final Shader PURE_LIQUID_GLASS = new Shader("pure_liquid_glass");
+    private final Shader GLASS = new Shader("pure_liquid_glass");
 
     static {
         ROUNDED_RECT = new Shader("rounded_rect");
@@ -90,7 +89,7 @@ public class RenderUtil {
     private @Nullable ShaderRenderState pureLiquidGlassState(GuiGraphicsExtractor graphics, float x, float y,
                                                              float right, float bottom, float radius, int tint,
                                                              boolean mask, Shader.Row @Nullable [] rows) {
-        return glassState(PURE_LIQUID_GLASS, graphics, x, y, right, bottom, radius, tint, mask, rows);
+        return glassState(GLASS, graphics, x, y, right, bottom, radius, tint, mask, rows);
     }
 
     public @Nullable ShaderRenderState steppedGlass(GuiGraphicsExtractor graphics, float right, float top,

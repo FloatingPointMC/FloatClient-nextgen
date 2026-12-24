@@ -338,11 +338,11 @@ public final class ModuleList {
             try {
                 if (value != null) {
                     float y = stacked ? top + title.height() + 1 : drawCenter - value.height() / 2;
-                    value.drawRight(graphics, end, y, MathUtil.reAlpha(Colors.MENU_CAPTION, alpha));
+                    value.drawRight(graphics, end, y, MathUtil.reAlpha(Colors.SECONDARY, Math.round(alpha * 0.88f)), true);
                     if (!stacked) end -= value.width() + GAP;
                 }
                 int titleColor = MathUtil.reAlpha(MathUtil.interpolate(TITLE_BASE, TITLE_TINT, wave * 0.22f).getRGB(), alpha);
-                title.drawRight(graphics, end, stacked ? top : drawCenter - title.height() / 2, titleColor);
+                title.drawRight(graphics, end, stacked ? top : drawCenter - title.height() / 2, titleColor, true);
             } finally {
                 graphics.disableScissor();
             }
