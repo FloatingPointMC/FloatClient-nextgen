@@ -19,13 +19,50 @@
 package io.github.floatingpointmc.client.nextgen.viaversion;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 public interface ViaVersionSupport {
     @NotNull Minecraft mc = Minecraft.getInstance();
+
+    record ProtocolEntry(String id, String name, int protocol, boolean autoDetect, boolean snapshot) {}
+
+    boolean hasViaVersion();
+
+    default @NotNull String viaModName() {
+        return "ViaFabricPlus";
+    }
+
+    default @NotNull String viaModrinthUrl() {
+        return "https://modrinth.com/mod/viafabricplus";
+    }
+
+    default @NotNull String targetVersionId() {
+        return "";
+    }
+
+    default @NotNull String targetVersionName() {
+        return "";
+    }
+
+    default @NotNull List<ProtocolEntry> availableVersions() {
+        return List.of();
+    }
+
+    default void setTargetVersion(@NotNull String id) {
+    }
+
+    default boolean supportsNativeSettings() {
+        return false;
+    }
+
+    default void openNativeSettings(@NotNull Screen parent) {
+    }
 
     boolean isLegacySwing();
 

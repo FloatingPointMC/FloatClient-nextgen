@@ -44,6 +44,7 @@ dependencies {
     add("shadowBundle", project(":irc-client")) { exclude(group = "io.netty") }
     minecraft("net.minecraft:minecraft:${rootProject.property("minecraft_version")}")
     add("neoForge", "net.neoforged:neoforge:${rootProject.property("neoforge_version")}")
+    compileOnly("com.viaversion:viaversion-common:5.13.1-SNAPSHOT")
     add("common", project(":common"))
     add("common", project(mapOf("path" to ":common", "configuration" to "standaloneEventRuntime")))
     add("shadowBundle", project(":common")) { isTransitive = false }

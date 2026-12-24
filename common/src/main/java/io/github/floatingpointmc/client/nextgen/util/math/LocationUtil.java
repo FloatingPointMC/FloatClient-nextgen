@@ -18,11 +18,24 @@
 
 package io.github.floatingpointmc.client.nextgen.util.math;
 
+import it.unimi.dsi.fastutil.objects.ReferenceArrayList;
+import it.unimi.dsi.fastutil.objects.ReferenceList;
 import lombok.experimental.UtilityClass;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.*;
 
 @UtilityClass
 public class LocationUtil {
@@ -32,5 +45,95 @@ public class LocationUtil {
         double y = Math.clamp(from.y, aabb.minY, aabb.maxY);
         double z = Math.clamp(from.z, aabb.minZ, aabb.maxZ);
         return new Vec3(x, y, z);
+    }
+
+    public @NotNull ReferenceList<Vec3> findFlyingPath(@NotNull Vec3 from, @NotNull Vec3 to, double gap) {
+        ReferenceList<Vec3> result = new ReferenceArrayList<>();
+        Level level = Minecraft.getInstance().level;
+        if (level == null) return result;
+
+        BlockPos start = BlockPos.containing(from);
+        if (hasCollision(level, start)) start = start.above();
+        BlockPos end = BlockPos.containing(to);
+
+        List<BlockPos> rawPath = findGridPath(level, start, end);
+        if (rawPath.isEmpty()) return result;
+
+        BlockPos anchor = rawPath.getFirst();
+        result.add(Vec3.atBottomCenterOf(anchor));
+        double gapSq = gap * gap;
+
+        for (int i = 1; i < rawPath.size(); i++) {
+            BlockPos curr = rawPath.get(i);
+            if (anchor.distSqr(curr) > gapSq || !isBoxClear(level, anchor, curr)) {
+                BlockPos prev = rawPath.get(i - 1);
+                if (!prev.equals(anchor)) {
+                    result.add(Vec3.atBottomCenterOf(prev));
+                    anchor = prev;
+                }
+            }
+        }
+
+        BlockPos last = rawPath.getLast();
+        if (!last.equals(anchor)) {
+            result.add(Vec3.atBottomCenterOf(last));
+        }
+        return result;
+    }
+
+    private List<BlockPos> findGridPath(Level level, BlockPos start, BlockPos end) {
+        record Node(BlockPos pos, double distSq, List<BlockPos> path) {}
+
+        PriorityQueue<Node> open = new PriorityQueue<>(Comparator.comparingDouble(Node::distSq));
+        Set<BlockPos> visited = new HashSet<>();
+
+        Node best = new Node(start, start.distSqr(end), List.of(start));
+        open.add(best);
+        visited.add(start);
+
+        for (int iter = 0; iter < 1000 && !open.isEmpty(); iter++) {
+            for (int batch = 0; batch < 4 && !open.isEmpty(); batch++) {
+                Node cur = open.poll();
+                for (Direction dir : Direction.values()) {
+                    BlockPos next = cur.pos().relative(dir);
+                    if (!visited.add(next) || !isValidPos(level, next)) continue;
+
+                    double distSq = next.distSqr(end);
+                    List<BlockPos> nextPath = new ArrayList<>(cur.path().size() + 1);
+                    nextPath.addAll(cur.path());
+                    nextPath.add(next);
+
+                    if (next.equals(end) || distSq <= 9.0) {
+                        return nextPath;
+                    }
+
+                    Node nextNode = new Node(next, distSq, nextPath);
+                    open.add(nextNode);
+                    if (distSq < best.distSq()) best = nextNode;
+                }
+            }
+        }
+        return best.path();
+    }
+
+    private boolean isBoxClear(Level level, BlockPos a, BlockPos b) {
+        for (BlockPos pos : BlockPos.betweenClosed(a, b)) {
+            if (!isValidPos(level, pos)) return false;
+        }
+        return true;
+    }
+
+    private boolean isValidPos(Level level, BlockPos pos) {
+        return !hasCollision(level, pos) && !hasCollision(level, pos.above()) && isSafeBelow(level, pos.below());
+    }
+
+    private boolean hasCollision(Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return !state.getCollisionShape(level, pos).isEmpty() && !(state.getBlock() instanceof LadderBlock);
+    }
+
+    private boolean isSafeBelow(Level level, BlockPos pos) {
+        Block block = level.getBlockState(pos).getBlock();
+        return !(block instanceof FenceBlock) && !(block instanceof WallBlock);
     }
 }

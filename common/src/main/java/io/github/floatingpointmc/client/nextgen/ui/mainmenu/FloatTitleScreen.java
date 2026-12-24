@@ -28,19 +28,22 @@ import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
 import io.github.floatingpointmc.client.nextgen.ui.component.impl.AnimatedButton;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
 import io.github.floatingpointmc.client.nextgen.ui.irc.IRCScreen;
+import io.github.floatingpointmc.client.nextgen.ui.multiplayer.FloatMultiplayerScreen;
+import io.github.floatingpointmc.client.nextgen.ui.world.FloatSelectWorldScreen;
+import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.BlurUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
-import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
+
+import java.awt.Color;
 
 public class FloatTitleScreen extends Screen {
     private static final Identifier BACKGROUND = Identifier.fromNamespaceAndPath("floatclient_nextgen", "mainmenu/background.png");
@@ -58,23 +61,20 @@ public class FloatTitleScreen extends Screen {
     private static final int QUIT_X = BUTTON_X + (BUTTON_WIDTH + GAP) / 2;
     private static final int ACCOUNT_Y = 10;
     private final TitleButton singleplayer = new TitleButton("menu.singleplayer", BUTTON_WIDTH, 26, true,
-            () -> minecraft.gui.setScreen(new SelectWorldScreen(new FloatTitleScreen(false))),
+            () -> minecraft.gui.setScreen(new FloatSelectWorldScreen(new FloatTitleScreen(false))),
             Identifier.fromNamespaceAndPath("floatclient_nextgen", "mainmenu/singleplayer.png"));
     private final TitleButton multiplayer = new TitleButton("menu.multiplayer", BUTTON_WIDTH, 26, false,
-            () -> minecraft.gui.setScreen(new JoinMultiplayerScreen(new FloatTitleScreen(false))),
+            () -> minecraft.gui.setScreen(new FloatMultiplayerScreen(new FloatTitleScreen(false))),
             Identifier.fromNamespaceAndPath("floatclient_nextgen", "mainmenu/multiplayer.png"));
     private final AccountButton account = new AccountButton(() -> minecraft.gui.setScreen(new AccountScreen()));
+    private final IrcButton irc = new IrcButton(() -> minecraft.gui.setScreen(new IRCScreen(this)));
     private final TitleButton settings = new TitleButton("menu.options",
             () -> minecraft.gui.setScreen(new OptionsScreen(this, minecraft.options)));
     private final TitleButton quit = new TitleButton("menu.quit", minecraft::stop);
     private final Spring entrance;
-    private AnimatedButton irc;
-    private String ircLabel;
-    private int ircRight;
-    private int ircLeft;
-    private final AnimatedButton[] tabOrder = {singleplayer, multiplayer, settings, quit, account};
+    private final AnimatedButton[] tabOrder = {singleplayer, multiplayer, settings, quit, irc, account};
     private int focused = -1;
-    private int menuX, top, accountRight;
+    private int menuX, top, accountRight, ircRight;
     private float scale = 1;
 
     public FloatTitleScreen(boolean fading) {
@@ -82,29 +82,66 @@ public class FloatTitleScreen extends Screen {
         entrance = new Spring(fading ? 0 : 1);
     }
 
-    private void updateIrcButton() {
-        String username = IRCGame.onlineUsername();
-        String label = username == null ? LanguageManager.get("menu.irc.guest")
-                : LanguageManager.get("menu.irc").formatted(username);
-        int right = width - 18 - (int) Math.ceil(account.buttonWidth()) - 8;
-        if (right == ircRight && label.equals(ircLabel)) return;
-        ircRight = right;
-        ircLabel = label;
+    private static final class IrcButton extends AnimatedButton {
+        private static final int STATUS_ONLINE = 0xFF5AD27D;
+        private static final int STATUS_BUSY = 0xFFE6B450;
 
-        int logoRight = 46 + (int) Math.ceil(FontRegistry.GEIST.width(FloatClientNextgen.NAME, 6));
-        int available = right - logoRight - 8 - 16;
-        if (FontRegistry.GEIST.width(label, 6) > available) {
+        IrcButton(@NotNull Runnable action) {
+            super("irc", 0, AccountButton.HEIGHT, false, action);
+        }
+
+        private String label() {
+            String username = IRCGame.onlineUsername();
+            return username == null ? LanguageManager.get("menu.irc.guest")
+                    : LanguageManager.get("menu.irc").formatted(username);
+        }
+
+        private float pillWidth(float maxWidth) {
+            String text = fitLabel(label(), Math.max(0f, maxWidth - 28f));
+            return Math.min(maxWidth, FontRegistry.GEIST.width(text, 5.2f) + 28f);
+        }
+
+        private String fitLabel(String text, float maxTextW) {
+            if (FontRegistry.GEIST.width(text, 5.2f) <= maxTextW) return text;
             String ellipsis = LanguageManager.get("gui.ellipsis");
-            int end = label.length();
-            while (end > 0 && FontRegistry.GEIST.width(label.substring(0, end) + ellipsis, 6) > available) {
+            int end = text.length();
+            while (end > 0 && FontRegistry.GEIST.width(text.substring(0, end) + ellipsis, 5.2f) > maxTextW) {
                 end--;
             }
-            label = label.substring(0, end) + ellipsis;
+            return text.substring(0, end) + ellipsis;
         }
-        int buttonWidth = (int) Math.ceil(FontRegistry.GEIST.width(label, 6)) + 16;
-        ircLeft = right - buttonWidth;
-        irc = new AnimatedButton(label, buttonWidth, 28, true,
-                () -> minecraft.gui.setScreen(new IRCScreen(this)));
+
+        @Override
+        protected float radius() {
+            return AccountButton.HEIGHT / 2f;
+        }
+
+        void drawPill(GuiGraphicsExtractor graphics, int right, int y, int mouseX, int mouseY, float maxWidth) {
+            float w = pillWidth(maxWidth);
+            float left = right - w;
+            hovered = MathUtil.isHovered(left, y, right, y + AccountButton.HEIGHT, mouseX, mouseY);
+            emphasis = highlight.approach(hovered ? 1 : focused ? .55f : 0);
+            Color fill = MathUtil.interpolate(NORMAL, NORMAL_HOVER, emphasis);
+            RenderUtil.glass(graphics, left, y, right, y + AccountButton.HEIGHT, radius(), fill.getRGB());
+            if (focused) {
+                RenderUtil.drawRoundedOutline(graphics, left, y, right, y + AccountButton.HEIGHT,
+                        radius(), 1.25f, Colors.CLICK_ACTIVE);
+            }
+            int dotColor = IRCGame.onlineUsername() != null ? STATUS_ONLINE
+                    : IRCGame.hasSession() ? STATUS_BUSY : Colors.CLICK_ICON;
+            float dotY = y + AccountButton.HEIGHT / 2f;
+            RenderUtil.drawRoundedRect(graphics, left + 9, dotY - 2.5f, left + 14, dotY + 2.5f, 2.5f, dotColor);
+            String text = fitLabel(label(), Math.max(0f, w - 28f));
+            FontRegistry.GEIST.drawString(graphics, text, 5.2f, left + 19,
+                    y + (AccountButton.HEIGHT - FontRegistry.GEIST.height(text, 5.2f)) / 2f, Colors.MENU_LABEL, false);
+        }
+
+        void clickPill(int right, int y, double mouseX, double mouseY, float maxWidth) {
+            float left = right - pillWidth(maxWidth);
+            if (MathUtil.isHovered(left, y, right, y + AccountButton.HEIGHT, mouseX, mouseY)) {
+                activate();
+            }
+        }
     }
 
     @Override
@@ -120,18 +157,22 @@ public class FloatTitleScreen extends Screen {
         menuX = Math.round(canvasWidth * 0.09f - 16 * (1 - progress));
         top = (canvasHeight - PANEL_HEIGHT) / 2;
         accountRight = canvasWidth - 16;
+        ircRight = accountRight - (int) Math.ceil(account.profileWidth()) - 8;
+        float ircMaxW = Math.max(64f, ircRight - 16f);
+        float ircW = irc.pillWidth(ircMaxW);
         int mouseX = (int) (graphics.mouseX() / scale), mouseY = (int) (graphics.mouseY() / scale);
         BlurUtil.blurKawase(graphics, 2, 2,
                 RenderUtil.glassMask(graphics, menuX, top, menuX + PANEL_WIDTH, top + PANEL_HEIGHT, PANEL_RADIUS, 255),
                 RenderUtil.glassMask(graphics, accountRight - account.profileWidth(), ACCOUNT_Y, accountRight,
-                        ACCOUNT_Y + AccountButton.HEIGHT, account.radius(), 255));
+                        ACCOUNT_Y + AccountButton.HEIGHT, account.radius(), 255),
+                RenderUtil.glassMask(graphics, ircRight - ircW, ACCOUNT_Y, ircRight,
+                        ACCOUNT_Y + AccountButton.HEIGHT, irc.radius(), 255));
         RenderUtil.glass(graphics, menuX, top, menuX + PANEL_WIDTH, top + PANEL_HEIGHT, PANEL_RADIUS, Colors.PANEL);
         RenderUtil.drawImage(graphics, ICON, menuX + 13, top + 10, 26, 26);
         FontRegistry.GEIST_BOLD.drawString(graphics, "Float", 7.5f, menuX + 42, top + 6, Colors.MENU_TITLE);
         FontRegistry.GEIST.drawString(graphics, "Nextgen", 3.5f, menuX + 43, top + 25, Colors.MENU_CAPTION);
         account.draw(graphics, accountRight, ACCOUNT_Y, mouseX, mouseY);
-        updateIrcButton();
-        irc.draw(graphics, ircLeft, 10, mouseX, mouseY);
+        irc.drawPill(graphics, ircRight, ACCOUNT_Y, mouseX, mouseY, ircMaxW);
         singleplayer.draw(graphics, menuX + BUTTON_X, top + PLAY_Y, mouseX, mouseY);
         multiplayer.draw(graphics, menuX + BUTTON_X, top + MULTIPLAYER_Y, mouseX, mouseY);
         settings.draw(graphics, menuX + BUTTON_X, top + ACTION_Y, mouseX, mouseY);
@@ -173,7 +214,7 @@ public class FloatTitleScreen extends Screen {
         focus(-1);
         double x = event.x() / scale, y = event.y() / scale;
         account.click(accountRight, ACCOUNT_Y, x, y);
-        if (irc != null) irc.click(ircLeft, 10, x, y);
+        irc.clickPill(ircRight, ACCOUNT_Y, x, y, Math.max(64f, ircRight - 16f));
         singleplayer.click(menuX + BUTTON_X, top + PLAY_Y, x, y);
         multiplayer.click(menuX + BUTTON_X, top + MULTIPLAYER_Y, x, y);
         settings.click(menuX + BUTTON_X, top + ACTION_Y, x, y);

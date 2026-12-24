@@ -24,6 +24,33 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class EmptyAccessor implements ViaVersionSupport {
+    private final String modName;
+    private final String modrinthUrl;
+
+    public EmptyAccessor() {
+        this("ViaFabricPlus", "https://modrinth.com/mod/viafabricplus");
+    }
+
+    public EmptyAccessor(@NotNull String modName, @NotNull String modrinthUrl) {
+        this.modName = modName;
+        this.modrinthUrl = modrinthUrl;
+    }
+
+    @Override
+    public boolean hasViaVersion() {
+        return false;
+    }
+
+    @Override
+    public @NotNull String viaModName() {
+        return modName;
+    }
+
+    @Override
+    public @NotNull String viaModrinthUrl() {
+        return modrinthUrl;
+    }
+
     @Override
     public boolean isLegacySwing() {
         return false;

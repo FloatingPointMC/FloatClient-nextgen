@@ -20,6 +20,9 @@ package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
 import io.github.floatingpointmc.client.nextgen.module.impl.movement.InvMove;
 import io.github.floatingpointmc.client.nextgen.ui.mainmenu.FloatTitleScreen;
+import io.github.floatingpointmc.client.nextgen.ui.multiplayer.FloatMultiplayerScreen;
+import io.github.floatingpointmc.client.nextgen.ui.viaversion.FloatViaVersionScreen;
+import io.github.floatingpointmc.client.nextgen.ui.world.FloatSelectWorldScreen;
 import io.github.floatingpointmc.client.nextgen.util.io.KeyboardUtil;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -27,6 +30,8 @@ import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -37,6 +42,15 @@ public class GuiMixin {
     @ModifyVariable(method = "setScreen", argsOnly = true, at = @At("HEAD"), name = "newScreen")
     private Screen onScreenSet(Screen newScreen) {
         if (newScreen instanceof TitleScreen titleScreen) return new FloatTitleScreen(titleScreen.fading);
+        if (newScreen != null && newScreen.getClass() == SelectWorldScreen.class) {
+            return new FloatSelectWorldScreen(new FloatTitleScreen(false));
+        }
+        if (newScreen != null && newScreen.getClass() == JoinMultiplayerScreen.class) {
+            return new FloatMultiplayerScreen(new FloatTitleScreen(false));
+        }
+        if (newScreen != null && newScreen.getClass().getName().equals("com.viaversion.viafabricplus.screen.impl.ProtocolSelectionScreen")) {
+            return new FloatViaVersionScreen(Minecraft.getInstance().gui.screen());
+        }
         return newScreen;
     }
 

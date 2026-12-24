@@ -28,7 +28,7 @@ import io.github.floatingpointmc.client.nextgen.module.impl.movement.NoSlow;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import lombok.RequiredArgsConstructor;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
@@ -38,16 +38,124 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import static com.viaversion.viaversion.api.protocol.version.ProtocolVersion.*;
 
-@RequiredArgsConstructor
 public class FullAccessor implements ViaVersionSupport {
+    private static final String AUTO_ID = "__auto__";
     private final @NotNull Supplier<@NotNull ProtocolVersion> clientVersion;
     private final @NotNull Supplier<@Nullable UserConnection> userConnection;
+    private final @NotNull Consumer<ProtocolVersion> setClientVersion;
+    private final @NotNull Supplier<@Nullable ProtocolVersion> autoDetectVersion;
+    private final @Nullable Consumer<Screen> openSettings;
+    private final @NotNull String modName;
+    private final @NotNull String modrinthUrl;
+
+    public FullAccessor(@NotNull Supplier<@NotNull ProtocolVersion> clientVersion,
+                        @NotNull Supplier<@Nullable UserConnection> userConnection) {
+        this(clientVersion, userConnection, _ -> {}, () -> null, null,
+                "ViaFabricPlus", "https://modrinth.com/mod/viafabricplus");
+    }
+
+    public FullAccessor(@NotNull Supplier<@NotNull ProtocolVersion> clientVersion,
+                        @NotNull Supplier<@Nullable UserConnection> userConnection,
+                        @NotNull Consumer<ProtocolVersion> setClientVersion,
+                        @NotNull Supplier<@Nullable ProtocolVersion> autoDetectVersion,
+                        @Nullable Consumer<Screen> openSettings,
+                        @NotNull String modName,
+                        @NotNull String modrinthUrl) {
+        this.clientVersion = clientVersion;
+        this.userConnection = userConnection;
+        this.setClientVersion = setClientVersion;
+        this.autoDetectVersion = autoDetectVersion;
+        this.openSettings = openSettings;
+        this.modName = modName;
+        this.modrinthUrl = modrinthUrl;
+    }
+
+    @Override
+    public boolean hasViaVersion() {
+        return true;
+    }
+
+    @Override
+    public @NotNull String viaModName() {
+        return modName;
+    }
+
+    @Override
+    public @NotNull String viaModrinthUrl() {
+        return modrinthUrl;
+    }
+
+    private String versionId(@NotNull ProtocolVersion version) {
+        ProtocolVersion auto = autoDetectVersion.get();
+        if (auto != null && version.equals(auto)) return AUTO_ID;
+        return version.getVersionType().name() + ":" + version.getOriginalVersion() + ":" + version.getName();
+    }
+
+    @Override
+    public @NotNull String targetVersionId() {
+        return versionId(clientVersion.get());
+    }
+
+    @Override
+    public @NotNull String targetVersionName() {
+        ProtocolVersion current = clientVersion.get();
+        ProtocolVersion auto = autoDetectVersion.get();
+        if (auto != null && current.equals(auto)) return "Auto Detect";
+        return current.getName();
+    }
+
+    @Override
+    public @NotNull List<ProtocolEntry> availableVersions() {
+        List<ProtocolEntry> entries = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        ProtocolVersion auto = autoDetectVersion.get();
+        if (auto != null) {
+            entries.add(new ProtocolEntry(AUTO_ID, "Auto Detect", -1, true, false));
+            seen.add(AUTO_ID);
+        }
+        for (ProtocolVersion version : ProtocolVersion.getReversedProtocols()) {
+            if (!version.isKnown()) continue;
+            String id = versionId(version);
+            if (!seen.add(id)) continue;
+            entries.add(new ProtocolEntry(id, version.getName(), version.getVersion(), false, version.isSnapshot()));
+        }
+        return entries;
+    }
+
+    @Override
+    public void setTargetVersion(@NotNull String id) {
+        if (AUTO_ID.equals(id)) {
+            ProtocolVersion auto = autoDetectVersion.get();
+            if (auto != null) setClientVersion.accept(auto);
+            return;
+        }
+        for (ProtocolVersion version : ProtocolVersion.getReversedProtocols()) {
+            if (version.isKnown() && versionId(version).equals(id)) {
+                setClientVersion.accept(version);
+                return;
+            }
+        }
+    }
+
+    @Override
+    public boolean supportsNativeSettings() {
+        return openSettings != null;
+    }
+
+    @Override
+    public void openNativeSettings(@NotNull Screen parent) {
+        if (openSettings != null) openSettings.accept(parent);
+    }
 
     @Override
     public boolean isLegacySwing() {

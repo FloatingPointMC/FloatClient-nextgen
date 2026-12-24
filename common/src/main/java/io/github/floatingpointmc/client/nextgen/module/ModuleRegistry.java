@@ -72,6 +72,7 @@ public class ModuleRegistry {
                 new AutoHeal(),
                 new Criticals(),
                 new KillAura(),
+                new TPAura(),
                 new Velocity()
         );
         add(implementations, movementImplementations,

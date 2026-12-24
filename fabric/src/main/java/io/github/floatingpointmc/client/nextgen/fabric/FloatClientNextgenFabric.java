@@ -19,6 +19,7 @@
 package io.github.floatingpointmc.client.nextgen.fabric;
 
 import com.viaversion.viafabricplus.ViaFabricPlus;
+import com.viaversion.viafabricplus.api.protocoltranslator.ProtocolTranslation;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import io.github.floatingpointmc.client.nextgen.IFloat;
@@ -38,7 +39,7 @@ import java.util.function.Supplier;
 
 @Log4j2
 public final class FloatClientNextgenFabric implements ModInitializer, IFloat {
-    private @NotNull ViaVersionSupport accessor = new EmptyAccessor();
+    private @NotNull ViaVersionSupport accessor = new EmptyAccessor("ViaFabricPlus", "https://modrinth.com/mod/viafabricplus");
 
     @Override
     public void onInitialize() {
@@ -50,7 +51,14 @@ public final class FloatClientNextgenFabric implements ModInitializer, IFloat {
         try {
             Class.forName("com.viaversion.viafabricplus.ViaFabricPlus");
             log.info("Found ViaFabricPlus.");
-            accessor = new FullAccessor(() -> ViaFabricPlus.api().targetVersion(), () -> ViaFabricPlus.api().userConnection());
+            accessor = new FullAccessor(
+                    () -> ViaFabricPlus.api().targetVersion(),
+                    () -> ViaFabricPlus.api().userConnection(),
+                    version -> ViaFabricPlus.api().setTargetVersion(version),
+                    () -> ProtocolTranslation.AUTO_DETECT_VERSION,
+                    parent -> ViaFabricPlus.api().screens().openSettingsScreen(parent),
+                    "ViaFabricPlus",
+                    "https://modrinth.com/mod/viafabricplus");
         } catch (ClassNotFoundException _) {
         }
         FloatClientNextgen.init(this);

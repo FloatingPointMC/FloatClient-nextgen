@@ -62,6 +62,7 @@ import java.util.List;
 
 public class KillAura extends Module {
     public static @Nullable Entity focusedEntity = null;
+    public static boolean enabled;
     private final SelectionList mode = new SelectionList("mode", "single", "switch", "single", "multi");
     private final SelectionList priority = new SelectionList("priority", "distance", () -> !mode.isCurrent("multi"), "distance", "fov", "health");
     private final Slider range = new Slider("range", 4.2, 3, 8, 0.01);
@@ -83,11 +84,22 @@ public class KillAura extends Module {
     }
 
     @Override
+    protected void onEnable() {
+        enabled = true;
+    }
+
+    @Override
     protected void onDisable() {
+        enabled = false;
         targets.clear();
         suspendedAttack = false;
         targetRotation = null;
         focusedEntity = null;
+    }
+
+    @Override
+    protected boolean failedPrecheck() {
+        return TPAura.enabled;
     }
 
     @EventHandler

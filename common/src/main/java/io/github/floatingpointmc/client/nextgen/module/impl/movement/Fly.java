@@ -26,7 +26,6 @@ import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
-import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.TimerUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;

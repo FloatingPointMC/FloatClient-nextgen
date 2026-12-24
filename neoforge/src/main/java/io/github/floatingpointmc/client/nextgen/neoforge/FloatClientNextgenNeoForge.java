@@ -18,20 +18,30 @@
 
 package io.github.floatingpointmc.client.nextgen.neoforge;
 
+import com.viaversion.viaversion.api.connection.UserConnection;
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.IFloat;
 import io.github.floatingpointmc.client.nextgen.viaversion.EmptyAccessor;
+import io.github.floatingpointmc.client.nextgen.viaversion.FullAccessor;
 import io.github.floatingpointmc.client.nextgen.viaversion.ViaVersionSupport;
+import lombok.extern.log4j.Log4j2;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.lifecycle.ClientStartedEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.NotNull;
 
+import java.lang.reflect.Method;
+
+@Log4j2
 @Mod("floatclient_nextgen")
 public final class FloatClientNextgenNeoForge implements IFloat {
-    private final @NotNull ViaVersionSupport accessor = new EmptyAccessor();
+    private static final String MOD_NAME = "ViaNeoForgePlus";
+    private static final String MODRINTH_URL = "https://modrinth.com/mod/vianeoforgeplus";
+    private @NotNull ViaVersionSupport accessor = new EmptyAccessor(MOD_NAME, MODRINTH_URL);
 
     public FloatClientNextgenNeoForge() {
         NeoForge.EVENT_BUS.register(this);
@@ -39,8 +49,60 @@ public final class FloatClientNextgenNeoForge implements IFloat {
 
     @SubscribeEvent
     public void onClientStarted(ClientStartedEvent e) {
+        tryDetectViaNeoForgePlus();
         // Run our common setup.
         FloatClientNextgen.init(this);
+    }
+
+    private void tryDetectViaNeoForgePlus() {
+        try {
+            Class<?> vfpClass = Class.forName("com.viaversion.viafabricplus.ViaFabricPlus");
+            Method apiMethod = vfpClass.getMethod("api");
+            Object api = apiMethod.invoke(null);
+            if (api == null) return;
+            Method targetMethod = api.getClass().getMethod("targetVersion");
+            Method setTargetMethod = api.getClass().getMethod("setTargetVersion", ProtocolVersion.class);
+            Method userConnMethod = api.getClass().getMethod("userConnection");
+            Class<?> ptClass = Class.forName("com.viaversion.viafabricplus.api.protocoltranslator.ProtocolTranslation");
+            ProtocolVersion autoDetect = (ProtocolVersion) ptClass.getField("AUTO_DETECT_VERSION").get(null);
+            Method screensMethod = api.getClass().getMethod("screens");
+            Object screens = screensMethod.invoke(api);
+            Method openSettingsMethod = screens.getClass().getMethod("openSettingsScreen", Screen.class);
+            log.info("Found {}.", MOD_NAME);
+            accessor = new FullAccessor(
+                    () -> {
+                        try {
+                            return (ProtocolVersion) targetMethod.invoke(api);
+                        } catch (ReflectiveOperationException ex) {
+                            throw new RuntimeException(ex);
+                        }
+                    },
+                    () -> {
+                        try {
+                            return (UserConnection) userConnMethod.invoke(api);
+                        } catch (ReflectiveOperationException ex) {
+                            return null;
+                        }
+                    },
+                    version -> {
+                        try {
+                            setTargetMethod.invoke(api, version);
+                        } catch (ReflectiveOperationException ex) {
+                            log.warn("Failed to set {} target version", MOD_NAME, ex);
+                        }
+                    },
+                    () -> autoDetect,
+                    parent -> {
+                        try {
+                            openSettingsMethod.invoke(screens, parent);
+                        } catch (ReflectiveOperationException ex) {
+                            log.warn("Failed to open {} settings screen", MOD_NAME, ex);
+                        }
+                    },
+                    MOD_NAME,
+                    MODRINTH_URL);
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+        }
     }
 
     @Override

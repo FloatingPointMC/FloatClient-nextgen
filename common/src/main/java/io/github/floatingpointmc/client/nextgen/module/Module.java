@@ -80,6 +80,7 @@ public class Module {
             onEnable();
             return;
         }
+        if (failedPrecheck()) return;
         if (enabled && !this.enabled) {
             this.enabled = true;
             onEnable();
@@ -97,6 +98,10 @@ public class Module {
                 SOUND_TIMER.reset();
             }
         }
+    }
+
+    protected boolean failedPrecheck() {
+        return false;
     }
 
     public final void toggle() {
