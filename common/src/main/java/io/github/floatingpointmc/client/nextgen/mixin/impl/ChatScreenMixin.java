@@ -26,14 +26,15 @@ import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import io.github.floatingpointmc.client.nextgen.irc.IRCChatInput;
 import io.github.floatingpointmc.client.nextgen.irc.IRCInputPolicy;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.CommandSuggestions;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -43,11 +44,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(ChatScreen.class)
 public class ChatScreenMixin {
     @Shadow protected EditBox input;
+    @Shadow private CommandSuggestions commandSuggestions;
+    @Unique private double floatclient$scrollAccum;
 
     @Inject(method = "init", at = @At("TAIL"))
     private void floatclient$padInput(CallbackInfo ci) {
         input.setX(input.getX() + 5);
         input.setWidth(input.getWidth() - 14);
+        floatclient$scrollAccum = 0.0;
     }
 
     @Redirect(method = "extractRenderState", at = @At(value = "INVOKE",
@@ -61,6 +65,33 @@ public class ChatScreenMixin {
     @Inject(method = "init", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/EditBox;setValue(Ljava/lang/String;)V"))
     private void enableIrcInput(CallbackInfo callback) {
         ((IRCChatInput) input).floatClient$enableIrcInput();
+    }
+
+    @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
+    private void floatclient$scrollChat(double mouseX, double mouseY, double scrollX, double scrollY,
+                                        CallbackInfoReturnable<Boolean> cir) {
+        if (scrollY != 0.0 && commandSuggestions.mouseScrolled(Math.clamp(scrollY, -1.0, 1.0))) {
+            cir.setReturnValue(true);
+            return;
+        }
+        double raw = scrollY != 0.0 ? scrollY : scrollX;
+        if (raw == 0.0) {
+            cir.setReturnValue(false);
+            return;
+        }
+        double clamped = Math.clamp(raw, -1.0, 1.0);
+        Minecraft mc = Minecraft.getInstance();
+        double step = clamped * (mc.hasShiftDown() ? 1.0 : 7.0);
+        if (floatclient$scrollAccum != 0.0 && Math.signum(step) != Math.signum(floatclient$scrollAccum)) {
+            floatclient$scrollAccum = 0.0;
+        }
+        floatclient$scrollAccum += step;
+        int lines = (int) floatclient$scrollAccum;
+        if (lines != 0) {
+            floatclient$scrollAccum -= lines;
+            mc.gui.hud.getChat().scrollChat(lines);
+        }
+        cir.setReturnValue(true);
     }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)

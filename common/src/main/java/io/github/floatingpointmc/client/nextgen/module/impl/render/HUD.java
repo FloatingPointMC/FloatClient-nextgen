@@ -65,6 +65,7 @@ public class HUD extends Module {
     private final CheckBox showModuleList = new CheckBox("modulelist", true);
     private final CheckBox noRenderModule = new CheckBox("norendermodule", true, showModuleList::getValue);
     private final CheckBox showSessionInfo = new CheckBox("sessioninfo", false);
+    private final CheckBox showPlayerInfo = new CheckBox("playerinfo", true);
     private final CheckBox showMedia = new CheckBox("media", false);
     private final CheckBox mediaCover = new CheckBox("mediacover", true, showMedia::getValue);
     private final SelectionList mediaPosition = new SelectionList("mediaposition", "topleft",
@@ -91,8 +92,12 @@ public class HUD extends Module {
         mediaPlayPauseKey = FloatClientNextgen.registerKeyMapping("media_play_pause", InputConstants.UNKNOWN.getValue());
         mediaPrevKey = FloatClientNextgen.registerKeyMapping("media_prev", InputConstants.UNKNOWN.getValue());
         mediaNextKey = FloatClientNextgen.registerKeyMapping("media_next", InputConstants.UNKNOWN.getValue());
-        addArguments(showModuleList, noRenderModule, showSessionInfo, showMedia, mediaCover, mediaPosition, CHAT_BACKGROUND);
+        addArguments(showModuleList, noRenderModule, showSessionInfo, showPlayerInfo, showMedia, mediaCover, mediaPosition, CHAT_BACKGROUND);
         ModuleRegistry.enable(this);
+    }
+
+    public static boolean shouldRaiseChat() {
+        return instance != null && instance.isEnabled() && instance.showPlayerInfo.getValue();
     }
 
     public static boolean handleChatClick(double mouseX, double mouseY) {
@@ -198,7 +203,8 @@ public class HUD extends Module {
 
         // Bottom-left 3-column PlayerInfo telemetry card
         int height = g.guiHeight();
-        boolean showStats = !mc.gui.hud.getChat().isChatFocused();
+        boolean chatFocused = mc.gui.hud.getChat().isChatFocused();
+        boolean showStats = showPlayerInfo.getValue() && !chatFocused;
         float statsProgress = Math.clamp(statsPresence.approach(showStats ? 1f : 0f), 0f, 1f);
         float statsOffsetY = (1f - statsProgress) * 5f;
         int statsAlpha = Math.round(255 * statsProgress);
@@ -226,7 +232,7 @@ public class HUD extends Module {
         var listMask = showModuleList.getValue() ? moduleList.prepare(g, e.sidebarHeight) : null;
         var sessionMask = showSessionInfo.getValue() ? sessionInfo.mask(g) : null;
         var mediaMask = showMedia.getValue()
-                ? mediaHud.mask(g, mediaPosition.getValue(), mediaCover.getValue(), sessionMask != null, !showStats)
+                ? mediaHud.mask(g, mediaPosition.getValue(), mediaCover.getValue(), sessionMask != null, chatFocused)
                 : null;
         if (listMask != null) e.topRightBottom = listMask.bounds().bottom();
         BlurUtil.liquidGlass(g,
