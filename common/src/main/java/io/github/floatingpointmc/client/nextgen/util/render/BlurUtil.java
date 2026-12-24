@@ -21,6 +21,7 @@ package io.github.floatingpointmc.client.nextgen.util.render;
 import io.github.floatingpointmc.client.nextgen.ui.blur.BlurEffect;
 import io.github.floatingpointmc.client.nextgen.ui.blur.FullscreenPass;
 import io.github.floatingpointmc.client.nextgen.ui.blur.KawaseEffect;
+import io.github.floatingpointmc.client.nextgen.ui.blur.LiquidGlassEffect;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationBoundary;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationRenderState;
 import lombok.experimental.UtilityClass;
@@ -31,6 +32,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 public class BlurUtil {
     private static final BlurEffect BOX = new BlurEffect();
     private static final KawaseEffect KAWASE = new KawaseEffect();
+    private static final LiquidGlassEffect LIQUID_GLASS = new LiquidGlassEffect();
 
     public static void blurAll(GuiGraphicsExtractor graphics, float radius) {
         if (!(radius >= 0 && radius < (1 << 24))) throw new IllegalArgumentException("Invalid blur radius");
@@ -44,6 +46,22 @@ public class BlurUtil {
 
     public static void blurKawase(GuiGraphicsExtractor graphics, int iterations, int offset, OperationRenderState... mask) {
         kawase(graphics, iterations, offset, false, mask);
+    }
+
+    public static void liquidGlass(GuiGraphicsExtractor graphics, OperationRenderState... mask) {
+        boolean any = false;
+        for (var element : mask) {
+            if (element != null) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) return;
+        publish(graphics, (main, draw) -> {
+            var target = LIQUID_GLASS.begin(main);
+            draw.accept(target);
+            LIQUID_GLASS.render(main, target, 28f, 0.12f);
+        }, mask);
     }
 
     private static void kawase(GuiGraphicsExtractor graphics, int iterations, int offset, boolean bloom, OperationRenderState[] mask) {
@@ -75,6 +93,7 @@ public class BlurUtil {
     public static void release() {
         BOX.close();
         KAWASE.close();
+        LIQUID_GLASS.close();
         FullscreenPass.releaseGeometry();
     }
 }

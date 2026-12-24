@@ -23,6 +23,7 @@ import io.github.floatingpointmc.client.nextgen.command.CommandRegistry;
 import io.github.floatingpointmc.client.nextgen.config.ConfigManager;
 import io.github.floatingpointmc.client.nextgen.irc.IRCGame;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
+import io.github.floatingpointmc.client.nextgen.media.MediaService;
 import io.github.floatingpointmc.client.nextgen.module.ModuleRegistry;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
 import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
@@ -98,6 +99,7 @@ public final class FloatClientNextgen {
 
     public static void shutdown() {
         IRCGame.shutdown();
+        MediaService.shutdown();
         log.info("Shutting down...");
         ModuleRegistry.shutdown();
     }
