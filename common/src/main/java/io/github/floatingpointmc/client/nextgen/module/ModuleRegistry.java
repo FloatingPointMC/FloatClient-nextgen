@@ -77,6 +77,7 @@ public class ModuleRegistry {
         );
         add(implementations, movementImplementations,
                 new AntiVoid(),
+                new Blink(),
                 new Fly(),
                 new InvMove(),
                 new KeepSprint(),
