@@ -90,7 +90,7 @@ public final class SessionInfo {
         RenderUtil.drawRoundedRect(graphics, LEFT + 7, top + 9, LEFT + 11, top + 13, 2,
                 MathUtil.reAlpha(Colors.CLICK_ACTIVE, Math.round(alpha * (0.45f + 0.55f * pulse))));
         FontRegistry.GEIST_BOLD.drawString(graphics, LanguageManager.get("module.hud.sessioninfo"), 5.5f,
-                LEFT + 15, top + 4, MathUtil.reAlpha(Colors.PRIMARY, alpha));
+                LEFT + 15, top + 4, MathUtil.reAlpha(Colors.PRIMARY, alpha), true);
         int dividerY = Math.round(top + 20);
         graphics.fill(LEFT + 7, dividerY, LEFT + WIDTH - 7, dividerY + 1,
                 MathUtil.reAlpha(Colors.DIVIDER, Math.round((Colors.DIVIDER >>> 24) * progress)));
@@ -99,9 +99,9 @@ public final class SessionInfo {
     }
 
     private static void drawRow(GuiGraphicsExtractor graphics, float y, String label, String value, int alpha) {
-        FontRegistry.GEIST.drawString(graphics, label, ROW_SIZE, LEFT + 7, y, MathUtil.reAlpha(Colors.SECONDARY, alpha));
+        FontRegistry.GEIST.drawString(graphics, label, ROW_SIZE, LEFT + 7, y, MathUtil.reAlpha(Colors.SECONDARY, alpha), true);
         float x = LEFT + WIDTH - 7 - FontRegistry.GEIST_BOLD.width(value, ROW_SIZE);
-        FontRegistry.GEIST_BOLD.drawString(graphics, value, ROW_SIZE, x, y, MathUtil.reAlpha(Colors.PRIMARY, alpha));
+        FontRegistry.GEIST_BOLD.drawString(graphics, value, ROW_SIZE, x, y, MathUtil.reAlpha(Colors.PRIMARY, alpha), true);
     }
 
     private int kills() {

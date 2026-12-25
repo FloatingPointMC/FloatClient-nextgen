@@ -84,15 +84,15 @@ public final class Sidebar {
         graphics.pose().pushMatrix();
         try {
             graphics.pose().translate(right - width * scale, top).scale(scale);
-            BlurUtil.blurKawase(graphics, 1, 2, RenderUtil.glassMask(graphics, 0, 0, width, height, GlassStyle.CARD, 255));
+            BlurUtil.liquidGlass(graphics, RenderUtil.glassMask(graphics, 0, 0, width, height, GlassStyle.CARD, 255));
             RenderUtil.glass(graphics, 0, 0, width, height, GlassStyle.CARD, Colors.HUD);
-            graphics.text(font, title, (width - titleWidth) / 2, 8, Colors.PRIMARY, false);
+            graphics.text(font, title, (width - titleWidth) / 2, 8, Colors.PRIMARY, true);
             graphics.fill(PADDING, HEADER - 5, width - PADDING, HEADER - 4, Colors.DIVIDER);
             int y = HEADER;
             for (Row row : rows) {
-                graphics.text(font, row.label, PADDING, y, Colors.SECONDARY, false);
+                graphics.text(font, row.label, PADDING, y, Colors.SECONDARY, true);
                 if (row.scoreWidth > 0) {
-                    graphics.text(font, row.score, width - PADDING - row.scoreWidth, y, Colors.CLICK_ACTIVE, false);
+                    graphics.text(font, row.score, width - PADDING - row.scoreWidth, y, Colors.CLICK_ACTIVE, true);
                 }
                 y += ROW;
             }

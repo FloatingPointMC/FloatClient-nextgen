@@ -50,7 +50,7 @@ public class RenderUtil {
     private final Shader CHEVRON;
     private final ConcurrentLinkedQueue<WorldOperation> WORLD_OPERATIONS = new ConcurrentLinkedQueue<>();
 
-    private final Shader GLASS = new Shader("liquid_glass");
+    private final Shader GLASS = new Shader("pure_liquid_glass");
 
     static {
         ROUNDED_RECT = new Shader("rounded_rect");
@@ -66,22 +66,40 @@ public class RenderUtil {
 
     public void glass(GuiGraphicsExtractor graphics, float x, float y, float right, float bottom,
                              float radius, int tint) {
-        var surface = glassState(graphics, x, y, right, bottom, radius, tint, false, null);
+        var surface = glassState(GLASS, graphics, x, y, right, bottom, radius, tint, false, null);
         if (surface != null) surface.submit(graphics);
     }
 
     public @Nullable ShaderRenderState glassMask(GuiGraphicsExtractor graphics, float x, float y,
                                                         float right, float bottom, float radius, int alpha) {
-        return glassState(graphics, x, y, right, bottom, radius, alpha << 24, true, null);
+        return glassState(GLASS, graphics, x, y, right, bottom, radius, alpha << 24, true, null);
+    }
+
+    public void pureLiquidGlass(GuiGraphicsExtractor graphics, float x, float y, float right, float bottom,
+                                float radius, int tint) {
+        var surface = pureLiquidGlassState(graphics, x, y, right, bottom, radius, tint, false, null);
+        if (surface != null) surface.submit(graphics);
+    }
+
+    public @Nullable ShaderRenderState pureLiquidGlassMask(GuiGraphicsExtractor graphics, float x, float y,
+                                                           float right, float bottom, float radius, int alpha) {
+        return pureLiquidGlassState(graphics, x, y, right, bottom, radius, alpha << 24, true, null);
+    }
+
+    private @Nullable ShaderRenderState pureLiquidGlassState(GuiGraphicsExtractor graphics, float x, float y,
+                                                             float right, float bottom, float radius, int tint,
+                                                             boolean mask, Shader.Row @Nullable [] rows) {
+        return glassState(GLASS, graphics, x, y, right, bottom, radius, tint, mask, rows);
     }
 
     public @Nullable ShaderRenderState steppedGlass(GuiGraphicsExtractor graphics, float right, float top,
                                                     float height, Shader.Row[] rows, float radius, int tint, boolean mask) {
-        return glassState(graphics, right - rows[0].width(), top, right, top + height, radius, tint, mask, rows);
+        return glassState(GLASS, graphics, right - rows[0].width(), top, right, top + height, radius, tint, mask, rows);
     }
 
-    private @Nullable ShaderRenderState glassState(GuiGraphicsExtractor graphics, float x, float y,
-                                                          float right, float bottom, float radius, int tint, boolean mask, Shader.Row @Nullable [] rows) {
+    private @Nullable ShaderRenderState glassState(Shader shader, GuiGraphicsExtractor graphics, float x, float y,
+                                                   float right, float bottom, float radius, int tint, boolean mask,
+                                                   Shader.Row @Nullable [] rows) {
         float w = right - x, h = bottom - y;
         if (w <= 0 || h <= 0 || (tint >>> 24) == 0) return null;
         int left = (int) Math.floor(x), top = (int) Math.floor(y);
@@ -107,10 +125,10 @@ public class RenderUtil {
         }
         if (rows != null) {
             // Bit 1 selects the continuous vertical UV of the stepped contour.
-            return GLASS.drawStepped(graphics, right, y, h, rows, r, scissor, bounds,
+            return shader.drawStepped(graphics, right, y, h, rows, r, scissor, bounds,
                     w, h, r, tint, mask ? 3 : 2, sweep, pointerX, pointerY);
         }
-        return GLASS.draw(graphics, x, y, right, bottom, scissor, bounds,
+        return shader.draw(graphics, x, y, right, bottom, scissor, bounds,
                 w, h, r, tint, mask ? 1 : 0, sweep, pointerX, pointerY);
     }
 

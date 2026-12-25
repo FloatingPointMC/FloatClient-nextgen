@@ -58,10 +58,20 @@ public class PlayerUtil {
     }
 
     public void addMessage(@NotNull Component component, @NotNull String prefix) {
-        mc.gui.hud.getChat().addClientSystemMessage(Component.literal(prefix.isBlank() ? "" : "[" + prefix + "] ")
+        Component message = Component.literal(prefix.isBlank() ? "" : "[" + prefix + "] ")
                 .withColor(TextColor.LIGHT_PURPLE)
-                .append(component)
-        );
+                .append(component);
+        if (mc.isSameThread()) {
+            if (mc.gui != null) {
+                mc.gui.hud.getChat().addClientSystemMessage(message);
+            }
+        } else {
+            mc.execute(() -> {
+                if (mc.gui != null) {
+                    mc.gui.hud.getChat().addClientSystemMessage(message);
+                }
+            });
+        }
     }
 
     public Vec2 getPlayerInput() {

@@ -113,7 +113,7 @@ public class AccountScreen extends Screen {
         graphics.pose().pushMatrix();
         graphics.pose().translate(panelLeft(), panelTop()).scale(scale);
         int panelX = 0, panelY = 0, panelWidth = PANEL_WIDTH;
-        BlurUtil.blurKawase(graphics, 2, 2, RenderUtil.glassMask(graphics, 0, 0, PANEL_WIDTH, panelHeight(), PANEL_RADIUS, 255));
+        BlurUtil.liquidGlassPanel(graphics, RenderUtil.glassMask(graphics, 0, 0, PANEL_WIDTH, panelHeight(), PANEL_RADIUS, 255));
         RenderUtil.glass(graphics, 0, 0, PANEL_WIDTH, panelHeight(), PANEL_RADIUS, Colors.PANEL);
         drawText(graphics, LanguageManager.get("account.title"), panelX + 24, panelY + 20, 7, Colors.MENU_TITLE);
 

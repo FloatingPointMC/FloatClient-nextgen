@@ -126,7 +126,7 @@ public class Notification extends Module {
             masks[idx++] = toast.mask(event.graphics);
             bottom -= HEIGHT + GAP;
         }
-        BlurUtil.blurKawase(event.graphics, 1, 2, masks);
+        BlurUtil.liquidGlass(event.graphics, masks);
         for (Toast toast : visible) {
             toast.draw(event.graphics);
         }
@@ -193,9 +193,9 @@ public class Notification extends Module {
             graphics.enableScissor(x + TEXT_X, top, x + cardWidth - 10, top + HEIGHT);
             try {
                 FontRegistry.GEIST_BOLD.drawString(graphics, title, TITLE_SIZE, x + TEXT_X, top + 6,
-                        MathUtil.reAlpha(Colors.PRIMARY, alpha), false);
+                        MathUtil.reAlpha(Colors.PRIMARY, alpha), true);
                 FontRegistry.GEIST.drawString(graphics, content, CONTENT_SIZE, x + TEXT_X, top + 20,
-                        MathUtil.reAlpha(Colors.SECONDARY, alpha), false);
+                        MathUtil.reAlpha(Colors.SECONDARY, alpha), true);
             } finally {
                 graphics.disableScissor();
             }

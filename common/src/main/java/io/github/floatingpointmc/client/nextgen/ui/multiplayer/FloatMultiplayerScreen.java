@@ -536,7 +536,7 @@ public final class FloatMultiplayerScreen extends Screen {
         graphics.pose().pushMatrix();
         graphics.pose().translate(panelLeft(), panelTop() + lift).scale(scale);
 
-        BlurUtil.blurKawase(graphics, 2, 2, RenderUtil.glassMask(graphics, 0, 0, PANEL_WIDTH, PANEL_HEIGHT, GlassStyle.PANEL, alpha));
+        BlurUtil.liquidGlassPanel(graphics, RenderUtil.glassMask(graphics, 0, 0, PANEL_WIDTH, PANEL_HEIGHT, GlassStyle.PANEL, alpha));
         RenderUtil.glass(graphics, 0, 0, PANEL_WIDTH, PANEL_HEIGHT, GlassStyle.PANEL,
                 MathUtil.reAlpha(Colors.PANEL, Math.round((Colors.PANEL >>> 24) * progress)));
 

@@ -21,16 +21,16 @@ package io.github.floatingpointmc.client.nextgen.ui.clickui;
 import java.awt.*;
 
 public final class Colors {
-    public static final int PANEL = 0xCC14141A;
-    public static final int HUD = 0xB814141A;
-    public static final int INSET = 0x7A0B0B10;
-    public static final int CONTROL = 0x9E22222C;
-    public static final int CONTROL_HOVER = 0xC42E2E3C;
+    public static final int PANEL = 0x4A12141E;
+    public static final int HUD = 0x2612141C;
+    public static final int INSET = 0x4C0B0C14;
+    public static final int CONTROL = 0x621C1E2A;
+    public static final int CONTROL_HOVER = 0x8A2A2D3E;
     public static final int CONTROL_OFF = 0xFF3A3A46;
-    public static final int POPOVER = 0xF2181820;
-    public static final int DIVIDER = 0x1EFFFFFF;
-    public static final int ROW_HOVER = 0x8C262632;
-    public static final int ROW_CURRENT = 0x805C42A8;
+    public static final int POPOVER = 0xD8141620;
+    public static final int DIVIDER = 0x28FFFFFF;
+    public static final int ROW_HOVER = 0x68242636;
+    public static final int ROW_CURRENT = 0x745C42A8;
     public static final int PRIMARY = 0xFFFAFAFC;
     public static final int SECONDARY = 0xFFD4D4DC;
     public static final int CLICK_HEADING = 0xFFF2F2F7;

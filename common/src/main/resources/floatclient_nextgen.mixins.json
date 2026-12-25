@@ -8,6 +8,7 @@
     "BlockMixin",
     "BlurLifecycleMixin",
     "ChatBackdropMixin",
+    "ChatComponentMixin",
     "ChatScreenMixin",
     "ClientLevelMixin",
     "ClientPacketListenerMixin",
