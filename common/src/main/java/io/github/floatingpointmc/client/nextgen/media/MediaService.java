@@ -213,7 +213,7 @@ public final class MediaService {
         }
         nativeAttempted = true;
         Minecraft mc = Minecraft.getInstance();
-        Path gameDir = mc != null ? mc.gameDirectory.toPath() : Path.of(".");
+        Path gameDir = mc.gameDirectory.toPath();
         Path dll;
         try {
             dll = NativeLibraryLoader.extract(gameDir);

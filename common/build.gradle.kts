@@ -1,5 +1,4 @@
 import org.gradle.api.file.DuplicatesStrategy
-import org.gradle.api.tasks.Exec
 import java.io.File
 
 plugins {
@@ -36,20 +35,18 @@ val buildSmtcDll = tasks.register("buildSmtcDll") {
     doLast {
         val candidates = buildList {
             System.getenv("VS_BUILDTOOLS")?.takeIf { it.isNotBlank() }?.let { add(File(it)) }
-            add(File("D:\\Program Files (x86)\\Microsoft Visual Studio\\18\\BuildTools"))
-            add(File("C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools"))
-            add(File("C:\\Program Files\\Microsoft Visual Studio\\2022\\Community"))
-            add(File("C:\\Program Files\\Microsoft Visual Studio\\2022\\Professional"))
-            add(File("C:\\Program Files\\Microsoft Visual Studio\\2022\\Enterprise"))
+            System.getenv("VSINSTALLDIR")?.takeIf { it.isNotBlank() }?.let { add(File(it)) }
         }.toMutableList()
 
-        val vswhere = File(
-            System.getenv("ProgramFiles(x86)") ?: "C:\\Program Files (x86)",
-            "Microsoft Visual Studio\\Installer\\vswhere.exe"
-        )
-        if (vswhere.isFile) {
+        val vswhereCmd = System.getenv("ProgramFiles(x86)")
+            ?.takeIf { it.isNotBlank() }
+            ?.let { File(it, "Microsoft Visual Studio\\Installer\\vswhere.exe") }
+            ?.takeIf { it.isFile }
+            ?.absolutePath
+            ?: "vswhere.exe"
+        try {
             val proc = ProcessBuilder(
-                vswhere.absolutePath,
+                vswhereCmd,
                 "-latest",
                 "-products", "*",
                 "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
@@ -59,19 +56,18 @@ val buildSmtcDll = tasks.register("buildSmtcDll") {
             if (proc.waitFor() == 0 && found.isNotEmpty()) {
                 candidates.add(0, File(found))
             }
+        } catch (_: Exception) {
         }
 
         val vsRoot = candidates.firstOrNull {
             File(it, "VC\\Auxiliary\\Build\\vcvars64.bat").isFile
         } ?: throw GradleException(
-            "MSVC BuildTools not found. Set VS_BUILDTOOLS env var or install BuildTools with C++ x64 tools."
+            "MSVC BuildTools not found. Set VS_BUILDTOOLS/VSINSTALLDIR env var or ensure vswhere.exe can locate Visual Studio C++ x64 tools."
         )
 
         val vcvars = File(vsRoot, "VC\\Auxiliary\\Build\\vcvars64.bat")
-        val cmake = sequenceOf(
-            File(vsRoot, "Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\cmake.exe"),
-            File("C:\\Program Files\\CMake\\bin\\cmake.exe")
-        ).firstOrNull { it.isFile }?.absolutePath ?: "cmake"
+        val cmake = File(vsRoot, "Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\cmake.exe")
+            .takeIf { it.isFile }?.absolutePath ?: "cmake"
 
         val srcPath = smtcSourceDir.asFile.absolutePath
         val buildPath = smtcBuildDir.get().asFile.absolutePath
