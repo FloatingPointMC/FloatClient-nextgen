@@ -60,13 +60,10 @@ public class Step extends Module {
         assert mc.player != null;
         if (mode.isCurrent("watchdog")) {
             if (Speed.enabled && Speed.mode.isCurrent("watchdog")) {
-                if (Math.abs(event.stepHeight - 1) <= 1e-4) {
-                    event.canceled = true;
-                    return;
-                }
+                return;
             }
             if (!mc.player.onGround() || mc.player.isInLiquid()) {
-                if (event.stepHeight >= 6.0001) {
+                if (event.stepHeight >= 0.6001) {
                     event.canceled = true;
                     return;
                 }

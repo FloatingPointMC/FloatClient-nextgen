@@ -34,7 +34,6 @@ import io.github.floatingpointmc.client.nextgen.util.player.SprintUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.TimerUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.world.entity.player.Input;
@@ -52,7 +51,6 @@ public class Speed extends Module {
     private int stage;
     private double moveSpeed;
     private boolean slow;
-    private double lastY, currentY;
     private double stair;
 
     public Speed() {
@@ -64,9 +62,6 @@ public class Speed extends Module {
     protected void onEnable() {
         stage = 0;
         enabled = true;
-        if (mc.player != null) {
-            lastY = mc.player.getY();
-        }
     }
 
     @Override
@@ -103,7 +98,6 @@ public class Speed extends Module {
                 case "watchdog" -> {
                     stage++;
                     if (PlayerUtil.touchGround(1e-2)) {
-                        currentY = mc.player.getY();
                         if (stage < 0) {
                             if (mc.player.hurtTime == 0) return;
                         }
@@ -180,10 +174,7 @@ public class Speed extends Module {
                 }
                 case "watchdog" -> {
                     switch (stage) {
-                        case 0 -> {
-                            moveSpeed = Math.min(moveSpeed * 2.0565, PlayerUtil.getBaseMovementSpeed() * 2.0565);
-                            lastY = currentY;
-                        }
+                        case 0 -> moveSpeed = Math.min(moveSpeed * 2.0565, PlayerUtil.getBaseMovementSpeed() * 2.0565);
                         case 1 -> moveSpeed = PlayerUtil.getBaseMovementSpeed() * 1.4428;
                         case 2 -> moveSpeed = PlayerUtil.getBaseMovementSpeed() * 1.435;
                         default -> moveSpeed -= 0.002192;
