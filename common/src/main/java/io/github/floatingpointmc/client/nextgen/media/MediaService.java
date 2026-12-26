@@ -48,6 +48,16 @@ public final class MediaService {
         public boolean hasImage() {
             return width > 0 && height > 0 && argb.length == width * height;
         }
+
+        public int pixelAt(int x, int y, float radius) {
+            int pixel = argb[y * width + x];
+            if (radius <= 0) return pixel;
+            float dx = radius - Math.min(x, width - 1 - x) - 0.5f;
+            float dy = radius - Math.min(y, height - 1 - y) - 0.5f;
+            if (dx <= 0 || dy <= 0) return pixel;
+            float coverage = Math.clamp(radius + 0.5f - (float) Math.sqrt(dx * dx + dy * dy), 0f, 1f);
+            return (pixel & 0x00FFFFFF) | (Math.round((pixel >>> 24) * coverage) << 24);
+        }
     }
 
     private static final Object LOCK = new Object();
@@ -354,7 +364,7 @@ public final class MediaService {
                     return;
                 }
                 byte[] encoded = bridge.readThumbnailBytes();
-                CoverArt decoded = decodeToSquareArgb(fp, encoded);
+                CoverArt decoded = decodeToSquareArgb(fp, encoded, next.appId());
                 if (decoded != null) {
                     lastCoverMissingWhileExpected = false;
                     coverArt = decoded;
@@ -377,11 +387,14 @@ public final class MediaService {
         }
     }
 
-    private static CoverArt decodeToSquareArgb(long fingerprint, byte[] encoded) {
+    private static CoverArt decodeToSquareArgb(long fingerprint, byte[] encoded, String appId) {
         if (encoded == null || encoded.length == 0) return null;
         try {
             BufferedImage src = ImageIO.read(new ByteArrayInputStream(encoded));
             if (src == null || src.getWidth() <= 0 || src.getHeight() <= 0) return null;
+            if (appId.toLowerCase(Locale.ROOT).contains("spotify")) {
+                src = SpotifyCover.crop(src);
+            }
 
             int sw = src.getWidth();
             int sh = src.getHeight();

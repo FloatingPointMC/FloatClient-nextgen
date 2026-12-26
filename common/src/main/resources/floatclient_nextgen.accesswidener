@@ -18,6 +18,7 @@ accessible method net/minecraft/client/multiplayer/PlayerInfo setGameMode (Lnet/
 accessible method net/minecraft/client/player/AbstractClientPlayer getPlayerInfo ()Lnet/minecraft/client/multiplayer/PlayerInfo;
 accessible method net/minecraft/client/player/LocalPlayer canStartSprinting ()Z
 accessible method net/minecraft/client/player/LocalPlayer isSlowDueToUsingItem ()Z
+accessible method net/minecraft/client/player/LocalPlayer isSprintingPossible (Z)Z
 accessible method net/minecraft/client/player/LocalPlayer pick (Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;
 accessible method net/minecraft/client/player/LocalPlayer vehicleCanSprint (Lnet/minecraft/world/entity/Entity;)Z
 accessible method net/minecraft/world/entity/Entity collide (Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;

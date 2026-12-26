@@ -33,7 +33,6 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec3;
@@ -60,15 +59,6 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayerMixin {
 
     @Shadow
     public ClientInput input;
-
-    @Shadow
-    protected abstract boolean isSprintingPossible(boolean allowedInShallowWater);
-
-    @Shadow
-    public abstract boolean isSlowDueToUsingItem();
-
-    @Shadow
-    public abstract boolean isMovingSlowly();
 
     @Unique
     private PreMotionEvent floatclient_nextgen$latestPreMotionEvent;
@@ -145,19 +135,12 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayerMixin {
 
     @Inject(method = "canStartSprinting", at = @At("HEAD"), cancellable = true)
     private void onStartSprinting(CallbackInfoReturnable<Boolean> cir) {
-        cir.setReturnValue(FloatClientNextgen.client.getViaVersionAccessor().canStartSprinting(
-                !isSprinting()
-                        && input.hasForwardImpulse()
-                        && isSprintingPossible(getAbilities().flying)
-                        && !isSlowDueToUsingItem()
-                        && (!isFallFlying() || isEyeInFluid(FluidTags.SWIMMABLE))
-                        && (!isMovingSlowly() || isEyeInFluid(FluidTags.SWIMMABLE))
-        ) && !SprintUtil.isStoppingSprinting());
+        cir.setReturnValue(FloatClientNextgen.client.getViaVersionAccessor().canStartSprinting() && !SprintUtil.isStoppingSprinting());
     }
 
     @Redirect(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Input;sprint()Z"))
     private boolean onSprint(Input instance) {
-        return SprintUtil.isClientSprinting();
+        return SprintUtil.isClientSprinting() || minecraft.options.keySprint.isDown();
     }
 
     @Inject(method = "shouldStopRunSprinting", at = @At("RETURN"), cancellable = true)

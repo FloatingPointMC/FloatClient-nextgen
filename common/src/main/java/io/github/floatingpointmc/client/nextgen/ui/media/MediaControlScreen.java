@@ -39,7 +39,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -203,7 +202,7 @@ public final class MediaControlScreen extends Screen {
             msg.draw(graphics, (PANEL_WIDTH - msg.width()) / 2f, contentTop + 28f,
                     MathUtil.reAlpha(Colors.MENU_CAPTION, alpha));
         } else if (!snap.hasTrack()) {
-            MediaHud.drawCoverBox(graphics, null, PAD, contentTop, COVER_PX, false, alpha, progress);
+            MediaHud.drawCoverBox(graphics, null, PAD, contentTop, COVER_PX, false, alpha, progress, false, 0);
             float tx = PAD + COVER_PX + 14f;
             FontRegistry.GEIST_BOLD.drawString(graphics, LanguageManager.get("media.no_session"), 6.8f, tx, contentTop + 16f,
                     MathUtil.reAlpha(Colors.SECONDARY, alpha), false);
@@ -211,8 +210,8 @@ public final class MediaControlScreen extends Screen {
                     4.7f, PANEL_WIDTH - PAD - tx);
             hint.draw(graphics, tx, contentTop + 34f, MathUtil.reAlpha(Colors.MENU_CAPTION, alpha));
         } else {
-            Identifier coverLoc = hud.isMediaCoverEnabled() ? MediaHud.syncSharedCover(snap) : null;
-            MediaHud.drawCoverBox(graphics, coverLoc, PAD, contentTop, COVER_PX, playing, alpha, progress);
+            MediaHud.drawCoverBox(graphics, hud.isMediaCoverEnabled() ? snap : null, PAD, contentTop,
+                    COVER_PX, playing, alpha, progress, false, hud.mediaCoverRadius());
 
             float tx = PAD + COVER_PX + 14f;
             float availW = PANEL_WIDTH - PAD - tx;

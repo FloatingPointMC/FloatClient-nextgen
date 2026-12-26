@@ -18,6 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.viaversion;
 
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
@@ -69,8 +70,14 @@ public class EmptyAccessor implements ViaVersionSupport {
     }
 
     @Override
-    public boolean canStartSprinting(boolean raw) {
-        return raw;
+    public boolean canStartSprinting() {
+        assert mc.player != null;
+        return !mc.player.isSprinting()
+                && mc.player.input.hasForwardImpulse()
+                && mc.player.isSprintingPossible(mc.player.getAbilities().flying)
+                && !mc.player.isSlowDueToUsingItem()
+                && (!mc.player.isFallFlying() || mc.player.isEyeInFluid(FluidTags.SWIMMABLE))
+                && (!mc.player.isMovingSlowly() || mc.player.isEyeInFluid(FluidTags.SWIMMABLE));
     }
 
     @Override

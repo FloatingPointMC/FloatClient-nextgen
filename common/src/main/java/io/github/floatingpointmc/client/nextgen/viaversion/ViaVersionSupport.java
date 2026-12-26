@@ -72,7 +72,7 @@ public interface ViaVersionSupport {
 
     void sendStartSneaking();
 
-    boolean canStartSprinting(boolean raw);
+    boolean canStartSprinting();
 
     @Nullable Vec3 patchStep(@NotNull Entity instance, @NotNull Vec3 movement);
 }

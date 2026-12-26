@@ -45,7 +45,7 @@ public final class MediaHud {
     private static final int CARD_HEIGHT = 54;
     private static final int CARD_WIDTH_WITH_COVER = 198;
     private static final int CARD_WIDTH_NO_COVER = 172;
-    private static final int COVER_PX = 36;
+    public static final int COVER_PX = 36;
     private static final int PAD_X = 9;
     private static final int PAD_Y = 9;
     private static final float MARQUEE_PAUSE_MS = 1500f;
@@ -85,6 +85,7 @@ public final class MediaHud {
 
     private static FaviconTexture sharedCoverTexture;
     private static long uploadedFingerprint = -1L;
+    private static int uploadedRadius = -1;
 
     public void reset() {
         presence.approach(0f);
@@ -99,7 +100,7 @@ public final class MediaHud {
         closeSharedCover();
     }
 
-    public static @Nullable Identifier syncSharedCover(MediaSnapshot snap) {
+    private static @Nullable Identifier syncSharedCover(@Nullable MediaSnapshot snap, int coverRadius) {
         if (snap == null || !snap.hasSession()) {
             return null;
         }
@@ -115,20 +116,20 @@ public final class MediaHud {
             sharedCoverTexture = FaviconTexture.forServer(mc.getTextureManager(), "floatclient_media_cover");
             uploadedFingerprint = -1L;
         }
-        if (uploadedFingerprint != art.fingerprint()) {
+        if (uploadedFingerprint != art.fingerprint() || uploadedRadius != coverRadius) {
             NativeImage image = new NativeImage(NativeImage.Format.RGBA, art.width(), art.height(), false);
             try {
-                int[] pixels = art.argb();
                 int w = art.width();
                 int h = art.height();
+                float radius = coverRadius * (float) w / COVER_PX;
                 for (int y = 0; y < h; y++) {
-                    int row = y * w;
                     for (int x = 0; x < w; x++) {
-                        image.setPixel(x, y, pixels[row + x]);
+                        image.setPixel(x, y, art.pixelAt(x, y, radius));
                     }
                 }
                 sharedCoverTexture.upload(image);
                 uploadedFingerprint = art.fingerprint();
+                uploadedRadius = coverRadius;
             } catch (Throwable _) {
                 image.close();
                 return null;
@@ -197,7 +198,7 @@ public final class MediaHud {
         return RenderUtil.glassMask(g, cardLeft, cardTop, cardRight, cardBottom, GlassStyle.CARD, alpha);
     }
 
-    public void draw(GuiGraphicsExtractor g, boolean showCover) {
+    public void draw(GuiGraphicsExtractor g, boolean showCover, int coverRadius) {
         int alpha = Math.round(255 * alphaProgress);
         if (alpha <= 1) {
             buttonsVisible = false;
@@ -215,8 +216,8 @@ public final class MediaHud {
         if (showCover) {
             float artX = cardLeft + PAD_X;
             float artY = cardTop + PAD_Y;
-            drawCoverBox(g, activeTrack ? syncSharedCover(frameSnapshot) : null,
-                    artX, artY, COVER_PX, playing, alpha, alphaProgress, true);
+            drawCoverBox(g, activeTrack ? frameSnapshot : null,
+                    artX, artY, COVER_PX, playing, alpha, alphaProgress, true, coverRadius);
             textX = artX + COVER_PX + 8f;
         }
 
@@ -448,16 +449,12 @@ public final class MediaHud {
         }
     }
 
-    public static void drawCoverBox(GuiGraphicsExtractor g, @Nullable Identifier coverLoc,
-                                    float x, float y, int size, boolean playing, int alpha, float alphaProgress) {
-        drawCoverBox(g, coverLoc, x, y, size, playing, alpha, alphaProgress, false);
-    }
-
-    public static void drawCoverBox(GuiGraphicsExtractor g, @Nullable Identifier coverLoc,
+    public static void drawCoverBox(GuiGraphicsExtractor g, @Nullable MediaSnapshot snapshot,
                                     float x, float y, int size, boolean playing, int alpha, float alphaProgress,
-                                    boolean liquidGlass) {
-        float radius = liquidGlass ? GlassStyle.nested(GlassStyle.CARD, PAD_X) : GlassStyle.SMALL;
+                                    boolean liquidGlass, int coverRadius) {
+        Identifier coverLoc = syncSharedCover(snapshot, coverRadius);
         if (coverLoc != null) {
+            float radius = coverRadius * (float) size / COVER_PX;
             int tint = MathUtil.reAlpha(0xFFFFFFFF, alpha);
             RenderUtil.drawImage(g, coverLoc, Math.round(x), Math.round(y), size, size, tint);
             int outlineColor = liquidGlass ? 0x44FFFFFF : 0x26FFFFFF;
@@ -465,6 +462,7 @@ public final class MediaHud {
                     MathUtil.reAlpha(outlineColor, Math.round((outlineColor >>> 24) * alphaProgress)));
             return;
         }
+        float radius = liquidGlass ? GlassStyle.nested(GlassStyle.CARD, PAD_X) : GlassStyle.SMALL;
         int insetColor = liquidGlass ? 0x3410121C : Colors.INSET;
         int outlineColor = liquidGlass ? 0x40FFFFFF : Colors.DIVIDER;
         RenderUtil.drawRoundedRect(g, x, y, x + size, y + size, radius,

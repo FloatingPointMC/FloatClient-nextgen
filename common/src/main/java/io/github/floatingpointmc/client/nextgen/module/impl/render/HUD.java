@@ -30,6 +30,7 @@ import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.ModuleRegistry;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.hud.MediaHud;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.hud.ModuleList;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.hud.SessionInfo;
@@ -68,6 +69,8 @@ public class HUD extends Module {
     private final CheckBox showPlayerInfo = new CheckBox("playerinfo", true);
     private final CheckBox showMedia = new CheckBox("media", false);
     private final CheckBox mediaCover = new CheckBox("mediacover", true, showMedia::getValue);
+    private final Slider mediaCoverRadius = new Slider("mediacoverradius", 0,
+            () -> showMedia.getValue() && mediaCover.getValue(), 0, MediaHud.COVER_PX / 2, 1);
     private final SelectionList mediaPosition = new SelectionList("mediaposition", "topleft",
             showMedia::getValue, "topleft", "bottomleft", "bottomright");
     private final ModuleList moduleList = new ModuleList();
@@ -92,7 +95,8 @@ public class HUD extends Module {
         mediaPlayPauseKey = FloatClientNextgen.registerKeyMapping("media_play_pause", InputConstants.UNKNOWN.getValue());
         mediaPrevKey = FloatClientNextgen.registerKeyMapping("media_prev", InputConstants.UNKNOWN.getValue());
         mediaNextKey = FloatClientNextgen.registerKeyMapping("media_next", InputConstants.UNKNOWN.getValue());
-        addArguments(showModuleList, noRenderModule, showSessionInfo, showPlayerInfo, showMedia, mediaCover, mediaPosition, CHAT_BACKGROUND);
+        addArguments(showModuleList, noRenderModule, showSessionInfo, showPlayerInfo,
+                showMedia, mediaCover, mediaCoverRadius, mediaPosition, CHAT_BACKGROUND);
         ModuleRegistry.enable(this);
     }
 
@@ -121,6 +125,10 @@ public class HUD extends Module {
 
     public boolean isMediaCoverEnabled() {
         return mediaCover.getValue();
+    }
+
+    public int mediaCoverRadius() {
+        return mediaCoverRadius.getValue().intValue();
     }
 
     public void toggleMediaCover() {
@@ -288,7 +296,7 @@ public class HUD extends Module {
 
         if (showModuleList.getValue()) moduleList.draw(g);
         if (showSessionInfo.getValue()) sessionInfo.draw(g);
-        if (showMedia.getValue()) mediaHud.draw(g, mediaCover.getValue());
+        if (showMedia.getValue()) mediaHud.draw(g, mediaCover.getValue(), mediaCoverRadius());
     }
 
     @EventHandler

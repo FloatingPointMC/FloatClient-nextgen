@@ -221,7 +221,7 @@ public class FullAccessor implements ViaVersionSupport {
      * Why did your team just overwrite the codes like a robber?
      */
     @Override
-    public boolean canStartSprinting(boolean raw) {
+    public boolean canStartSprinting() {
         assert mc.player != null;
         return !mc.player.isSprinting()
                 && hasForwardImpulse()
