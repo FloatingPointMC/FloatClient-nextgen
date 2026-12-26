@@ -21,6 +21,7 @@ package io.github.floatingpointmc.client.nextgen.module.impl.render;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.AttackEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PostMotionEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.render.Render2DEvent;
@@ -34,6 +35,7 @@ import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.hud.MediaHud;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.hud.ModuleList;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.hud.SessionInfo;
+import io.github.floatingpointmc.client.nextgen.module.impl.render.hud.TargetInfo;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.component.GlassStyle;
 import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
@@ -50,6 +52,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 
@@ -67,15 +70,19 @@ public class HUD extends Module {
     private final CheckBox noRenderModule = new CheckBox("norendermodule", true, showModuleList::getValue);
     private final CheckBox showSessionInfo = new CheckBox("sessioninfo", false);
     private final CheckBox showPlayerInfo = new CheckBox("playerinfo", true);
+    private final CheckBox showTargetInfo = new CheckBox("targetinfo", true);
+    private final Slider targetInfoX = new Slider("targetinfox", 100, showTargetInfo::getValue, -200, 200, 1);
+    private final Slider targetInfoY = new Slider("targetinfoy", 40, showTargetInfo::getValue, -200, 200, 10);
     private final CheckBox showMedia = new CheckBox("media", false);
     private final CheckBox mediaCover = new CheckBox("mediacover", true, showMedia::getValue);
     private final Slider mediaCoverRadius = new Slider("mediacoverradius", 0,
-            () -> showMedia.getValue() && mediaCover.getValue(), 0, MediaHud.COVER_PX / 2, 1);
+            () -> showMedia.getValue() && mediaCover.getValue(), 0, (double) MediaHud.COVER_PX / 2, 1);
     private final SelectionList mediaPosition = new SelectionList("mediaposition", "topleft",
             showMedia::getValue, "topleft", "bottomleft", "bottomright");
     private final ModuleList moduleList = new ModuleList();
     private final SessionInfo sessionInfo = new SessionInfo();
     private final MediaHud mediaHud = new MediaHud();
+    private final TargetInfo targetInfo = new TargetInfo();
     private final KeyMapping mediaScreenKey;
     private final KeyMapping mediaPlayPauseKey;
     private final KeyMapping mediaPrevKey;
@@ -95,7 +102,7 @@ public class HUD extends Module {
         mediaPlayPauseKey = FloatClientNextgen.registerKeyMapping("media_play_pause", InputConstants.UNKNOWN.getValue());
         mediaPrevKey = FloatClientNextgen.registerKeyMapping("media_prev", InputConstants.UNKNOWN.getValue());
         mediaNextKey = FloatClientNextgen.registerKeyMapping("media_next", InputConstants.UNKNOWN.getValue());
-        addArguments(showModuleList, noRenderModule, showSessionInfo, showPlayerInfo,
+        addArguments(showModuleList, noRenderModule, showSessionInfo, showPlayerInfo, showTargetInfo, targetInfoX, targetInfoY,
                 showMedia, mediaCover, mediaCoverRadius, mediaPosition, CHAT_BACKGROUND);
         ModuleRegistry.enable(this);
     }
@@ -149,15 +156,25 @@ public class HUD extends Module {
     protected void onDisable() {
         moduleList.reset();
         sessionInfo.reset();
+        targetInfo.reset();
         lastShowMedia = false;
         mediaHud.reset();
         MediaService.setHudActive(false);
     }
 
     @EventHandler
+    public void onAttack(AttackEvent event) {
+        if (showTargetInfo.getValue() && event.target instanceof LivingEntity living) {
+            targetInfo.onAttack(living);
+        }
+    }
+
+    @EventHandler
     public void onTick(TickEvent event) {
         if (showSessionInfo.getValue()) sessionInfo.update(mc);
         else sessionInfo.reset();
+        if (showTargetInfo.getValue()) targetInfo.tick(mc);
+        else targetInfo.reset();
         boolean mediaNow = showMedia.getValue();
         if (mediaNow != lastShowMedia) {
             lastShowMedia = mediaNow;
@@ -242,12 +259,16 @@ public class HUD extends Module {
         var mediaMask = showMedia.getValue()
                 ? mediaHud.mask(g, mediaPosition.getValue(), mediaCover.getValue(), sessionMask != null, chatFocused)
                 : null;
+        var targetMask = showTargetInfo.getValue()
+                ? targetInfo.mask(g, mc, targetInfoX.getValue().floatValue(), targetInfoY.getValue().floatValue())
+                : null;
         if (listMask != null) e.topRightBottom = listMask.bounds().bottom();
         BlurUtil.liquidGlass(g,
                 RenderUtil.glassMask(g, pillLeft, pillTop, pillRight, pillBottom, GlassStyle.CARD, 255),
                 drawStats ? RenderUtil.glassMask(g, cardLeft, cardTop, cardRight, cardBottom, GlassStyle.CARD, statsAlpha) : null,
                 sessionMask,
                 mediaMask,
+                targetMask,
                 listMask);
 
         // Draw watermark
@@ -297,6 +318,7 @@ public class HUD extends Module {
         if (showModuleList.getValue()) moduleList.draw(g);
         if (showSessionInfo.getValue()) sessionInfo.draw(g);
         if (showMedia.getValue()) mediaHud.draw(g, mediaCover.getValue(), mediaCoverRadius());
+        if (showTargetInfo.getValue()) targetInfo.draw(g, mc);
     }
 
     @EventHandler

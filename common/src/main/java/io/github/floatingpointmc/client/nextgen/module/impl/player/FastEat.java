@@ -21,16 +21,11 @@ package io.github.floatingpointmc.client.nextgen.module.impl.player;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PreMotionEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
-import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
-import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
-import io.github.floatingpointmc.client.nextgen.util.player.InteractionUtil;
 import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
-import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.PotionItem;
 
 public class FastEat extends Module {

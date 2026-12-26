@@ -18,7 +18,6 @@
 
 package io.github.floatingpointmc.client.nextgen.ui.clickui.component.argument.impl;
 
-import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.RangeSlider;
 

@@ -22,13 +22,8 @@ import io.github.floatingpointmc.client.nextgen.event.impl.client.PacketReceiveE
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
-import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerRotationPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
-import net.minecraft.world.entity.PositionMoveRotation;
-import net.minecraft.world.entity.Relative;
-
-import java.util.Set;
 
 public class NoRotate extends Module {
     public static boolean disabled = true;

@@ -22,6 +22,7 @@ import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.RangeSlider;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.ReorderableList;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.ClickUI;
@@ -29,6 +30,7 @@ import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.component.argument.ArgumentComponent;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.component.argument.impl.CheckBoxComponent;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.component.argument.impl.RangeSliderComponent;
+import io.github.floatingpointmc.client.nextgen.ui.clickui.component.argument.impl.ReorderableListComponent;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.component.argument.impl.SelectionListComponent;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.component.argument.impl.SliderComponent;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
@@ -66,6 +68,7 @@ public class ModuleComponent {
                 case CheckBox checkBox -> components.add(new CheckBoxComponent(module, checkBox));
                 case Slider slider -> components.add(new SliderComponent(module, slider));
                 case SelectionList selectionList -> components.add(new SelectionListComponent(module, selectionList));
+                case ReorderableList<?> reorderableList -> components.add(new ReorderableListComponent(module, reorderableList));
                 case RangeSlider rangeSlider -> components.add(new RangeSliderComponent(module, rangeSlider));
                 case null, default -> {
                 }

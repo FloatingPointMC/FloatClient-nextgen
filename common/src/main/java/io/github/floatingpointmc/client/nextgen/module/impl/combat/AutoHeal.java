@@ -27,7 +27,6 @@ import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
 import io.github.floatingpointmc.client.nextgen.util.player.InteractionUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
-import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;

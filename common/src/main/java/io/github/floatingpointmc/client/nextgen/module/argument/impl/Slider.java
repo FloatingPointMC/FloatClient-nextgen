@@ -46,7 +46,9 @@ public class Slider extends Argument<Double> {
     @Override
     public void setValue(@NonNull Double value) {
         if (value.isInfinite() || value.isNaN()) return;
-        value = Math.clamp(value, minimum, maximum);
+        double min = getMinimum();
+        double max = Math.max(min, getMaximum());
+        value = Math.clamp(value, min, max);
         double rest = value % increment;
         value -= rest;
         rest /= increment;

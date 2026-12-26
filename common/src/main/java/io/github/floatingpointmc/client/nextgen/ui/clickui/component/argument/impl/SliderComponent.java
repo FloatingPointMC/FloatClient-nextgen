@@ -33,7 +33,8 @@ public class SliderComponent extends SliderControl<Slider> {
 
     @Override
     protected double high() {
-        return (argument.getValue() - argument.getMinimum()) / (argument.getMaximum() - argument.getMinimum());
+        double span = argument.getMaximum() - argument.getMinimum();
+        return span <= 0 ? 0 : Math.clamp((argument.getValue() - argument.getMinimum()) / span, 0, 1);
     }
 
     @Override

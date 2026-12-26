@@ -256,20 +256,31 @@ public class Scaffold extends Module {
                 Direction.NORTH, Direction.EAST, Direction.SOUTH,
                 Direction.WEST, Direction.DOWN
         ));
+        ArrayList<Direction> placeDirections = new ArrayList<>(List.of(
+                Direction.NORTH, Direction.EAST, Direction.SOUTH,
+                Direction.WEST, Direction.UP
+        ));
         if (down.getValue()) {
             searchDirections.addFirst(Direction.UP);
+            placeDirections.addFirst(Direction.DOWN);
         }
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
         HashSet<BlockPos> visited = new HashSet<>();
         queue.add(start);
         visited.add(start);
         while (!queue.isEmpty()) {
+            if (ctx.bestWeight == 0 || ctx.rayTraceCount >= MAX_RAY_TRACES_PER_BUILD) {
+                break;
+            }
             BlockPos current = queue.poll();
             if (!BlockUtil.isBlockReplaceable(current)) {
                 List<List<PlacementStep>> chains = new ArrayList<>();
                 Set<BlockPos> pathVisited = new HashSet<>();
                 pathVisited.add(current);
-                collectChainsToStart(current, start, searchDirections, 5, pathVisited, new ArrayList<>(), chains, ctx);
+                int minDepth = Math.max(1, current.distManhattan(start));
+                for (int depth = minDepth; depth <= 5 && chains.size() < 5; depth += 2) {
+                    collectChainsToStart(current, start, placeDirections, depth, pathVisited, new ArrayList<>(), chains, ctx);
+                }
 
                 for (List<PlacementStep> chain : chains) {
                     if (ctx.bestWeight == 0 || ctx.rayTraceCount >= MAX_RAY_TRACES_PER_BUILD) {
@@ -297,18 +308,27 @@ public class Scaffold extends Module {
             BlockPos currentPos,
             BlockPos start,
             List<Direction> dirs,
-            int maxDepth,
+            int targetDepth,
             Set<BlockPos> pathVisited,
             List<PlacementStep> currentChain,
             List<List<PlacementStep>> outChains,
             SearchContext ctx
     ) {
-        if (currentChain.size() >= maxDepth || outChains.size() >= 5) {
+        int remaining = targetDepth - currentChain.size();
+        if (outChains.size() >= 5 || remaining <= 0) {
             return;
         }
+        boolean allowDown = down.getValue();
 
         for (Direction dir : dirs) {
             BlockPos nextPos = currentPos.relative(dir);
+            if (!allowDown && nextPos.getY() > start.getY()) {
+                continue;
+            }
+            int dist = nextPos.distManhattan(start);
+            if (dist > remaining - 1 || (dist == 0 && remaining > 1)) {
+                continue;
+            }
             if (pathVisited.contains(nextPos) || !BlockUtil.isBlockReplaceable(nextPos) || !ctx.canVisit(nextPos)) {
                 continue;
             }
@@ -318,14 +338,17 @@ public class Scaffold extends Module {
             currentChain.add(new PlacementStep(nextPos, currentPos, dir));
             pathVisited.add(nextPos);
 
-            if (nextPos.equals(start)) {
+            if (dist == 0) {
                 outChains.add(new ArrayList<>(currentChain));
             } else {
-                collectChainsToStart(nextPos, start, dirs, maxDepth, pathVisited, currentChain, outChains, ctx);
+                collectChainsToStart(nextPos, start, dirs, targetDepth, pathVisited, currentChain, outChains, ctx);
             }
 
             pathVisited.remove(nextPos);
             currentChain.removeLast();
+            if (outChains.size() >= 5) {
+                return;
+            }
         }
     }
 

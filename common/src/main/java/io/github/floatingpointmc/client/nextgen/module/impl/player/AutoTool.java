@@ -26,8 +26,6 @@ import io.github.floatingpointmc.client.nextgen.util.player.InventoryUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class AutoTool extends Module {
