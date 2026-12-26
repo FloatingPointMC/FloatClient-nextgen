@@ -43,11 +43,15 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -164,7 +168,13 @@ public class Scaffold extends Module {
         }
         int oldSlot = mc.player.getInventory().getSelectedSlot();
         ItemStack heldItem = mc.player.getInventory().getItem(slot);
-        buildPath(under, heldItem.getCount());
+        InteractionHand hand = slot == 40 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        if (!(heldItem.getItem() instanceof BlockItem item)) {
+            placements.clear();
+            return;
+        }
+        SearchContext ctx = new SearchContext(heldItem, hand, item, under);
+        buildPath(under, ctx);
         if (placements.isEmpty()) {
             return;
         }
@@ -178,7 +188,6 @@ public class Scaffold extends Module {
         if (!rotation.isCurrent("off")) {
             RotationUtil.setCurrentRotation(targetRotation, 2);
         }
-        InteractionHand hand = slot == 40 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
         switch (picker.getValue()) {
             case "spoof" -> {
                 if (slot != oldSlot && slot != 40) {
@@ -198,6 +207,8 @@ public class Scaffold extends Module {
                 }
                 target = target.reVec(blockHit.getLocation());
             }
+            BlockPos destination = target.pos.relative(target.direction);
+            if (!BlockUtil.isBlockReplaceable(destination) || !ctx.canPlaceAt(destination, target.generateBlockHitResult())) break;
             int oldCount = heldItem.getCount();
             mc.gameMode.useItemOn(mc.player, hand, target.generateBlockHitResult());
             if (!heldItem.isEmpty() && !mc.player.getCooldowns().isOnCooldown(heldItem)) {
@@ -236,10 +247,10 @@ public class Scaffold extends Module {
         }
     }
 
-    private void buildPath(BlockPos start, int consecutive) {
+    private void buildPath(BlockPos start, SearchContext ctx) {
         assert mc.player != null;
         placements.clear();
-        SearchContext ctx = new SearchContext(Integer.MAX_VALUE);
+        if (!ctx.canVisit(start)) return;
 
         ArrayList<Direction> searchDirections = new ArrayList<>(List.of(
                 Direction.NORTH, Direction.EAST, Direction.SOUTH,
@@ -258,15 +269,15 @@ public class Scaffold extends Module {
                 List<List<PlacementStep>> chains = new ArrayList<>();
                 Set<BlockPos> pathVisited = new HashSet<>();
                 pathVisited.add(current);
-                collectChainsToStart(current, start, searchDirections, 5, pathVisited, new ArrayList<>(), chains);
+                collectChainsToStart(current, start, searchDirections, 5, pathVisited, new ArrayList<>(), chains, ctx);
 
                 for (List<PlacementStep> chain : chains) {
                     if (ctx.bestWeight == 0 || ctx.rayTraceCount >= MAX_RAY_TRACES_PER_BUILD) {
                         break;
                     }
-                    evaluateChain(chain, consecutive, ctx);
+                    evaluateChain(chain, ctx.stack.getCount(), ctx);
                 }
-            } else {
+            } else if (ctx.canVisit(current)) {
                 for (Direction dir : searchDirections) {
                     BlockPos pos = current.relative(dir);
                     if (pos.distManhattan(start) > 5) continue;
@@ -289,7 +300,8 @@ public class Scaffold extends Module {
             int maxDepth,
             Set<BlockPos> pathVisited,
             List<PlacementStep> currentChain,
-            List<List<PlacementStep>> outChains
+            List<List<PlacementStep>> outChains,
+            SearchContext ctx
     ) {
         if (currentChain.size() >= maxDepth || outChains.size() >= 5) {
             return;
@@ -297,17 +309,19 @@ public class Scaffold extends Module {
 
         for (Direction dir : dirs) {
             BlockPos nextPos = currentPos.relative(dir);
-            if (pathVisited.contains(nextPos) || !BlockUtil.isBlockReplaceable(nextPos)) {
+            if (pathVisited.contains(nextPos) || !BlockUtil.isBlockReplaceable(nextPos) || !ctx.canVisit(nextPos)) {
                 continue;
             }
 
+            if (!ctx.fullCube && (rotation.isCurrent("off") || !raytrace.getValue())
+                    && !ctx.canPlace(nextPos, getFaceCenter(currentPos, dir), dir)) continue;
             currentChain.add(new PlacementStep(nextPos, currentPos, dir));
             pathVisited.add(nextPos);
 
             if (nextPos.equals(start)) {
                 outChains.add(new ArrayList<>(currentChain));
             } else {
-                collectChainsToStart(nextPos, start, dirs, maxDepth, pathVisited, currentChain, outChains);
+                collectChainsToStart(nextPos, start, dirs, maxDepth, pathVisited, currentChain, outChains, ctx);
             }
 
             pathVisited.remove(nextPos);
@@ -511,7 +525,7 @@ public class Scaffold extends Module {
                     eyePos,
                     ctx
             );
-            if (directHit != null) {
+            if (directHit != null && ctx.canPlace(step.airPos, directHit, step.dir)) {
                 currentTargets.add(new Target(step.supportPos, directHit, step.dir));
                 virtualPlaced.add(step.airPos);
 
@@ -548,7 +562,7 @@ public class Scaffold extends Module {
             if (eyePos.distanceToSqr(pt) > 25) {
                 continue;
             }
-            if (isFaceNotFacingEye(pt, step.dir, eyePos)) {
+            if (isFaceNotFacingEye(pt, step.dir, eyePos) || !ctx.canPlace(step.airPos, pt, step.dir)) {
                 continue;
             }
 
@@ -625,9 +639,46 @@ public class Scaffold extends Module {
         private int rayTraceCount;
         private final @NotNull Map<Long, HitResult> rayCache = new HashMap<>();
 
-        private SearchContext(int bestWeight) {
-            this.bestWeight = bestWeight;
-            this.bestPlace = Integer.MAX_VALUE;
+        private final ItemStack stack;
+        private final InteractionHand hand;
+        private final BlockItem item;
+        private final CollisionContext collision;
+        private final boolean fullCube;
+        private final Map<BlockPos, Boolean> unobstructed = new HashMap<>();
+
+        private SearchContext(ItemStack stack, InteractionHand hand, BlockItem item, BlockPos start) {
+            assert mc.level != null && mc.player != null;
+            this.stack = stack;
+            this.hand = hand;
+            this.item = item;
+            collision = CollisionContext.placementContext(mc.player);
+            fullCube = item.getBlock().getStateDefinition().getPossibleStates().stream()
+                    .allMatch(state -> state.isCollisionShapeFullBlock(mc.level, start));
+            bestWeight = Integer.MAX_VALUE;
+            bestPlace = Integer.MAX_VALUE;
+        }
+
+        private boolean canVisit(BlockPos pos) {
+            assert mc.level != null;
+            return unobstructed.computeIfAbsent(pos, p -> {
+                var block = item.getBlock();
+                if (mc.level.isUnobstructed(block.defaultBlockState(), p, collision)) return true;
+                // Keep partial blocks in the search if a different orientation could fit.
+                return !fullCube && block.getStateDefinition().getPossibleStates().stream()
+                        .anyMatch(state -> mc.level.isUnobstructed(state, p, collision));
+            });
+        }
+
+        private boolean canPlace(BlockPos pos, Vec3 hit, Direction face) {
+            if (fullCube) return canVisit(pos);
+            // Target the replaceable cell directly since intermediate supports are still virtual.
+            return canPlaceAt(pos, new BlockHitResult(hit, face, pos, false));
+        }
+
+        private boolean canPlaceAt(BlockPos pos, BlockHitResult result) {
+            assert mc.level != null && mc.player != null;
+            BlockState state = item.getBlock().getStateForPlacement(new BlockPlaceContext(mc.player, hand, stack, result));
+            return state != null && mc.level.isUnobstructed(state, pos, collision);
         }
     }
 
