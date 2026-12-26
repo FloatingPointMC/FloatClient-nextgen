@@ -18,5 +18,8 @@
 
 package io.github.floatingpointmc.client.nextgen.extension;
 
-public class Extension {
+import org.jetbrains.annotations.NotNull;
+
+public abstract class Extension {
+    public Extension(@NotNull String identifier, @NotNull String name, @NotNull String version) {}
 }
