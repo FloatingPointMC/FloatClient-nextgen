@@ -22,6 +22,7 @@ import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyboardInputE
 import io.github.floatingpointmc.client.nextgen.event.impl.client.PacketReceiveEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.MoveEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.StepEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
@@ -33,6 +34,7 @@ import io.github.floatingpointmc.client.nextgen.util.player.SprintUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.TimerUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.world.entity.player.Input;
@@ -51,7 +53,7 @@ public class Speed extends Module {
     private double moveSpeed;
     private boolean slow;
     private double lastY, currentY;
-    private boolean slowHop, lastSlowHop;
+    private double stair;
 
     public Speed() {
         super("speed", Category.MOVEMENT);
@@ -62,7 +64,6 @@ public class Speed extends Module {
     protected void onEnable() {
         stage = 0;
         enabled = true;
-        slowHop = !PlayerUtil.isMoving();
         if (mc.player != null) {
             lastY = mc.player.getY();
         }
@@ -83,6 +84,9 @@ public class Speed extends Module {
         if (mc.player == null || mc.level == null) return;
         if (mc.player.isInLiquid()) return;
         Vec3 movement = mc.player.getDeltaMovement();
+        if (stair > 0) {
+            stair -= 0.25;
+        }
         if (PlayerUtil.isMoving()) {
             switch (mode.getValue()) {
                 case "ncphop" -> {
@@ -101,17 +105,18 @@ public class Speed extends Module {
                     if (PlayerUtil.touchGround(1e-2)) {
                         currentY = mc.player.getY();
                         if (lastY > currentY) {
-                            slowHop = true;
+                            stage = -10;
+                            return;
                         }
                         if (stage < 0) {
                             if (mc.player.hurtTime == 0) return;
                         }
-                        stage = 0;
-                        movement = new Vec3(movement.x, PlayerUtil.getJumpPower(slow ? 1 : 0.969047), movement.z);
-                        mc.player.setDeltaMovement(movement);
-                        lastSlowHop = slowHop;
-                        slowHop = false;
-                        slow = mc.player.horizontalCollision;
+                        if (stair == 0) {
+                            stage = 0;
+                            movement = new Vec3(movement.x, PlayerUtil.getJumpPower(slow ? 1 : 0.969047), movement.z);
+                            mc.player.setDeltaMovement(movement);
+                            slow = mc.player.horizontalCollision;
+                        }
                     } else if (mc.player.horizontalCollision) {
                         slow = true;
                     }
@@ -180,10 +185,7 @@ public class Speed extends Module {
                 case "watchdog" -> {
                     switch (stage) {
                         case 0 -> {
-                            moveSpeed = PlayerUtil.getBaseMovementSpeed();
-                            if (lastY <= currentY) {
-                                moveSpeed *= 2.2565;
-                            }
+                            moveSpeed = Math.clamp(moveSpeed * 1.89, PlayerUtil.getBaseMovementSpeed(), PlayerUtil.getBaseMovementSpeed() * 2.0565);
                             lastY = currentY;
                         }
                         case 1 -> moveSpeed = PlayerUtil.getBaseMovementSpeed() * 1.4428;
@@ -201,10 +203,16 @@ public class Speed extends Module {
                 case "onground", "custom" -> e.setSpeed(PlayerUtil.getBaseMovementSpeed() * amplifier.getValue());
             }
         } else {
-            slowHop = true;
             if (immediatelyStop.getValue()) {
                 e.setSpeed(moveSpeed = 0);
             }
+        }
+    }
+
+    @EventHandler
+    public void onStep(StepEvent e) {
+        if (e.stepHeight == 0.5) {
+            stair = 0.75;
         }
     }
 }
