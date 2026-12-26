@@ -28,7 +28,6 @@ import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
 import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class AntiVoid extends Module {
@@ -48,7 +47,7 @@ public class AntiVoid extends Module {
     @EventHandler
     public void onTicked(PlayerTickedEvent event) {
         assert mc.player != null;
-        if (PlayerUtil.fallDistance > threshold.getValue() && BlockUtil.isBelowVoid(mc.player.blockPosition())) {
+        if (PlayerUtil.fallDistance > threshold.getValue() && BlockUtil.isBelowVoid(mc.player.blockPosition()) && !mc.player.getAbilities().mayfly) {
             switch (mode.getValue()) {
                 case "vanilla" -> mc.player.setPos(PlayerUtil.lastOnGround);
                 case "ncp" -> {
