@@ -2,9 +2,6 @@ plugins {
     id("java")
 }
 
-group = "io.github.floatingpointmc.client"
-version = "0.0.3-preview.1"
-
 repositories {
     mavenCentral()
 }

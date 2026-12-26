@@ -4,7 +4,7 @@
 
 FloatClient-nextgen 是面向 Minecraft Java 版的客户端辅助模组。项目使用 Architectury 和 Gradle Kotlin DSL，共享代码位于 `common`，Fabric 与 NeoForge 分别构建独立的模组 JAR。
 
-当前版本为 `0.0.3-preview.1`，仍在开发中。跨版本开发时，请以所在分支的 [版本配置](gradle.properties) 和 [构建脚本](build.gradle.kts) 为准。
+当前版本为 `0.0.3-preview.2`，仍在开发中。跨版本开发时，请以所在分支的 [版本配置](gradle.properties) 和 [构建脚本](build.gradle.kts) 为准。
 
 ## 从源码构建
 
