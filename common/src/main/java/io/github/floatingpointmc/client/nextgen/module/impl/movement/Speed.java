@@ -45,7 +45,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class Speed extends Module {
     public static boolean enabled;
-    private final SelectionList mode = new SelectionList("mode", "ncphop", "ncphop", "jump", "watchdog", "onground", "custom");
+    public static final SelectionList mode = new SelectionList("mode", "ncphop", "ncphop", "jump", "watchdog", "onground", "custom");
     private final Slider amplifier = new Slider("amplifier", 2.0, () -> mode.isCurrent("onground") || mode.isCurrent("custom"), 1.0, 10.0, 0.1);
     private final Slider verticalAmplifier = new Slider("verticalamplifier", 1, () -> mode.isCurrent("custom"), 0.01, 10, 0.01);
     private final CheckBox immediatelyStop = new CheckBox("immediatelystop", true, () -> !mode.isCurrent("jump"));

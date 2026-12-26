@@ -59,9 +59,17 @@ public class Step extends Module {
     public void onStep(StepEvent event) {
         assert mc.player != null;
         if (mode.isCurrent("watchdog")) {
-            if (Speed.enabled || !mc.player.onGround() || mc.player.isInLiquid()) {
-                event.canceled = Math.abs(event.stepHeight - 1) <= 1e-4;
-                return;
+            if (Speed.enabled && Speed.mode.isCurrent("watchdog")) {
+                if (Math.abs(event.stepHeight - 1) <= 1e-4) {
+                    event.canceled = true;
+                    return;
+                }
+            }
+            if (!mc.player.onGround() || mc.player.isInLiquid()) {
+                if (event.stepHeight >= 6.0001) {
+                    event.canceled = true;
+                    return;
+                }
             }
             double stepHeight = event.stepHeight;
             double[] offsets = Step.offsets[getIndex(stepHeight)];
