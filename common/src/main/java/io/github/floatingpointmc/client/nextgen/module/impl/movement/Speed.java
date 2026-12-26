@@ -104,10 +104,6 @@ public class Speed extends Module {
                     stage++;
                     if (PlayerUtil.touchGround(1e-2)) {
                         currentY = mc.player.getY();
-                        if (lastY > currentY) {
-                            stage = -10;
-                            return;
-                        }
                         if (stage < 0) {
                             if (mc.player.hurtTime == 0) return;
                         }
@@ -185,7 +181,7 @@ public class Speed extends Module {
                 case "watchdog" -> {
                     switch (stage) {
                         case 0 -> {
-                            moveSpeed = Math.clamp(moveSpeed * 1.89, PlayerUtil.getBaseMovementSpeed(), PlayerUtil.getBaseMovementSpeed() * 2.0565);
+                            moveSpeed = Math.min(moveSpeed * 2.0565, PlayerUtil.getBaseMovementSpeed() * 2.0565);
                             lastY = currentY;
                         }
                         case 1 -> moveSpeed = PlayerUtil.getBaseMovementSpeed() * 1.4428;
