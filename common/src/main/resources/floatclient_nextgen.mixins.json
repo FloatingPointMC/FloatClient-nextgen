@@ -27,6 +27,7 @@
     "LivingEntityRendererMixin",
     "LocalPlayerMixin",
     "MinecraftMixin",
+    "SDLEventHandlerMixin",
     "SectionCompilerMixin",
     "ShaderManagerMixin",
     "TimerMixin"
