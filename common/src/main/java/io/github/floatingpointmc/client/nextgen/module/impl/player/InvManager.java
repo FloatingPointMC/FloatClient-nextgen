@@ -143,11 +143,11 @@ public class InvManager extends Module {
                             continue;
                         }
                         int bestSlot = switch (i.getValue()) {
-                            case 0 -> InvFilter.keepSword.getValue() ? InventoryUtil.findBestSword(j) : -1;
-                            case 1 -> InvFilter.keepBow.getValue() ? InventoryUtil.findBestBow(j) : -1;
-                            case 2 -> InvFilter.keepAxe.getValue() ? InventoryUtil.findBestAxe(j) : -1;
-                            case 3 -> InvFilter.keepPickaxe.getValue() ? InventoryUtil.findBestPickaxe(j) : -1;
-                            case 4 -> InventoryUtil.findBestShovel(j);
+                            case 0 -> InvFilter.keepSword.getValue() ? InventoryUtil.findBestSword(j, false) : -1;
+                            case 1 -> InvFilter.keepBow.getValue() ? InventoryUtil.findBestBow(j, false) : -1;
+                            case 2 -> InvFilter.keepAxe.getValue() ? InventoryUtil.findBestAxe(j, false) : -1;
+                            case 3 -> InvFilter.keepPickaxe.getValue() ? InventoryUtil.findBestPickaxe(j, false) : -1;
+                            case 4 -> InventoryUtil.findBestShovel(j, false);
                             case 5 ->
                                     InventoryUtil.isInvalidBlock(mc.player.getInventory().getItem(j)) ? InventoryUtil.findBlockSlot() : j;
                             case 6 ->

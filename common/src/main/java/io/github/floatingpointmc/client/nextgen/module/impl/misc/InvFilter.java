@@ -127,15 +127,15 @@ public class InvFilter extends Module {
         }
         if (!InventoryUtil.isInvalidFood(stack)) return keepFood(stack);
         if (InventoryUtil.isSword(stack)) return keepSword.getValue()
-                && isBest(stack, slot, InventoryUtil.findBestSword(-1), InventoryUtil::getSwordDamage);
+                && isBest(stack, slot, InventoryUtil.findBestSword(-1, false), InventoryUtil::getSwordDamage);
         if (InventoryUtil.isBow(stack)) return keepBow.getValue()
-                && isBest(stack, slot, InventoryUtil.findBestBow(-1), InventoryUtil::getBowPower);
+                && isBest(stack, slot, InventoryUtil.findBestBow(-1, false), InventoryUtil::getBowPower);
         if (InventoryUtil.isAxe(stack)) return keepAxe.getValue()
-                && isBest(stack, slot, InventoryUtil.findBestAxe(-1), InventoryUtil::getEfficiency);
+                && isBest(stack, slot, InventoryUtil.findBestAxe(-1, false), InventoryUtil::getEfficiency);
         if (InventoryUtil.isPickaxe(stack)) return keepPickaxe.getValue()
-                && isBest(stack, slot, InventoryUtil.findBestPickaxe(-1), InventoryUtil::getEfficiency);
+                && isBest(stack, slot, InventoryUtil.findBestPickaxe(-1, false), InventoryUtil::getEfficiency);
         if (InventoryUtil.isShovel(stack)) {
-            return isBest(stack, slot, InventoryUtil.findBestShovel(-1), InventoryUtil::getEfficiency);
+            return isBest(stack, slot, InventoryUtil.findBestShovel(-1, false), InventoryUtil::getEfficiency);
         }
         ArmorType armor = InventoryUtil.getArmorType(stack);
         if (armor != null) return isBestArmor(stack, slot, armor);

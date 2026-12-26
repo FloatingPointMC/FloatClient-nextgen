@@ -60,7 +60,7 @@ public class Step extends Module {
         assert mc.player != null;
         if (mode.isCurrent("watchdog")) {
             if (Speed.enabled || !mc.player.onGround() || mc.player.isInLiquid()) {
-                event.canceled = true;
+                event.canceled = Math.abs(event.stepHeight - 1) <= 1e-4;
                 return;
             }
             double stepHeight = event.stepHeight;

@@ -19,11 +19,16 @@
 package io.github.floatingpointmc.client.nextgen.module.impl.player;
 
 import io.github.floatingpointmc.client.nextgen.event.impl.player.AttackEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.DestroyBlockEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.util.player.InventoryUtil;
+import io.github.floatingpointmc.client.nextgen.util.world.BlockUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class AutoTool extends Module {
     public AutoTool() {
@@ -33,26 +38,24 @@ public class AutoTool extends Module {
     @EventHandler
     public void onAttack(AttackEvent e) {
         assert mc.player != null;
-        double currentDmg = 0;
-        int res = mc.player.getInventory().getSelectedSlot();
-        ItemStack current = mc.player.getMainHandItem();
-        if (InventoryUtil.isSword(current)) currentDmg = InventoryUtil.getSwordDamage(current);
-        for (int i = 0; i < 9; i++) {
-            if (i == res) continue;
-            ItemStack stack = mc.player.getInventory().getItem(i);
-            if (InventoryUtil.isSword(stack)) {
-                double newDmg = InventoryUtil.getSwordDamage(stack);
-                if (newDmg > currentDmg) {
-                    currentDmg = newDmg;
-                    res = i;
-                }
-            }
-        }
-        mc.player.getInventory().setSelectedSlot(res);
+        int res = InventoryUtil.findBestSword(-1, true);
+        if (res != -1) mc.player.getInventory().setSelectedSlot(res);
     }
 
     @EventHandler
-    public void onBreak() {
-        // Future
+    public void onBreak(DestroyBlockEvent e) {
+        assert mc.player != null;
+        BlockState block = BlockUtil.getBlockState(e.pos);
+        int slot = -1;
+        if (block.is(BlockTags.MINEABLE_WITH_PICKAXE)) {
+            slot = InventoryUtil.findBestPickaxe(-1, true);
+        } else if (block.is(BlockTags.MINEABLE_WITH_SHOVEL)) {
+            slot = InventoryUtil.findBestShovel(-1, true);
+        } else if (block.is(BlockTags.MINEABLE_WITH_AXE)) {
+            slot = InventoryUtil.findBestAxe(-1, true);
+        }
+        if (slot != -1) {
+            mc.player.getInventory().setSelectedSlot(slot);
+        }
     }
 }
