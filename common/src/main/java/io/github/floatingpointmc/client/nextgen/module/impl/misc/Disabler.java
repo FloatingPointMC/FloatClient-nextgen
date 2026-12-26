@@ -27,6 +27,7 @@ import io.github.floatingpointmc.client.nextgen.event.impl.player.PostMotionEven
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PreMotionEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
 import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
@@ -42,6 +43,7 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.entity.Relative;
+import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayDeque;
@@ -68,6 +70,11 @@ public class Disabler extends Module {
     public Disabler() {
         super("disabler", Category.MISC);
         addArguments(mode);
+    }
+
+    @Override
+    public @Nullable Argument<?> getSuffix() {
+        return mode;
     }
 
     @EventHandler
