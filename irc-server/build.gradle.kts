@@ -6,17 +6,16 @@ plugins {
 }
 
 group = "io.github.floatingpointmc.client"
-version = "0.0.3-SNAPSHOT"
+version = "0.0.3-preview.1"
 
 repositories {
     mavenCentral()
-    exclusiveContent {
-        forRepository { mavenLocal() }
-        filter {
-            includeModule("io.github.floatingpointmc", "sanctionmanager-core")
-            includeModule("io.github.floatingpointmc", "sanctionmanager-api")
-        }
-    }
+}
+
+val sanctionManagerVersion = if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+    "1.0.0"
+} else {
+    "1.0-SNAPSHOT"
 }
 
 dependencies {
@@ -33,7 +32,7 @@ dependencies {
     implementation("com.zaxxer:HikariCP:7.1.0")
     runtimeOnly("org.mariadb.jdbc:mariadb-java-client:3.5.11")
     implementation("io.lettuce:lettuce-core:7.9.0.RELEASE")
-    implementation("io.github.floatingpointmc:sanctionmanager-core:1.0-SNAPSHOT") {
+    implementation("io.github.floatingpointmc:sanctionmanager-core:$sanctionManagerVersion") {
         exclude(group = "com.mysql")
         exclude(group = "org.postgresql")
         exclude(group = "org.xerial")

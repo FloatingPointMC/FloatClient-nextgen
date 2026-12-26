@@ -41,7 +41,7 @@ import org.jetbrains.annotations.NotNull;
 public final class FloatClientNextgen {
     public static final String NAME = "Float";
     public static final String EDITION = "Nextgen-";
-    public static final String VERSION = "0.0.3-SNAPSHOT";
+    public static final String VERSION = "0.0.3-preview.1";
     public static final String MOD_ID = "floatclient_nextgen";
     public static IFloat client;
     private static final KeyMapping.Category KEY_MAPPING_CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "custom_category"));

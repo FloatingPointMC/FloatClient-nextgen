@@ -25,7 +25,9 @@ subprojects {
         // Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
         // See https://docs.gradle.org/current/userguide/declaring_repositories.html
         // for more information about repositories.
-        mavenLocal()
+        if (providers.environmentVariable("GITHUB_ACTIONS").orNull != "true") {
+            mavenLocal()
+        }
 
         maven {
             name = "viaversion"
@@ -63,12 +65,17 @@ subprojects {
             }
         }
 
-        // See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
         repositories {
-            // Add repositories to publish to here.
-            // Notice: This block does NOT have the same function as the block in the top level.
-            // The repositories here will be used for publishing your artifact, not for
-            // retrieving dependencies.
+            maven {
+                name = "GitHubPackages"
+                val repository = providers.environmentVariable("GITHUB_REPOSITORY")
+                    .getOrElse("FloatingPointMC/FloatClient-nextgen")
+                url = uri("https://maven.pkg.github.com/${repository.lowercase()}")
+                credentials {
+                    username = providers.environmentVariable("USERNAME").orNull
+                    password = providers.environmentVariable("TOKEN").orNull
+                }
+            }
         }
     }
 }

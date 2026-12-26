@@ -2,7 +2,7 @@
 
 ## 部署（单实例）
 
-使用 JDK 25。先将 SanctionManager 同一版本的 `io.github.floatingpointmc:sanctionmanager-core:1.0-SNAPSHOT` 和 `sanctionmanager-api:1.0-SNAPSHOT` 发布到构建用户的 Maven 本地仓库。`irc-server/build.gradle.kts` 限定这两个模块只能从 `mavenLocal()` 解析。本机 FPT 为 `0.1.1`。
+使用 JDK 25。GitHub Actions 构建从 Maven Central 解析 FPT `0.1.1` 和 SanctionManager `1.0.0`。本地开发使用 FPT `0.1.1` 和 SanctionManager `1.0-SNAPSHOT`，请先将同一版本的 `sanctionmanager-core` 和 `sanctionmanager-api` 发布到本地 Maven 仓库。
 
 ```powershell
 .\gradlew.bat :irc-server:shadowJar :fabric:shadowJar :neoforge:shadowJar
@@ -30,7 +30,7 @@ Docker 部署时可将管理网页端口映射至宿主机回环地址（如 `-p
 
 ## 游戏端
 
-安装对应平台的 `fabric/build/libs/nextgen-fabric-0.0.3-SNAPSHOT.jar` 或 `neoforge/build/libs/nextgen-neoforge-0.0.3-SNAPSHOT.jar`。默认连接 `fp-irc.icpc.gay:4399`，设置 `FLOAT_IRC_LOCAL=true` 则连接 `127.0.0.1:4399`。可用 `FLOAT_IRC_USERNAME` 预填用户名。登录和注册会打开独立窗口，每次重新输入密码。
+安装对应平台的 `fabric/build/libs/nextgen-fabric-0.0.3-preview.1.jar` 或 `neoforge/build/libs/nextgen-neoforge-0.0.3-preview.1.jar`。默认连接 `fp-irc.icpc.gay:4399`，设置 `FLOAT_IRC_LOCAL=true` 则连接 `127.0.0.1:4399`。可用 `FLOAT_IRC_USERNAME` 预填用户名。登录和注册会打开独立窗口，每次重新输入密码。
 
 客户端仅通过 TLS 1.3 或 1.2 连接，始终校验主机名。远端连接使用游戏 JVM 的信任库。设置 `FLOAT_IRC_LOCAL=true` 后，客户端从 JAR 加载内置的本地 IRC 公钥证书，无需配置证书路径。该证书仅用于回环连接。
 

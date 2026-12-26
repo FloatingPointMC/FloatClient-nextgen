@@ -1,0 +1,66 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+
+jobs:
+  release:
+    if: github.event.created
+    # The bundled SMTC library requires MSVC and the Windows SDK.
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check release tag
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw gradle.properties | ConvertFrom-StringData).mod_version
+          if ($env:GITHUB_REF_NAME -cne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match mod_version. Expected v$version."
+          }
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build and test
+        run: .\gradlew.bat build
+
+      - name: Create GitHub Release with both JARs
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $properties = Get-Content -Raw gradle.properties | ConvertFrom-StringData
+          $version = $properties.mod_version
+          $base = $properties.archives_name
+          $assets = foreach ($platform in 'Fabric', 'NeoForge') {
+            $module = $platform.ToLowerInvariant()
+            $jar = "$module/build/libs/$base-$module-$version.jar"
+            $asset = Join-Path $env:RUNNER_TEMP "Float-Nextgen-$version-$platform.jar"
+            Copy-Item -LiteralPath $jar -Destination $asset
+            $asset
+          }
+          $tag = $env:GITHUB_REF_NAME
+          $flags = @('--verify-tag', '--generate-notes', '--title', $tag)
+          if ($version.Split('+')[0].Contains('-')) {
+            $flags += '--prerelease'
+          }
+          gh release create $tag @assets @flags
+
+      - name: Publish to GitHub Packages
+        env:
+          USERNAME: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: .\gradlew.bat publish
