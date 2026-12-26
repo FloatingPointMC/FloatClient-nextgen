@@ -18,6 +18,8 @@
 
 package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.MoveEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PostMotionEvent;
@@ -143,14 +145,13 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayerMixin {
         return SprintUtil.isClientSprinting() || minecraft.options.keySprint.isDown();
     }
 
-    @Inject(method = "shouldStopRunSprinting", at = @At("RETURN"), cancellable = true)
-    private void onStopRunSprinting(CallbackInfoReturnable<Boolean> cir) {
-        cir.setReturnValue(cir.getReturnValueZ() || SprintUtil.isStoppingSprinting());
+    @WrapOperation(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;shouldStopRunSprinting()Z"))
+    private boolean onStopRunSprinting(LocalPlayer instance, Operation<Boolean> original) {
+        return original.call(instance) || SprintUtil.isStoppingSprinting();
     }
-
-    @Inject(method = "shouldStopSwimSprinting", at = @At("RETURN"), cancellable = true)
-    private void onStopSwimSprinting(CallbackInfoReturnable<Boolean> cir) {
-        cir.setReturnValue(cir.getReturnValueZ() || SprintUtil.isStoppingSprinting());
+    @WrapOperation(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;shouldStopSwimSprinting()Z"))
+    private boolean onStopSwimSprinting(LocalPlayer instance, Operation<Boolean> original) {
+        return original.call(instance) || SprintUtil.isStoppingSprinting();
     }
 
     @Redirect(method = "modifyInput", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isUsingItem()Z"))

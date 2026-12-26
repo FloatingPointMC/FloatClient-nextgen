@@ -81,6 +81,11 @@ public class EmptyAccessor implements ViaVersionSupport {
     }
 
     @Override
+    public boolean shouldStopSprinting() {
+        return false;
+    }
+
+    @Override
     public @Nullable Vec3 patchStep(@NotNull Entity instance, @NotNull Vec3 movement) {
         return null;
     }

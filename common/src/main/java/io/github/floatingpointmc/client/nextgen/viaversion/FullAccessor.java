@@ -233,6 +233,11 @@ public class FullAccessor implements ViaVersionSupport {
     }
 
     @Override
+    public boolean shouldStopSprinting() {
+        return false;
+    }
+
+    @Override
     public @Nullable Vec3 patchStep(@NotNull Entity instance, @NotNull Vec3 movement) {
         if (instance != mc.player) return null;
         assert mc.level != null;

@@ -74,5 +74,7 @@ public interface ViaVersionSupport {
 
     boolean canStartSprinting();
 
+    boolean shouldStopSprinting();
+
     @Nullable Vec3 patchStep(@NotNull Entity instance, @NotNull Vec3 movement);
 }
