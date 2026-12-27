@@ -18,6 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.module.impl.render.hud;
 
+import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.impl.combat.KillAura;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.ClickUI;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
@@ -33,10 +34,22 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -47,13 +60,20 @@ import java.util.Arrays;
 import java.util.Locale;
 
 public final class TargetInfo {
-    public static final int WIDTH = 178;
-    public static final int HEIGHT = 54;
+    public static final int WIDTH = 204;
+    public static final int HEIGHT = 60;
     private static final int PAD = 9;
-    private static final int AVATAR_PX = 36;
+    private static final int AVATAR_PX = 42;
     private static final int AVATAR_GAP = 9;
     private static final long LINGER_MS = 2500L;
     private static final float MAX_DISTANCE = 16f;
+    private static final EquipmentSlot[] EQUIP_SLOTS = {
+            EquipmentSlot.HEAD,
+            EquipmentSlot.CHEST,
+            EquipmentSlot.LEGS,
+            EquipmentSlot.FEET,
+            EquipmentSlot.MAINHAND
+    };
 
     private static final DecimalFormat HP_FORMAT = new DecimalFormat("0.0", DecimalFormatSymbols.getInstance(Locale.ROOT));
     private static final DecimalFormat DIST_FORMAT = new DecimalFormat("0.0", DecimalFormatSymbols.getInstance(Locale.ROOT));
@@ -73,6 +93,28 @@ public final class TargetInfo {
     private static final int ABSORPTION_COLOR = 0xFFF2CC7E;
     private static final int DAMAGE_TRAIL_COLOR = 0x8CEB7B8E;
     private static final int TRACK_COLOR = 0x36FFFFFF;
+    private static final int SLOT_BG_FILLED = 0x2E10121C;
+    private static final int SLOT_OUTLINE_FILLED = 0x34FFFFFF;
+    private static final int SLOT_BG_EMPTY = 0x1A10121C;
+    private static final int SLOT_OUTLINE_EMPTY = 0x16FFFFFF;
+
+    private enum CombatAdvice {
+        FIGHT("module.hud.targetinfo.fight", 0x2E5AD8A6, 0x886CE6B4, 0xFF9AF5CE),
+        EVEN("module.hud.targetinfo.even", 0x2E9F85F7, 0x70B79EFF, 0xFFD9CFFF),
+        RETREAT("module.hud.targetinfo.retreat", 0x36EA6E7E, 0x96FF8594, 0xFFFFA3AE);
+
+        final String langKey;
+        final int fill;
+        final int outline;
+        final int accent;
+
+        CombatAdvice(String langKey, int fill, int outline, int accent) {
+            this.langKey = langKey;
+            this.fill = fill;
+            this.outline = outline;
+            this.accent = accent;
+        }
+    }
 
     private final boolean[] blockWindow = new boolean[20];
     private int blockCursor;
@@ -89,7 +131,14 @@ public final class TargetInfo {
     private float lastHealth;
     private float lastMaxHealth = 20f;
     private float lastAbsorption;
-    private int lastArmor;
+    private final ItemStack[] lastEquipment = {
+            ItemStack.EMPTY,
+            ItemStack.EMPTY,
+            ItemStack.EMPTY,
+            ItemStack.EMPTY,
+            ItemStack.EMPTY
+    };
+    private CombatAdvice advice = CombatAdvice.EVEN;
     private float lastDistance;
     private int lastBlockRate;
     private @Nullable Identifier lastPlayerSkin;
@@ -122,6 +171,8 @@ public final class TargetInfo {
         blockCursor = 0;
         blockTicks = 0;
         lastBlockRate = 0;
+        Arrays.fill(lastEquipment, ItemStack.EMPTY);
+        advice = CombatAdvice.EVEN;
         presence = new Spring(0);
         healthSpring = new Spring(1);
         hurtSpring = new Spring(0);
@@ -171,7 +222,7 @@ public final class TargetInfo {
 
         if (activeTarget != null) {
             boolean switched = activeTarget.getId() != lastTargetId;
-            captureSnapshot(activeTarget, mc);
+            captureSnapshot(activeTarget, mc, switched);
             float targetRatio = Math.clamp(lastHealth / Math.max(1f, lastMaxHealth), 0f, 1f);
             if (switched) {
                 damageTrail = targetRatio;
@@ -206,7 +257,7 @@ public final class TargetInfo {
         }
 
         long nowNs = System.nanoTime();
-        float dt = Math.min(0.05f, Math.max(0f, (nowNs - lastFrameNs) * 1e-9f));
+        float dt = Math.clamp((nowNs - lastFrameNs) * 1e-9f, 0f, 0.05f);
         lastFrameNs = nowNs;
 
         int tint = MathUtil.reAlpha(Colors.HUD, Math.round((Colors.HUD >>> 24) * progress));
@@ -251,33 +302,46 @@ public final class TargetInfo {
         int secondary = MathUtil.reAlpha(Colors.SECONDARY, Math.round(alpha * 0.82f));
         int dividerColor = MathUtil.reAlpha(Colors.DIVIDER, Math.round((Colors.DIVIDER >>> 24) * progress));
 
-        // Row 1 — Name + HP Readout
+        // Row 1 — Name + Combat Advice Pill
         float row1Y = cardTop + 8.5f;
-        String hpVal = HP_FORMAT.format(lastHealth);
-        String absVal = lastAbsorption > 0.05f ? " +" + HP_FORMAT.format(lastAbsorption) : "";
-        String hpUnit = " HP";
-        float hpValW = FontRegistry.GEIST_BOLD.width(hpVal, 4.6f);
-        float absW = absVal.isEmpty() ? 0f : FontRegistry.GEIST_BOLD.width(absVal, 4.2f);
-        float unitW = FontRegistry.GEIST.width(hpUnit, 3.4f);
-        float hpStartX = contentRight - (hpValW + absW + unitW);
+        String badgeText = LanguageManager.get(advice.langKey);
+        float badgeTextW = FontRegistry.GEIST_BOLD.width(badgeText, 3.5f);
+        float pillW = 5f + 3f + 3.5f + badgeTextW + 5f;
+        float pillH = 11f;
+        float pillLeft = contentRight - pillW;
+        float pillTop = cardTop + 7.5f;
 
-        String displayName = MediaHud.fitText(FontRegistry.GEIST_BOLD, lastName, 5.2f, Math.max(20f, hpStartX - contentX - 6f));
+        RenderUtil.drawRoundedRect(g, pillLeft, pillTop, contentRight, pillTop + pillH, 5.5f,
+                MathUtil.reAlpha(advice.fill, Math.round((advice.fill >>> 24) * progress)));
+        RenderUtil.drawRoundedOutline(g, pillLeft, pillTop, contentRight, pillTop + pillH, 5.5f, 0.75f,
+                MathUtil.reAlpha(advice.outline, Math.round((advice.outline >>> 24) * progress)));
+        RenderUtil.drawRoundedRect(g, pillLeft + 5f, pillTop + 4f, pillLeft + 8f, pillTop + 7f, 1.5f,
+                MathUtil.reAlpha(advice.accent, alpha));
+        float badgeTextH = FontRegistry.GEIST_BOLD.height(badgeText, 3.5f);
+        FontRegistry.GEIST_BOLD.drawString(g, badgeText, 3.5f, pillLeft + 11.5f,
+                pillTop + (pillH - badgeTextH) * 0.5f, MathUtil.reAlpha(advice.accent, alpha), true);
+
+        String displayName = MediaHud.fitText(FontRegistry.GEIST_BOLD, lastName, 5.2f, Math.max(20f, pillLeft - contentX - 6f));
         FontRegistry.GEIST_BOLD.drawString(g, displayName, 5.2f, contentX, row1Y, primary, true);
 
-        float hpBaselineOffset = (FontRegistry.GEIST_BOLD.height(displayName, 5.2f) - FontRegistry.GEIST_BOLD.height(hpVal, 4.6f)) * 0.5f;
-        float hpY = row1Y + hpBaselineOffset;
-        FontRegistry.GEIST_BOLD.drawString(g, hpVal, 4.6f, hpStartX, hpY, primary, true);
-        float cursorX = hpStartX + hpValW;
-        if (!absVal.isEmpty()) {
-            float absY = hpY + (FontRegistry.GEIST_BOLD.height(hpVal, 4.6f) - FontRegistry.GEIST_BOLD.height(absVal, 4.2f)) * 0.65f;
-            FontRegistry.GEIST_BOLD.drawString(g, absVal, 4.2f, cursorX, absY, MathUtil.reAlpha(ABSORPTION_COLOR, alpha), true);
-            cursorX += absW;
-        }
-        float unitY = hpY + (FontRegistry.GEIST_BOLD.height(hpVal, 4.6f) - FontRegistry.GEIST.height(hpUnit, 3.4f)) * 0.72f;
-        FontRegistry.GEIST.drawString(g, hpUnit, 3.4f, cursorX, unitY, secondary, true);
+        // Row 2 — Dual-Layer Health Bar + Inline HP Readout
+        String hpVal = HP_FORMAT.format(lastHealth);
+        String absVal = lastAbsorption > 0.05f ? " +" + HP_FORMAT.format(lastAbsorption) : "";
+        float hpValW = FontRegistry.GEIST_BOLD.width(hpVal, 4.3f);
+        float absW = absVal.isEmpty() ? 0f : FontRegistry.GEIST_BOLD.width(absVal, 3.9f);
+        float hpStartX = contentRight - (hpValW + absW);
+        float hpY = cardTop + 21.5f;
 
-        // Row 2 — Smooth Dual-Layer Health Bar
-        float barTop = cardTop + 21.5f;
+        FontRegistry.GEIST_BOLD.drawString(g, hpVal, 4.3f, hpStartX, hpY, primary, true);
+        if (!absVal.isEmpty()) {
+            float absY = hpY + (FontRegistry.GEIST_BOLD.height(hpVal, 4.3f) - FontRegistry.GEIST_BOLD.height(absVal, 3.9f)) * 0.65f;
+            FontRegistry.GEIST_BOLD.drawString(g, absVal, 3.9f, hpStartX + hpValW, absY,
+                    MathUtil.reAlpha(ABSORPTION_COLOR, alpha), true);
+        }
+
+        float barRight = Math.max(contentX + 24f, hpStartX - 6f);
+        float barW = barRight - contentX;
+        float barTop = cardTop + 23.0f;
         float barH = 4.5f;
         float barBottom = barTop + barH;
         float barRadius = 2.25f;
@@ -290,68 +354,245 @@ public final class TargetInfo {
             damageTrail += (liveRatio - damageTrail) * (1f - (float) Math.exp(-5.5f * dt));
         }
 
-        RenderUtil.drawRoundedRect(g, contentX, barTop, contentRight, barBottom, barRadius,
+        RenderUtil.drawRoundedRect(g, contentX, barTop, barRight, barBottom, barRadius,
                 MathUtil.reAlpha(TRACK_COLOR, Math.round((TRACK_COLOR >>> 24) * progress)));
 
         if (damageTrail > liveRatio + 0.005f) {
-            float trailRight = contentX + Math.max(barH, contentW * damageTrail);
-            RenderUtil.drawRoundedRect(g, contentX, barTop, Math.min(contentRight, trailRight), barBottom, barRadius,
+            float trailRight = contentX + Math.max(barH, barW * damageTrail);
+            RenderUtil.drawRoundedRect(g, contentX, barTop, Math.min(barRight, trailRight), barBottom, barRadius,
                     MathUtil.reAlpha(DAMAGE_TRAIL_COLOR, Math.round((DAMAGE_TRAIL_COLOR >>> 24) * progress)));
         }
 
         if (liveRatio > 0.005f) {
-            float fillRight = contentX + Math.max(barH, contentW * liveRatio);
+            float fillRight = contentX + Math.max(barH, barW * liveRatio);
             int hpRgb = healthColor(liveRatio);
-            RenderUtil.drawRoundedRect(g, contentX, barTop, Math.min(contentRight, fillRight), barBottom, barRadius,
+            RenderUtil.drawRoundedRect(g, contentX, barTop, Math.min(barRight, fillRight), barBottom, barRadius,
                     MathUtil.reAlpha(hpRgb, Math.round(0xEE * progress)));
         }
 
         if (lastAbsorption > 0.05f) {
             float absRatio = Math.clamp(lastAbsorption / Math.max(1f, lastMaxHealth), 0f, 1f);
-            float absRight = contentX + Math.max(3f, contentW * absRatio);
-            RenderUtil.drawRoundedRect(g, contentX, barTop, Math.min(contentRight, absRight), barTop + 1.5f, 0.75f,
+            float absRight = contentX + Math.max(3f, barW * absRatio);
+            RenderUtil.drawRoundedRect(g, contentX, barTop, Math.min(barRight, absRight), barTop + 1.5f, 0.75f,
                     MathUtil.reAlpha(ABSORPTION_COLOR, Math.round(0xE8 * progress)));
         }
 
-        // Row 3 — Compact Telemetry Strip (ARMOR | BLOCK | DIST)
-        float labelY = cardTop + 31.5f;
-        float valueY = cardTop + 38.0f;
-        int divTop = Math.round(cardTop + 32.5f);
-        int divBottom = Math.round(cardTop + 44.5f);
-        float colW = contentW / 3f;
+        // Row 3 — Worn Equipment Strip + Block/Dist Readout
+        float slotSize = 15f;
+        float slotTop = cardTop + 35.5f;
+        float slotRadius = 3.5f;
+        for (int i = 0; i < EQUIP_SLOTS.length; i++) {
+            float slotX = i < 4 ? (contentX + i * 17f) : (contentX + 73f);
+            if (i == 4) {
+                int divX = Math.round(contentX + 69.5f);
+                g.fill(divX, Math.round(slotTop + 2.5f), divX + 1, Math.round(slotTop + 12.5f), dividerColor);
+            }
+            ItemStack stack = lastEquipment[i];
+            boolean filled = !stack.isEmpty();
+            int bgCol = filled ? SLOT_BG_FILLED : SLOT_BG_EMPTY;
+            int outCol = filled ? SLOT_OUTLINE_FILLED : SLOT_OUTLINE_EMPTY;
+            RenderUtil.drawRoundedRect(g, slotX, slotTop, slotX + slotSize, slotTop + slotSize, slotRadius,
+                    MathUtil.reAlpha(bgCol, Math.round((bgCol >>> 24) * progress)));
+            RenderUtil.drawRoundedOutline(g, slotX, slotTop, slotX + slotSize, slotTop + slotSize, slotRadius, 0.75f,
+                    MathUtil.reAlpha(outCol, Math.round((outCol >>> 24) * progress)));
 
-        FontRegistry.GEIST.drawString(g, "ARMOR", 3.1f, contentX, labelY, secondary, true);
-        FontRegistry.GEIST_BOLD.drawString(g, Integer.toString(lastArmor), 4.2f, contentX, valueY, primary, true);
+            if (filled && progress > 0.35f) {
+                float itemScale = 0.75f * (0.65f + 0.35f * progress);
+                float drawX = slotX + (slotSize - 16f * itemScale) * 0.5f;
+                float drawY = slotTop + (slotSize - 16f * itemScale) * 0.5f;
+                var pose = g.pose();
+                pose.pushMatrix();
+                try {
+                    pose.translate(drawX, drawY).scale(itemScale);
+                    g.fakeItem(stack, 0, 0);
+                } finally {
+                    pose.popMatrix();
+                }
+            }
 
-        int div1X = Math.round(contentX + colW - 3f);
-        g.fill(div1X, divTop, div1X + 1, divBottom, dividerColor);
+            if (filled && stack.isDamaged() && stack.getMaxDamage() > 0) {
+                float durRatio = Math.clamp(1f - (float) stack.getDamageValue() / stack.getMaxDamage(), 0f, 1f);
+                float durLeft = slotX + 2f;
+                float durRight = durLeft + (slotSize - 4f) * durRatio;
+                RenderUtil.drawRoundedRect(g, durLeft, slotTop + slotSize - 2f, durRight, slotTop + slotSize - 1f, 0.5f,
+                        MathUtil.reAlpha(healthColor(durRatio), Math.round(0xEE * progress)));
+            }
+        }
 
-        float col2X = contentX + colW + 3f;
         float blockActive = Math.clamp(blockGlow.approach(lastBlockRate > 0 ? 1f : 0f), 0f, 1f);
         int blockColor = MathUtil.reAlpha(MathUtil.interpolate(PRIMARY_COLOR, ACTIVE_COLOR, blockActive).getRGB(), alpha);
-        FontRegistry.GEIST.drawString(g, "BLOCK", 3.1f, col2X, labelY, secondary, true);
-        FontRegistry.GEIST_BOLD.drawString(g, lastBlockRate + "%", 4.2f, col2X, valueY, blockColor, true);
+        String blkLabel = "BLK ";
+        String blkVal = lastBlockRate + "%";
+        float blkValW = FontRegistry.GEIST_BOLD.width(blkVal, 3.8f);
+        float blkLblW = FontRegistry.GEIST.width(blkLabel, 3.3f);
+        float blkStartX = contentRight - (blkLblW + blkValW);
+        FontRegistry.GEIST.drawString(g, blkLabel, 3.3f, blkStartX, cardTop + 35.5f, secondary, true);
+        FontRegistry.GEIST_BOLD.drawString(g, blkVal, 3.8f, blkStartX + blkLblW, cardTop + 35.0f, blockColor, true);
 
-        int div2X = Math.round(contentX + colW * 2f - 1f);
-        g.fill(div2X, divTop, div2X + 1, divBottom, dividerColor);
-
-        float col3X = contentX + colW * 2f + 5f;
-        FontRegistry.GEIST.drawString(g, "DIST", 3.1f, col3X, labelY, secondary, true);
-        FontRegistry.GEIST_BOLD.drawString(g, DIST_FORMAT.format(lastDistance) + "m", 4.2f, col3X, valueY, primary, true);
+        String distVal = DIST_FORMAT.format(lastDistance) + "m";
+        float distW = FontRegistry.GEIST.width(distVal, 3.8f);
+        FontRegistry.GEIST.drawString(g, distVal, 3.8f, contentRight - distW, cardTop + 43.0f, secondary, true);
     }
 
-    private void captureSnapshot(LivingEntity target, Minecraft mc) {
+    private void captureSnapshot(LivingEntity target, Minecraft mc, boolean switched) {
         renderTarget = target;
         lastTargetId = target.getId();
         String raw = ChatFormatting.stripFormatting(target.getName().getString());
-        lastName = (raw == null || raw.isBlank()) ? "Target" : raw.trim();
+        lastName = raw.isBlank() ? "Target" : raw.trim();
         lastMonogram = extractMonogram(lastName);
         lastHealth = Math.max(0f, target.getHealth());
         lastMaxHealth = Math.max(1f, target.getMaxHealth());
         lastAbsorption = Math.max(0f, target.getAbsorptionAmount());
-        lastArmor = Math.max(0, target.getArmorValue());
         lastDistance = mc.player != null ? mc.player.distanceTo(target) : 0f;
         lastPlayerSkin = target instanceof AbstractClientPlayer player ? player.getSkin().body().texturePath() : null;
+        for (int i = 0; i < EQUIP_SLOTS.length; i++) {
+            ItemStack current = target.getItemBySlot(EQUIP_SLOTS[i]);
+            if (!ItemStack.matches(lastEquipment[i], current)) {
+                lastEquipment[i] = current.isEmpty() ? ItemStack.EMPTY : current.copy();
+            }
+        }
+        advice = evaluateAdvice(mc, target, switched ? null : advice);
+    }
+
+    private static CombatAdvice evaluateAdvice(Minecraft mc, LivingEntity target, @Nullable CombatAdvice previous) {
+        LocalPlayer self = mc.player;
+        ClientLevel level = mc.level;
+        if (self == null || level == null || target == self) {
+            return CombatAdvice.EVEN;
+        }
+        float selfHp = Math.max(0f, self.getHealth());
+        float selfAbs = Math.max(0f, self.getAbsorptionAmount());
+        float targetHp = Math.max(0f, target.getHealth());
+
+        if ((selfHp <= 5.0f && targetHp > 4.0f) || (selfHp <= 7.0f && (selfHp + selfAbs) < targetHp * 0.55f)) {
+            return CombatAdvice.RETREAT;
+        }
+        if (targetHp <= 5.0f && selfHp > 5.0f) {
+            return CombatAdvice.FIGHT;
+        }
+
+        float selfEffHp = effectiveHp(self, level) + hotbarHealBonus(self);
+        float targetEffHp = effectiveHp(target, level);
+        float selfOffense = offensePower(self, level, true);
+        float targetOffense = offensePower(target, level, false);
+
+        float selfTtk = selfEffHp / Math.max(1f, targetOffense);
+        float targetTtk = targetEffHp / Math.max(1f, selfOffense);
+        float advantage = selfTtk / Math.max(0.1f, targetTtk);
+
+        float retreatThresh = previous == CombatAdvice.RETREAT ? 0.86f : 0.78f;
+        float fightThresh = previous == CombatAdvice.FIGHT ? 1.14f : 1.22f;
+        if (advantage < retreatThresh) {
+            return CombatAdvice.RETREAT;
+        }
+        if (advantage >= fightThresh && selfHp > 6.0f) {
+            return CombatAdvice.FIGHT;
+        }
+        return CombatAdvice.EVEN;
+    }
+
+    private static float effectiveHp(LivingEntity entity, ClientLevel level) {
+        float pool = Math.max(0f, entity.getHealth()) + Math.max(0f, entity.getAbsorptionAmount());
+        float armor = Math.max(0f, entity.getArmorValue());
+        float toughness = entity.getAttributes().hasAttribute(Attributes.ARMOR_TOUGHNESS)
+                ? (float) entity.getAttributeValue(Attributes.ARMOR_TOUGHNESS)
+                : 0f;
+        float effArmor = Math.max(armor * 0.2f, armor - 8f / (2f + toughness * 0.25f));
+        float armorReduction = Math.min(20f, effArmor) * 0.04f;
+
+        int protLevels = 0;
+        try {
+            var protection = level.registryAccess().getOrThrow(Enchantments.PROTECTION);
+            for (int i = 0; i < 4; i++) {
+                ItemStack piece = entity.getItemBySlot(EQUIP_SLOTS[i]);
+                if (!piece.isEmpty()) {
+                    protLevels += EnchantmentHelper.getItemEnchantmentLevel(protection, piece);
+                }
+            }
+        } catch (RuntimeException _) {
+            // Ignore missing registry entry.
+        }
+        float protReduction = Math.min(20, protLevels) * 0.04f;
+
+        float resReduction = 0f;
+        MobEffectInstance resistance = entity.getEffect(MobEffects.RESISTANCE);
+        if (resistance != null) {
+            resReduction = Math.min(0.8f, (resistance.getAmplifier() + 1) * 0.2f);
+        }
+
+        float dmgMult = Math.max(0.12f, (1f - armorReduction) * (1f - protReduction) * (1f - resReduction));
+        float eff = pool / dmgMult;
+        if (entity.hasEffect(MobEffects.REGENERATION)) {
+            eff *= 1.12f;
+        }
+        if (entity.hasEffect(MobEffects.POISON) || entity.hasEffect(MobEffects.WITHER)) {
+            eff *= 0.88f;
+        }
+        return eff;
+    }
+
+    private static float hotbarHealBonus(LocalPlayer player) {
+        if (player.getHealth() <= 5f) {
+            return 0f;
+        }
+        float bonus = 0f;
+        var inv = player.getInventory();
+        for (int i = 0; i < 9; i++) {
+            bonus = Math.max(bonus, reserveValue(inv.getItem(i)));
+        }
+        bonus = Math.max(bonus, reserveValue(inv.getItem(40)));
+        return bonus;
+    }
+
+    private static float reserveValue(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return 0f;
+        }
+        if (stack.is(Items.TOTEM_OF_UNDYING) || stack.is(Items.ENCHANTED_GOLDEN_APPLE)) {
+            return 10f;
+        }
+        if (stack.is(Items.GOLDEN_APPLE)) {
+            return 6f;
+        }
+        return 0f;
+    }
+
+    private static float offensePower(LivingEntity entity, ClientLevel level, boolean checkHotbar) {
+        float attrDmg = entity.getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE)
+                ? (float) entity.getAttributeValue(Attributes.ATTACK_DAMAGE)
+                : 1.0f;
+        float damage = Math.max(attrDmg, weaponDamage(entity.getItemBySlot(EquipmentSlot.MAINHAND), level));
+        if (checkHotbar && entity instanceof LocalPlayer player) {
+            int bestSword = InventoryUtil.findBestSword(-1, true);
+            if (bestSword >= 0) {
+                damage = Math.max(damage, weaponDamage(player.getInventory().getItem(bestSword), level));
+            }
+        }
+        MobEffectInstance strength = entity.getEffect(MobEffects.STRENGTH);
+        if (strength != null) {
+            damage += 3f * (strength.getAmplifier() + 1);
+        }
+        MobEffectInstance weakness = entity.getEffect(MobEffects.WEAKNESS);
+        if (weakness != null) {
+            damage -= 4f * (weakness.getAmplifier() + 1);
+        }
+        return Math.max(1.0f, damage);
+    }
+
+    private static float weaponDamage(ItemStack stack, ClientLevel level) {
+        if (stack.isEmpty()) {
+            return 1.0f;
+        }
+        ItemAttributeModifiers modifiers = stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
+        float base = (float) modifiers.compute(Attributes.ATTACK_DAMAGE, 1.0, EquipmentSlot.MAINHAND);
+        float sharp = 0f;
+        try {
+            sharp = EnchantmentHelper.getItemEnchantmentLevel(
+                    level.registryAccess().getOrThrow(Enchantments.SHARPNESS), stack) * 1.25f;
+        } catch (RuntimeException _) {
+            // Ignore missing registry entry.
+        }
+        return Math.max(1.0f, base + sharp);
     }
 
     private @Nullable LivingEntity resolveTarget(Minecraft mc) {
