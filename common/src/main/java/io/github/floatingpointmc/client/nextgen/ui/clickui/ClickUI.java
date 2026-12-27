@@ -18,13 +18,18 @@
 
 package io.github.floatingpointmc.client.nextgen.ui.clickui;
 
+import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.Category;
+import io.github.floatingpointmc.client.nextgen.module.impl.render.HUD;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.component.CategoryComponent;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.component.TopLayer;
 import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
+import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
+import io.github.floatingpointmc.client.nextgen.ui.hud.HudEditorScreen;
 import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.BlurUtil;
+import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationRenderState;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -46,8 +51,11 @@ public final class ClickUI extends Screen {
     private static Spring entrance = new Spring(0);
 
     private static final int GAP = 12;
+    private static final float EDITOR_PILL_H = 26f;
     private float scale, offsetX;
     private int layoutWidth, layoutHeight;
+    private final Spring editorHover = new Spring(0);
+    private float editorPillX, editorPillY, editorPillW;
 
     static {
         categories = new ArrayList<>();
@@ -120,10 +128,52 @@ public final class ClickUI extends Screen {
             if (topLayer.finished()) topLayer = null;
         }
         graphics.pose().popMatrix();
+
+        // Bottom-center HUD Layout Editor entry pill
+        if (HUD.getInstance() != null) {
+            String label = LanguageManager.get("hud.editor.entry");
+            float lw = FontRegistry.GEIST_BOLD.width(label, 4.4f);
+            float lh = FontRegistry.GEIST_BOLD.height(label, 4.4f);
+            editorPillW = 24f + lw + 12f;
+            editorPillX = (width - editorPillW) * 0.5f;
+            editorPillY = height - EDITOR_PILL_H - 14f + lift;
+            boolean pillHovered = topLayer == null && MathUtil.isHovered(
+                    editorPillX, editorPillY, editorPillX + editorPillW, editorPillY + EDITOR_PILL_H,
+                    graphics.mouseX(), graphics.mouseY());
+            float emphasis = Math.clamp(editorHover.approach(pillHovered ? 1f : 0f), 0f, 1f);
+            BlurUtil.liquidGlassPanel(graphics, RenderUtil.glassMask(graphics,
+                    editorPillX, editorPillY, editorPillX + editorPillW, editorPillY + EDITOR_PILL_H, 13f, alpha));
+            int pillBg = MathUtil.interpolate(new java.awt.Color(Colors.PANEL, true),
+                    new java.awt.Color(Colors.CONTROL_HOVER, true), emphasis).getRGB();
+            RenderUtil.glass(graphics, editorPillX, editorPillY, editorPillX + editorPillW, editorPillY + EDITOR_PILL_H,
+                    13f, MathUtil.reAlpha(pillBg, Math.round((pillBg >>> 24) * progress)));
+            if (emphasis > 0.04f) {
+                RenderUtil.drawRoundedOutline(graphics, editorPillX, editorPillY,
+                        editorPillX + editorPillW, editorPillY + EDITOR_PILL_H, 13f, 0.9f,
+                        MathUtil.reAlpha(Colors.CLICK_ACTIVE, Math.round(alpha * 0.7f * emphasis)));
+            }
+            // Minimal 2x2 layout glyph
+            float ix = editorPillX + 10f;
+            float iy = editorPillY + 8.5f;
+            int iconCol = MathUtil.reAlpha(Colors.CLICK_ACTIVE, alpha);
+            RenderUtil.drawRoundedRect(graphics, ix, iy, ix + 3.8f, iy + 3.8f, 1f, iconCol);
+            RenderUtil.drawRoundedRect(graphics, ix + 5.2f, iy, ix + 9f, iy + 3.8f, 1f, iconCol);
+            RenderUtil.drawRoundedRect(graphics, ix, iy + 5.2f, ix + 3.8f, iy + 9f, 1f, iconCol);
+            RenderUtil.drawRoundedRect(graphics, ix + 5.2f, iy + 5.2f, ix + 9f, iy + 9f, 1f,
+                    MathUtil.reAlpha(Colors.PRIMARY, Math.round(alpha * 0.8f)));
+            FontRegistry.GEIST_BOLD.drawString(graphics, label, 4.4f, editorPillX + 24f,
+                    editorPillY + (EDITOR_PILL_H - lh) * 0.5f, MathUtil.reAlpha(Colors.PRIMARY, alpha), false);
+        }
     }
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent event, boolean doubleClick) {
+        if (event.isLeftMouse() && topLayer == null && HUD.getInstance() != null
+                && MathUtil.isHovered(editorPillX, editorPillY, editorPillX + editorPillW, editorPillY + EDITOR_PILL_H,
+                event.x(), event.y())) {
+            minecraft.setScreenAndShow(new HudEditorScreen(this, HUD.getInstance()));
+            return true;
+        }
         double mouseX = localX(event.x()), mouseY = event.y() / scale;
         int mouseButton = event.button();
         if (topLayer != null && topLayer.onMouseClicked(mouseX, mouseY, mouseButton)) {

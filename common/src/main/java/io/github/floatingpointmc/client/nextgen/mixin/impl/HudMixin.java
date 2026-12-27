@@ -53,8 +53,9 @@ public class HudMixin {
         Sidebar sidebar = floatclient$pendingSidebar;
         floatclient$pendingSidebar = null;
         var event = new Render2DEvent(graphics);
+        event.sidebar = sidebar;
         if (sidebar != null) event.sidebarHeight = sidebar.height();
         StandaloneEventAPI.getApi().call(event);
-        if (sidebar != null) sidebar.draw(graphics, event.topRightBottom);
+        if (sidebar != null && !event.sidebarHandled) sidebar.draw(graphics, event.topRightBottom);
     }
 }

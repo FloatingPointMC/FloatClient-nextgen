@@ -23,6 +23,10 @@ import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.media.MediaPlaybackState;
 import io.github.floatingpointmc.client.nextgen.media.MediaService;
 import io.github.floatingpointmc.client.nextgen.media.MediaSnapshot;
+import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
+import io.github.floatingpointmc.client.nextgen.module.impl.render.hud.layout.*;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.component.GlassStyle;
 import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
@@ -39,9 +43,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Locale;
 
-public final class MediaHud {
+public final class MediaHud implements DraggableComponent {
     private static final int CARD_HEIGHT = 54;
     private static final int CARD_WIDTH_WITH_COVER = 198;
     private static final int CARD_WIDTH_NO_COVER = 172;
@@ -61,6 +66,14 @@ public final class MediaHud {
         }
     }
 
+    private final CheckBox mediaCover;
+    private final Slider mediaCoverRadius;
+    private final List<Argument<?>> args;
+    private @Nullable HudLayout parent;
+    private final LayoutParams params = new LayoutParams();
+    private boolean enabled;
+    private Rect bounds = Rect.EMPTY;
+
     private final Spring presence = new Spring(0);
     private final Spring progressSpring = new Spring(0);
     private final Spring widthSpring = new Spring(CARD_WIDTH_WITH_COVER);
@@ -69,9 +82,9 @@ public final class MediaHud {
     private final Spring nextHover = new Spring(0);
     private final MarqueeState titleMarquee = new MarqueeState();
     private final MarqueeState artistMarquee = new MarqueeState();
-    private Spring topSpring;
-    private String lastPosition;
-    private boolean wasVisible;
+    private @Nullable Spring xSpring;
+    private @Nullable Spring ySpring;
+    private float measuredW = CARD_WIDTH_WITH_COVER;
     private boolean buttonsVisible;
     private float alphaProgress;
     private float cardLeft;
@@ -87,17 +100,140 @@ public final class MediaHud {
     private static long uploadedFingerprint = -1L;
     private static int uploadedRadius = -1;
 
+    public MediaHud(CheckBox mediaCover, Slider mediaCoverRadius) {
+        this.mediaCover = mediaCover;
+        this.mediaCoverRadius = mediaCoverRadius;
+        this.args = List.of(mediaCover, mediaCoverRadius);
+    }
+
+    @Override
+    public String id() {
+        return "media";
+    }
+
+    @Override
+    public String displayName() {
+        return LanguageManager.get("media.title");
+    }
+
+    @Override
+    public List<Argument<?>> arguments() {
+        return args;
+    }
+
+    @Override
+    public @Nullable HudLayout parent() {
+        return parent;
+    }
+
+    @Override
+    public void setParent(@Nullable HudLayout parent) {
+        this.parent = parent;
+    }
+
+    @Override
+    public LayoutParams layoutParams() {
+        return params;
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    @Override
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+        if (!enabled) reset();
+    }
+
+    @Override
+    public boolean isVisibleNow(HudContext ctx) {
+        if (!enabled) return false;
+        if (ctx.editMode()) return true;
+        return !(ctx.chatFocused() && isNearBottomLeft(ctx.screenHeight()));
+    }
+
+    private boolean isNearBottomLeft(int guiHeight) {
+        return !bounds.isEmpty() && bounds.x() < 240f && bounds.bottom() > guiHeight - 96f;
+    }
+
+    @Override
+    public Rect bounds() {
+        return bounds;
+    }
+
+    @Override
     public void reset() {
         presence.approach(0f);
         alphaProgress = 0f;
-        wasVisible = false;
         buttonsVisible = false;
-        topSpring = null;
-        lastPosition = null;
+        xSpring = null;
+        ySpring = null;
         titleMarquee.reset();
         artistMarquee.reset();
         frameSnapshot = MediaSnapshot.EMPTY;
+        bounds = Rect.EMPTY;
         closeSharedCover();
+    }
+
+    @Override
+    public void measure(HudContext ctx, float maxWidth, float maxHeight) {
+        frameSnapshot = MediaService.snapshot();
+        boolean visible = isVisibleNow(ctx);
+        alphaProgress = Math.clamp(presence.approach(visible ? 1f : 0f), 0f, 1f);
+        float targetW = mediaCover.getValue() ? CARD_WIDTH_WITH_COVER : CARD_WIDTH_NO_COVER;
+        measuredW = widthSpring.approach(targetW);
+    }
+
+    @Override
+    public float measuredWidth() {
+        return measuredW;
+    }
+
+    @Override
+    public float measuredHeight() {
+        return CARD_HEIGHT;
+    }
+
+    @Override
+    public void layout(HudContext ctx, float x, float y, float width, float height) {
+        bounds = new Rect(x, y, measuredW, CARD_HEIGHT);
+        if (ctx.editMode() || xSpring == null || ySpring == null) {
+            xSpring = new Spring(x);
+            ySpring = new Spring(y);
+            cardLeft = x;
+            cardTop = y;
+        } else {
+            cardLeft = xSpring.approach(x);
+            cardTop = ySpring.approach(y);
+        }
+        float slide = (1f - alphaProgress) * 4f;
+        cardTop -= slide;
+        cardRight = cardLeft + measuredW;
+        cardBottom = cardTop + CARD_HEIGHT;
+    }
+
+    @Override
+    public void collectMasks(HudContext ctx, List<OperationRenderState> masks) {
+        int alpha = Math.round(255 * alphaProgress);
+        if (!enabled || alpha <= 1 || bounds.isEmpty()) {
+            buttonsVisible = false;
+            return;
+        }
+        var mask = RenderUtil.glassMask(ctx.graphics(), cardLeft, cardTop, cardRight, cardBottom, GlassStyle.CARD, alpha);
+        if (mask != null) masks.add(mask);
+    }
+
+    @Override
+    public void render(HudContext ctx) {
+        if (!enabled) return;
+        draw(ctx.graphics(), mediaCover.getValue(), mediaCoverRadius.getValue().intValue());
+    }
+
+    @Override
+    public boolean mouseClicked(HudContext ctx, double mouseX, double mouseY, int button) {
+        return button == 0 && enabled && mouseClicked(mouseX, mouseY);
     }
 
     private static @Nullable Identifier syncSharedCover(@Nullable MediaSnapshot snap, int coverRadius) {
@@ -153,51 +289,6 @@ public final class MediaHud {
         uploadedFingerprint = -1L;
     }
 
-    public @Nullable OperationRenderState mask(GuiGraphicsExtractor g, String position, boolean showCover,
-                                               boolean sessionInfoVisible, boolean chatFocused) {
-        frameSnapshot = MediaService.snapshot();
-        boolean visible = !(chatFocused && "bottomleft".equals(position));
-        alphaProgress = Math.clamp(presence.approach(visible ? 1f : 0f), 0f, 1f);
-        int alpha = Math.round(255 * alphaProgress);
-        if (alpha <= 1) {
-            wasVisible = false;
-            buttonsVisible = false;
-            return null;
-        }
-
-        float targetW = showCover ? CARD_WIDTH_WITH_COVER : CARD_WIDTH_NO_COVER;
-        float width = widthSpring.approach(targetW);
-        float guiW = g.guiWidth();
-        float guiH = g.guiHeight();
-        float slide = (1f - alphaProgress) * 4f;
-
-        float targetTop;
-        switch (position) {
-            case "topleft" -> {
-                cardLeft = 6f;
-                targetTop = sessionInfoVisible ? 104f : 40f;
-            }
-            case "bottomright" -> {
-                cardLeft = guiW - width - 6f;
-                targetTop = guiH - CARD_HEIGHT - 6f;
-            }
-            default -> { // bottomleft
-                cardLeft = 6f;
-                targetTop = guiH - 42f - 6f - CARD_HEIGHT;
-            }
-        }
-        if (topSpring == null || !wasVisible || !position.equals(lastPosition)) {
-            topSpring = new Spring(targetTop);
-        }
-        lastPosition = position;
-        wasVisible = true;
-        float resolvedTop = topSpring.approach(targetTop);
-        cardTop = "topleft".equals(position) ? resolvedTop - slide : resolvedTop + slide;
-        cardRight = cardLeft + width;
-        cardBottom = cardTop + CARD_HEIGHT;
-        return RenderUtil.glassMask(g, cardLeft, cardTop, cardRight, cardBottom, GlassStyle.CARD, alpha);
-    }
-
     public void draw(GuiGraphicsExtractor g, boolean showCover, int coverRadius) {
         int alpha = Math.round(255 * alphaProgress);
         if (alpha <= 1) {
@@ -225,7 +316,6 @@ public final class MediaHud {
         float textRight = contentRight - 10f;
         float availW = Math.max(24f, textRight - textX);
 
-        // Compute transport button bounds first so Artist can be capped strictly at the Play button.
         float btnW = 24f;
         float btnH = 12.5f;
         float btnGap = 6f;
@@ -271,12 +361,10 @@ public final class MediaHud {
             int primary = MathUtil.reAlpha(Colors.PRIMARY, alpha);
             int secondary = MathUtil.reAlpha(Colors.SECONDARY, alpha);
 
-            // Ping-pong scrolling title clipped strictly to [textX, textRight].
             String trackPrefix = frameSnapshot.appId() + "\0" + title;
             drawMarqueeText(g, FontRegistry.GEIST_BOLD, title, 5.0f, textX, cardTop + 7.5f, availW,
                     cardTop + 5f, cardTop + 17.5f, primary, trackPrefix, titleMarquee);
 
-            // Right-aligned elapsed / total time on artist row; artist capped at Play button.
             long posMs = frameSnapshot.interpolatedPositionMs(System.currentTimeMillis());
             long durMs = frameSnapshot.durationMs();
             String timeText = durMs > 0L
@@ -296,13 +384,11 @@ public final class MediaHud {
                 artistMarquee.reset();
             }
 
-            // Small live playback status dot at top-right.
             float dotPulse = playing ? (float) (0.65 + 0.35 * Math.sin(Util.getMillis() / 360.0)) : 0.5f;
             int dotColor = playing ? 0xFFB79EFF : Colors.SECONDARY;
             RenderUtil.drawRoundedRect(g, contentRight - 4f, cardTop + 10f, contentRight, cardTop + 14f,
                     2f, MathUtil.reAlpha(dotColor, Math.round(alpha * dotPulse)));
 
-            // Luminous translucent progress bar.
             float barLeft = textX;
             float barRight = contentRight;
             float barTop = cardTop + 30.5f;
@@ -432,10 +518,10 @@ public final class MediaHud {
                 Math.round(alpha * Math.min(1f, alphaProgress / Math.max(0.01f, Math.min(1f, alpha / 255f)))));
         float cx = (l + r) * 0.5f;
         float cy = (t + b) * 0.5f;
-        if (kind == 0) { // Prev |<
+        if (kind == 0) {
             RenderUtil.drawRoundedRect(g, cx - 2.9f, cy - 2.6f, cx - 1.7f, cy + 2.6f, 0.6f, iconColor);
             RenderUtil.drawChevron(g, cx + 1.0f, cy, 0f, iconColor);
-        } else if (kind == 1) { // Play / Pause
+        } else if (kind == 1) {
             if (playing) {
                 RenderUtil.drawRoundedRect(g, cx - 2.7f, cy - 2.8f, cx - 1.1f, cy + 2.8f, 0.6f, iconColor);
                 RenderUtil.drawRoundedRect(g, cx + 1.1f, cy - 2.8f, cx + 2.7f, cy + 2.8f, 0.6f, iconColor);
@@ -443,7 +529,7 @@ public final class MediaHud {
                 RenderUtil.drawRoundedRect(g, cx - 2.5f, cy - 2.4f, cx - 1.3f, cy + 2.4f, 0.6f, iconColor);
                 RenderUtil.drawChevron(g, cx + 0.5f, cy, 180f, iconColor);
             }
-        } else { // Next >|
+        } else {
             RenderUtil.drawChevron(g, cx - 1.0f, cy, 180f, iconColor);
             RenderUtil.drawRoundedRect(g, cx + 1.7f, cy - 2.6f, cx + 2.9f, cy + 2.6f, 0.6f, iconColor);
         }
@@ -470,7 +556,6 @@ public final class MediaHud {
         RenderUtil.drawRoundedOutline(g, x, y, x + size, y + size, radius, 0.75f,
                 MathUtil.reAlpha(outlineColor, Math.round((outlineColor >>> 24) * alphaProgress)));
 
-        // Minimal 3-bar equalizer placeholder.
         float barW = Math.max(2f, size * 0.09f);
         float gap = Math.max(2f, size * 0.07f);
         float totalW = barW * 3 + gap * 2;

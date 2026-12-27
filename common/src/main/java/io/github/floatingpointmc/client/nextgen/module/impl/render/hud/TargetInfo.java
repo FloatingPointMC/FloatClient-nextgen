@@ -19,8 +19,10 @@
 package io.github.floatingpointmc.client.nextgen.module.impl.render.hud;
 
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
+import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.module.impl.combat.KillAura;
-import io.github.floatingpointmc.client.nextgen.ui.clickui.ClickUI;
+import io.github.floatingpointmc.client.nextgen.module.impl.render.hud.layout.*;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
 import io.github.floatingpointmc.client.nextgen.ui.component.GlassStyle;
 import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
@@ -57,9 +59,10 @@ import java.awt.Color;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 
-public final class TargetInfo {
+public final class TargetInfo implements DraggableComponent {
     public static final int WIDTH = 204;
     public static final int HEIGHT = 60;
     private static final int PAD = 9;
@@ -116,6 +119,15 @@ public final class TargetInfo {
         }
     }
 
+    private final CheckBox showEquipment = new CheckBox("showequipment", true);
+    private final CheckBox showAdvice = new CheckBox("showadvice", true);
+    private final List<Argument<?>> args = List.of(showEquipment, showAdvice);
+
+    private @Nullable HudLayout parent;
+    private final LayoutParams params = new LayoutParams();
+    private boolean enabled = true;
+    private Rect bounds = Rect.EMPTY;
+
     private final boolean[] blockWindow = new boolean[20];
     private int blockCursor;
     private int blockTicks;
@@ -151,16 +163,66 @@ public final class TargetInfo {
     private long lastFrameNs = System.nanoTime();
 
     private float progress;
-    private float cardLeft;
-    private float cardTop;
-    private float cardRight;
-    private float cardBottom;
+
+    @Override
+    public String id() {
+        return "target_info";
+    }
+
+    @Override
+    public String displayName() {
+        return LanguageManager.get("module.hud.targetinfo");
+    }
+
+    @Override
+    public List<Argument<?>> arguments() {
+        return args;
+    }
+
+    @Override
+    public @Nullable HudLayout parent() {
+        return parent;
+    }
+
+    @Override
+    public void setParent(@Nullable HudLayout parent) {
+        this.parent = parent;
+    }
+
+    @Override
+    public LayoutParams layoutParams() {
+        return params;
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    @Override
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+        if (!enabled) reset();
+    }
+
+    @Override
+    public boolean isVisibleNow(HudContext ctx) {
+        if (!enabled) return false;
+        if (ctx.editMode()) return true;
+        return resolveTarget(ctx.mc(), false) != null || (progress > 0.01f && renderTarget != null);
+    }
+
+    @Override
+    public Rect bounds() {
+        return bounds;
+    }
 
     public void onAttack(@NotNull LivingEntity target) {
         combatTarget = target;
         lastCombatMs = Util.getMillis();
     }
 
+    @Override
     public void reset() {
         combatTarget = null;
         renderTarget = null;
@@ -180,10 +242,13 @@ public final class TargetInfo {
         damageTrail = 1f;
         lastFrameNs = System.nanoTime();
         progress = 0f;
+        bounds = Rect.EMPTY;
     }
 
+    @Override
     public void tick(Minecraft mc) {
-        LivingEntity target = resolveTarget(mc);
+        if (!enabled) return;
+        LivingEntity target = resolveTarget(mc, false);
         if (target == null) {
             if (trackedEntityId != -1 && renderTarget == null) {
                 Arrays.fill(blockWindow, false);
@@ -212,17 +277,16 @@ public final class TargetInfo {
         lastBlockRate = blockTicks * 5;
     }
 
-    public @Nullable OperationRenderState mask(GuiGraphicsExtractor g, Minecraft mc, float posX, float posY) {
-        posX += (float) mc.getWindow().getGuiScaledWidth() / 2;
-        posY += (float) mc.getWindow().getGuiScaledHeight() / 2;
-        LivingEntity activeTarget = resolveTarget(mc);
+    @Override
+    public void measure(HudContext ctx, float maxWidth, float maxHeight) {
+        LivingEntity activeTarget = enabled ? resolveTarget(ctx.mc(), ctx.editMode()) : null;
         boolean wasHidden = progress <= 0.005f;
         progress = Math.clamp(presence.approach(activeTarget != null ? 1f : 0f), 0f, 1f);
         int alpha = Math.round(255 * progress);
 
         if (activeTarget != null) {
             boolean switched = activeTarget.getId() != lastTargetId;
-            captureSnapshot(activeTarget, mc, switched);
+            captureSnapshot(activeTarget, ctx.mc(), switched);
             float targetRatio = Math.clamp(lastHealth / Math.max(1f, lastMaxHealth), 0f, 1f);
             if (switched) {
                 damageTrail = targetRatio;
@@ -234,42 +298,63 @@ public final class TargetInfo {
             lastHealth = 0f;
         }
 
-        if (alpha <= 1) {
-            if (activeTarget == null) {
-                renderTarget = null;
-                lastPlayerSkin = null;
-                lastTargetId = -1;
-            }
-            return null;
+        if (alpha <= 1 && activeTarget == null) {
+            renderTarget = null;
+            lastPlayerSkin = null;
+            lastTargetId = -1;
         }
-        cardLeft = Math.clamp(posX, 0f, Math.max(0f, g.guiWidth() - WIDTH));
-        float baseTop = Math.clamp(posY, 0f, Math.max(0f, g.guiHeight() - HEIGHT));
-        cardTop = baseTop + (1f - progress) * 5f;
-        cardRight = cardLeft + WIDTH;
-        cardBottom = cardTop + HEIGHT;
-        return RenderUtil.glassMask(g, cardLeft, cardTop, cardRight, cardBottom, GlassStyle.CARD, alpha);
     }
 
-    public void draw(GuiGraphicsExtractor g, Minecraft mc) {
+    @Override
+    public float measuredWidth() {
+        return WIDTH;
+    }
+
+    @Override
+    public float measuredHeight() {
+        return HEIGHT;
+    }
+
+    @Override
+    public void layout(HudContext ctx, float x, float y, float width, float height) {
+        bounds = new Rect(x, y, WIDTH, HEIGHT);
+    }
+
+    @Override
+    public void collectMasks(HudContext ctx, List<OperationRenderState> masks) {
         int alpha = Math.round(255 * progress);
-        if (alpha <= 1 || renderTarget == null) {
-            return;
-        }
+        if (!enabled || alpha <= 1 || renderTarget == null || bounds.isEmpty()) return;
+        float top = bounds.y() + (1f - progress) * 5f;
+        var mask = RenderUtil.glassMask(ctx.graphics(), bounds.x(), top, bounds.right(), top + HEIGHT, GlassStyle.CARD, alpha);
+        if (mask != null) masks.add(mask);
+    }
+
+    @Override
+    public void render(HudContext ctx) {
+        int alpha = Math.round(255 * progress);
+        if (!enabled || alpha <= 1 || renderTarget == null || bounds.isEmpty()) return;
+        drawCard(ctx.graphics(), ctx.mc(), ctx.editMode(), alpha);
+    }
+
+    private void drawCard(GuiGraphicsExtractor g, Minecraft mc, boolean editMode, int alpha) {
+        float cardLeft = bounds.x();
+        float cardTop = bounds.y() + (1f - progress) * 5f;
+        float cardRight = cardLeft + WIDTH;
+        float cardBottom = cardTop + HEIGHT;
 
         long nowNs = System.nanoTime();
-        float dt = Math.clamp((nowNs - lastFrameNs) * 1e-9f, 0f, 0.05f);
+        float dt = Math.min(0.05f, Math.max(0f, (nowNs - lastFrameNs) * 1e-9f));
         lastFrameNs = nowNs;
 
         int tint = MathUtil.reAlpha(Colors.HUD, Math.round((Colors.HUD >>> 24) * progress));
         RenderUtil.glass(g, cardLeft, cardTop, cardRight, cardBottom, GlassStyle.CARD, tint);
 
-        LivingEntity liveTarget = resolveTarget(mc);
+        LivingEntity liveTarget = resolveTarget(mc, editMode);
         float targetHurt = (liveTarget != null && liveTarget.hurtTime > 0)
                 ? Math.clamp(liveTarget.hurtTime / 10f, 0f, 1f)
                 : 0f;
         float hurt = Math.clamp(hurtSpring.approach(targetHurt), 0f, 1f);
 
-        // Avatar
         float artX = cardLeft + PAD;
         float artY = cardTop + PAD;
         if (lastPlayerSkin != null) {
@@ -296,32 +381,34 @@ public final class TargetInfo {
 
         float contentX = artX + AVATAR_PX + AVATAR_GAP;
         float contentRight = cardRight - PAD;
-        float contentW = contentRight - contentX;
-
         int primary = MathUtil.reAlpha(Colors.PRIMARY, alpha);
         int secondary = MathUtil.reAlpha(Colors.SECONDARY, Math.round(alpha * 0.82f));
         int dividerColor = MathUtil.reAlpha(Colors.DIVIDER, Math.round((Colors.DIVIDER >>> 24) * progress));
 
         // Row 1 — Name + Combat Advice Pill
         float row1Y = cardTop + 8.5f;
-        String badgeText = LanguageManager.get(advice.langKey);
-        float badgeTextW = FontRegistry.GEIST_BOLD.width(badgeText, 3.5f);
-        float pillW = 5f + 3f + 3.5f + badgeTextW + 5f;
-        float pillH = 11f;
-        float pillLeft = contentRight - pillW;
-        float pillTop = cardTop + 7.5f;
+        float nameMaxW = contentRight - contentX;
+        if (showAdvice.getValue()) {
+            String badgeText = LanguageManager.get(advice.langKey);
+            float badgeTextW = FontRegistry.GEIST_BOLD.width(badgeText, 3.5f);
+            float pillW = 5f + 3f + 3.5f + badgeTextW + 5f;
+            float pillH = 11f;
+            float pillLeft = contentRight - pillW;
+            float pillTop = cardTop + 7.5f;
 
-        RenderUtil.drawRoundedRect(g, pillLeft, pillTop, contentRight, pillTop + pillH, 5.5f,
-                MathUtil.reAlpha(advice.fill, Math.round((advice.fill >>> 24) * progress)));
-        RenderUtil.drawRoundedOutline(g, pillLeft, pillTop, contentRight, pillTop + pillH, 5.5f, 0.75f,
-                MathUtil.reAlpha(advice.outline, Math.round((advice.outline >>> 24) * progress)));
-        RenderUtil.drawRoundedRect(g, pillLeft + 5f, pillTop + 4f, pillLeft + 8f, pillTop + 7f, 1.5f,
-                MathUtil.reAlpha(advice.accent, alpha));
-        float badgeTextH = FontRegistry.GEIST_BOLD.height(badgeText, 3.5f);
-        FontRegistry.GEIST_BOLD.drawString(g, badgeText, 3.5f, pillLeft + 11.5f,
-                pillTop + (pillH - badgeTextH) * 0.5f, MathUtil.reAlpha(advice.accent, alpha), true);
+            RenderUtil.drawRoundedRect(g, pillLeft, pillTop, contentRight, pillTop + pillH, 5.5f,
+                    MathUtil.reAlpha(advice.fill, Math.round((advice.fill >>> 24) * progress)));
+            RenderUtil.drawRoundedOutline(g, pillLeft, pillTop, contentRight, pillTop + pillH, 5.5f, 0.75f,
+                    MathUtil.reAlpha(advice.outline, Math.round((advice.outline >>> 24) * progress)));
+            RenderUtil.drawRoundedRect(g, pillLeft + 5f, pillTop + 4f, pillLeft + 8f, pillTop + 7f, 1.5f,
+                    MathUtil.reAlpha(advice.accent, alpha));
+            float badgeTextH = FontRegistry.GEIST_BOLD.height(badgeText, 3.5f);
+            FontRegistry.GEIST_BOLD.drawString(g, badgeText, 3.5f, pillLeft + 11.5f,
+                    pillTop + (pillH - badgeTextH) * 0.5f, MathUtil.reAlpha(advice.accent, alpha), true);
+            nameMaxW = Math.max(20f, pillLeft - contentX - 6f);
+        }
 
-        String displayName = MediaHud.fitText(FontRegistry.GEIST_BOLD, lastName, 5.2f, Math.max(20f, pillLeft - contentX - 6f));
+        String displayName = MediaHud.fitText(FontRegistry.GEIST_BOLD, lastName, 5.2f, nameMaxW);
         FontRegistry.GEIST_BOLD.drawString(g, displayName, 5.2f, contentX, row1Y, primary, true);
 
         // Row 2 — Dual-Layer Health Bar + Inline HP Readout
@@ -339,8 +426,9 @@ public final class TargetInfo {
                     MathUtil.reAlpha(ABSORPTION_COLOR, alpha), true);
         }
 
+        float barLeft = contentX;
         float barRight = Math.max(contentX + 24f, hpStartX - 6f);
-        float barW = barRight - contentX;
+        float barW = barRight - barLeft;
         float barTop = cardTop + 23.0f;
         float barH = 4.5f;
         float barBottom = barTop + barH;
@@ -354,91 +442,102 @@ public final class TargetInfo {
             damageTrail += (liveRatio - damageTrail) * (1f - (float) Math.exp(-5.5f * dt));
         }
 
-        RenderUtil.drawRoundedRect(g, contentX, barTop, barRight, barBottom, barRadius,
+        RenderUtil.drawRoundedRect(g, barLeft, barTop, barRight, barBottom, barRadius,
                 MathUtil.reAlpha(TRACK_COLOR, Math.round((TRACK_COLOR >>> 24) * progress)));
 
         if (damageTrail > liveRatio + 0.005f) {
-            float trailRight = contentX + Math.max(barH, barW * damageTrail);
-            RenderUtil.drawRoundedRect(g, contentX, barTop, Math.min(barRight, trailRight), barBottom, barRadius,
+            float trailRight = barLeft + Math.max(barH, barW * damageTrail);
+            RenderUtil.drawRoundedRect(g, barLeft, barTop, Math.min(barRight, trailRight), barBottom, barRadius,
                     MathUtil.reAlpha(DAMAGE_TRAIL_COLOR, Math.round((DAMAGE_TRAIL_COLOR >>> 24) * progress)));
         }
 
         if (liveRatio > 0.005f) {
-            float fillRight = contentX + Math.max(barH, barW * liveRatio);
+            float fillRight = barLeft + Math.max(barH, barW * liveRatio);
             int hpRgb = healthColor(liveRatio);
-            RenderUtil.drawRoundedRect(g, contentX, barTop, Math.min(barRight, fillRight), barBottom, barRadius,
+            RenderUtil.drawRoundedRect(g, barLeft, barTop, Math.min(barRight, fillRight), barBottom, barRadius,
                     MathUtil.reAlpha(hpRgb, Math.round(0xEE * progress)));
         }
 
         if (lastAbsorption > 0.05f) {
             float absRatio = Math.clamp(lastAbsorption / Math.max(1f, lastMaxHealth), 0f, 1f);
-            float absRight = contentX + Math.max(3f, barW * absRatio);
-            RenderUtil.drawRoundedRect(g, contentX, barTop, Math.min(barRight, absRight), barTop + 1.5f, 0.75f,
+            float absRight = barLeft + Math.max(3f, barW * absRatio);
+            RenderUtil.drawRoundedRect(g, barLeft, barTop, Math.min(barRight, absRight), barTop + 1.5f, 0.75f,
                     MathUtil.reAlpha(ABSORPTION_COLOR, Math.round(0xE8 * progress)));
         }
 
         // Row 3 — Worn Equipment Strip + Block/Dist Readout
-        float slotSize = 15f;
-        float slotTop = cardTop + 35.5f;
-        float slotRadius = 3.5f;
-        for (int i = 0; i < EQUIP_SLOTS.length; i++) {
-            float slotX = i < 4 ? (contentX + i * 17f) : (contentX + 73f);
-            if (i == 4) {
-                int divX = Math.round(contentX + 69.5f);
-                g.fill(divX, Math.round(slotTop + 2.5f), divX + 1, Math.round(slotTop + 12.5f), dividerColor);
-            }
-            ItemStack stack = lastEquipment[i];
-            boolean filled = !stack.isEmpty();
-            int bgCol = filled ? SLOT_BG_FILLED : SLOT_BG_EMPTY;
-            int outCol = filled ? SLOT_OUTLINE_FILLED : SLOT_OUTLINE_EMPTY;
-            RenderUtil.drawRoundedRect(g, slotX, slotTop, slotX + slotSize, slotTop + slotSize, slotRadius,
-                    MathUtil.reAlpha(bgCol, Math.round((bgCol >>> 24) * progress)));
-            RenderUtil.drawRoundedOutline(g, slotX, slotTop, slotX + slotSize, slotTop + slotSize, slotRadius, 0.75f,
-                    MathUtil.reAlpha(outCol, Math.round((outCol >>> 24) * progress)));
-
-            if (filled && progress > 0.35f) {
-                float itemScale = 0.75f * (0.65f + 0.35f * progress);
-                float drawX = slotX + (slotSize - 16f * itemScale) * 0.5f;
-                float drawY = slotTop + (slotSize - 16f * itemScale) * 0.5f;
-                var pose = g.pose();
-                pose.pushMatrix();
-                try {
-                    pose.translate(drawX, drawY).scale(itemScale);
-                    g.fakeItem(stack, 0, 0);
-                } finally {
-                    pose.popMatrix();
-                }
-            }
-
-            if (filled && stack.isDamaged() && stack.getMaxDamage() > 0) {
-                float durRatio = Math.clamp(1f - (float) stack.getDamageValue() / stack.getMaxDamage(), 0f, 1f);
-                float durLeft = slotX + 2f;
-                float durRight = durLeft + (slotSize - 4f) * durRatio;
-                RenderUtil.drawRoundedRect(g, durLeft, slotTop + slotSize - 2f, durRight, slotTop + slotSize - 1f, 0.5f,
-                        MathUtil.reAlpha(healthColor(durRatio), Math.round(0xEE * progress)));
-            }
-        }
-
         float blockActive = Math.clamp(blockGlow.approach(lastBlockRate > 0 ? 1f : 0f), 0f, 1f);
         int blockColor = MathUtil.reAlpha(MathUtil.interpolate(PRIMARY_COLOR, ACTIVE_COLOR, blockActive).getRGB(), alpha);
         String blkLabel = "BLK ";
         String blkVal = lastBlockRate + "%";
-        float blkValW = FontRegistry.GEIST_BOLD.width(blkVal, 3.8f);
-        float blkLblW = FontRegistry.GEIST.width(blkLabel, 3.3f);
-        float blkStartX = contentRight - (blkLblW + blkValW);
-        FontRegistry.GEIST.drawString(g, blkLabel, 3.3f, blkStartX, cardTop + 35.5f, secondary, true);
-        FontRegistry.GEIST_BOLD.drawString(g, blkVal, 3.8f, blkStartX + blkLblW, cardTop + 35.0f, blockColor, true);
-
         String distVal = DIST_FORMAT.format(lastDistance) + "m";
-        float distW = FontRegistry.GEIST.width(distVal, 3.8f);
-        FontRegistry.GEIST.drawString(g, distVal, 3.8f, contentRight - distW, cardTop + 43.0f, secondary, true);
+
+        if (showEquipment.getValue()) {
+            float slotSize = 15f;
+            float slotTop = cardTop + 35.5f;
+            float slotRadius = 3.5f;
+            for (int i = 0; i < EQUIP_SLOTS.length; i++) {
+                float slotX = i < 4 ? (contentX + i * 17f) : (contentX + 73f);
+                if (i == 4) {
+                    int divX = Math.round(contentX + 69.5f);
+                    g.fill(divX, Math.round(slotTop + 2.5f), divX + 1, Math.round(slotTop + 12.5f), dividerColor);
+                }
+                ItemStack stack = lastEquipment[i];
+                boolean filled = !stack.isEmpty();
+                int bgCol = filled ? SLOT_BG_FILLED : SLOT_BG_EMPTY;
+                int outCol = filled ? SLOT_OUTLINE_FILLED : SLOT_OUTLINE_EMPTY;
+                RenderUtil.drawRoundedRect(g, slotX, slotTop, slotX + slotSize, slotTop + slotSize, slotRadius,
+                        MathUtil.reAlpha(bgCol, Math.round((bgCol >>> 24) * progress)));
+                RenderUtil.drawRoundedOutline(g, slotX, slotTop, slotX + slotSize, slotTop + slotSize, slotRadius, 0.75f,
+                        MathUtil.reAlpha(outCol, Math.round((outCol >>> 24) * progress)));
+
+                if (filled && progress > 0.35f) {
+                    float itemScale = 0.75f * (0.65f + 0.35f * progress);
+                    float drawX = slotX + (slotSize - 16f * itemScale) * 0.5f;
+                    float drawY = slotTop + (slotSize - 16f * itemScale) * 0.5f;
+                    var pose = g.pose();
+                    pose.pushMatrix();
+                    try {
+                        pose.translate(drawX, drawY).scale(itemScale);
+                        g.fakeItem(stack, 0, 0);
+                    } finally {
+                        pose.popMatrix();
+                    }
+                }
+
+                if (filled && stack.isDamaged() && stack.getMaxDamage() > 0) {
+                    float durRatio = Math.clamp(1f - (float) stack.getDamageValue() / stack.getMaxDamage(), 0f, 1f);
+                    float durLeft = slotX + 2f;
+                    float durRight = durLeft + (slotSize - 4f) * durRatio;
+                    RenderUtil.drawRoundedRect(g, durLeft, slotTop + slotSize - 2f, durRight, slotTop + slotSize - 1f, 0.5f,
+                            MathUtil.reAlpha(healthColor(durRatio), Math.round(0xEE * progress)));
+                }
+            }
+
+            float blkValW = FontRegistry.GEIST_BOLD.width(blkVal, 3.8f);
+            float blkLblW = FontRegistry.GEIST.width(blkLabel, 3.3f);
+            float blkStartX = contentRight - (blkLblW + blkValW);
+            FontRegistry.GEIST.drawString(g, blkLabel, 3.3f, blkStartX, cardTop + 35.5f, secondary, true);
+            FontRegistry.GEIST_BOLD.drawString(g, blkVal, 3.8f, blkStartX + blkLblW, cardTop + 35.0f, blockColor, true);
+
+            float distW = FontRegistry.GEIST.width(distVal, 3.8f);
+            FontRegistry.GEIST.drawString(g, distVal, 3.8f, contentRight - distW, cardTop + 43.0f, secondary, true);
+        } else {
+            float blkLblW = FontRegistry.GEIST.width("BLOCK ", 3.6f);
+            FontRegistry.GEIST.drawString(g, "BLOCK ", 3.6f, contentX, cardTop + 39.0f, secondary, true);
+            FontRegistry.GEIST_BOLD.drawString(g, blkVal, 4.4f, contentX + blkLblW, cardTop + 38.2f, blockColor, true);
+            float distW = FontRegistry.GEIST_BOLD.width(distVal, 4.4f);
+            FontRegistry.GEIST.drawString(g, "DIST ", 3.6f,
+                    contentRight - distW - FontRegistry.GEIST.width("DIST ", 3.6f), cardTop + 39.0f, secondary, true);
+            FontRegistry.GEIST_BOLD.drawString(g, distVal, 4.4f, contentRight - distW, cardTop + 38.2f, primary, true);
+        }
     }
 
     private void captureSnapshot(LivingEntity target, Minecraft mc, boolean switched) {
         renderTarget = target;
         lastTargetId = target.getId();
         String raw = ChatFormatting.stripFormatting(target.getName().getString());
-        lastName = raw.isBlank() ? "Target" : raw.trim();
+        lastName = (raw == null || raw.isBlank()) ? "Target" : raw.trim();
         lastMonogram = extractMonogram(lastName);
         lastHealth = Math.max(0f, target.getHealth());
         lastMaxHealth = Math.max(1f, target.getMaxHealth());
@@ -595,9 +694,12 @@ public final class TargetInfo {
         return Math.max(1.0f, base + sharp);
     }
 
-    private @Nullable LivingEntity resolveTarget(Minecraft mc) {
+    private @Nullable LivingEntity resolveTarget(Minecraft mc, boolean editMode) {
         if (mc.player == null || mc.level == null) {
             return null;
+        }
+        if (editMode) {
+            return mc.player;
         }
         if (KillAura.enabled && KillAura.focusedEntity instanceof LivingEntity living && living.isAlive()) {
             combatTarget = living;
@@ -614,7 +716,7 @@ public final class TargetInfo {
             }
             combatTarget = null;
         }
-        if (mc.gui.screen() instanceof ChatScreen || mc.gui.screen() instanceof ClickUI) {
+        if (mc.gui.screen() instanceof ChatScreen) {
             return mc.player;
         }
         return null;

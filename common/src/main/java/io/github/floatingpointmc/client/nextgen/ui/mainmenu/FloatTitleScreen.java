@@ -18,6 +18,7 @@
 
 package io.github.floatingpointmc.client.nextgen.ui.mainmenu;
 
+import com.mojang.blaze3d.Blaze3D;
 import io.github.floatingpointmc.client.nextgen.FloatClientNextgen;
 import io.github.floatingpointmc.client.nextgen.irc.IRCGame;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
@@ -44,6 +45,7 @@ import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 
 import java.awt.Color;
+import java.net.URI;
 
 public class FloatTitleScreen extends Screen {
     private static final Identifier BACKGROUND = Identifier.fromNamespaceAndPath("floatclient_nextgen", "mainmenu/background.png");
@@ -60,6 +62,8 @@ public class FloatTitleScreen extends Screen {
     private static final int ACTION_Y = MULTIPLAYER_Y + 26 + GAP;
     private static final int QUIT_X = BUTTON_X + (BUTTON_WIDTH + GAP) / 2;
     private static final int ACCOUNT_Y = 10;
+    private static final int UPDATE_AVAILABLE_COLOR = 0xFFEA5D6E;
+    private static final int UPDATE_LATEST_COLOR = 0xFF5AD27D;
     private final TitleButton singleplayer = new TitleButton("menu.singleplayer", BUTTON_WIDTH, 26, true,
             () -> minecraft.gui.setScreen(new FloatSelectWorldScreen(new FloatTitleScreen(false))),
             Identifier.fromNamespaceAndPath("floatclient_nextgen", "mainmenu/singleplayer.png"));
@@ -75,11 +79,13 @@ public class FloatTitleScreen extends Screen {
     private final AnimatedButton[] tabOrder = {singleplayer, multiplayer, settings, quit, irc, account};
     private int focused = -1;
     private int menuX, top, accountRight, ircRight;
+    private float updateX, updateY, updateRight, updateBottom;
     private float scale = 1;
 
     public FloatTitleScreen(boolean fading) {
         super(Component.literal("Float Title Screen"));
         entrance = new Spring(fading ? 0 : 1);
+        UpdateChecker.checkAsync();
     }
 
     private static final class IrcButton extends AnimatedButton {
@@ -177,10 +183,42 @@ public class FloatTitleScreen extends Screen {
         multiplayer.draw(graphics, menuX + BUTTON_X, top + MULTIPLAYER_Y, mouseX, mouseY);
         settings.draw(graphics, menuX + BUTTON_X, top + ACTION_Y, mouseX, mouseY);
         quit.draw(graphics, menuX + QUIT_X, top + ACTION_Y, mouseX, mouseY);
-        String version = "%s%s%s  ·  Minecraft %s".formatted(FloatClientNextgen.NAME, FloatClientNextgen.EDITION,
-                FloatClientNextgen.VERSION, SharedConstants.getCurrentVersion().name());
-        float size = Math.min(3f, 3f * (canvasWidth - 32) / FontRegistry.GEIST.width(version, 3));
-        FontRegistry.GEIST.drawString(graphics, version, size, 16, canvasHeight - 29, Colors.MENU_CAPTION, false);
+        String clientVer = "%s%s%s".formatted(FloatClientNextgen.NAME, FloatClientNextgen.EDITION, FloatClientNextgen.VERSION);
+        String mcSuffix = "  ·  Minecraft " + SharedConstants.getCurrentVersion().name();
+        UpdateChecker.Status updateStatus = UpdateChecker.status();
+        String statusText = switch (updateStatus) {
+            case UPDATE_AVAILABLE -> LanguageManager.get("menu.update.available");
+            case LATEST -> LanguageManager.get("menu.update.latest");
+            default -> null;
+        };
+        String fullLine = statusText != null ? clientVer + " (" + statusText + ")" + mcSuffix : clientVer + mcSuffix;
+        float size = Math.min(3f, 3f * (canvasWidth - 32) / FontRegistry.GEIST.width(fullLine, 3));
+        float vx = 16f;
+        float vy = canvasHeight - 29f;
+        FontRegistry.GEIST.drawString(graphics, clientVer, size, vx, vy, Colors.MENU_CAPTION, false);
+        vx += FontRegistry.GEIST.width(clientVer, size);
+        updateX = updateY = updateRight = updateBottom = 0f;
+        if (statusText != null) {
+            String openParen = " (";
+            FontRegistry.GEIST.drawString(graphics, openParen, size, vx, vy, Colors.MENU_CAPTION, false);
+            vx += FontRegistry.GEIST.width(openParen, size);
+            int statusColor = updateStatus == UpdateChecker.Status.UPDATE_AVAILABLE
+                    ? UPDATE_AVAILABLE_COLOR
+                    : UPDATE_LATEST_COLOR;
+            FontRegistry.GEIST.drawString(graphics, statusText, size, vx, vy, statusColor, false);
+            float statusW = FontRegistry.GEIST.width(statusText, size);
+            if (updateStatus == UpdateChecker.Status.UPDATE_AVAILABLE) {
+                updateX = vx;
+                updateY = vy;
+                updateRight = vx + statusW;
+                updateBottom = vy + FontRegistry.GEIST.height(statusText, size) + 2f;
+            }
+            vx += statusW;
+            String closeParen = ")";
+            FontRegistry.GEIST.drawString(graphics, closeParen, size, vx, vy, Colors.MENU_CAPTION, false);
+            vx += FontRegistry.GEIST.width(closeParen, size);
+        }
+        FontRegistry.GEIST.drawString(graphics, mcSuffix, size, vx, vy, Colors.MENU_CAPTION, false);
         FontRegistry.GEIST.drawString(graphics, "© 2026 FloatingPoint-MC", 3, 16, canvasHeight - 19, Colors.MENU_CAPTION, false);
         String credits = Component.translatable("title.credits").getString();
         FontRegistry.GEIST.drawString(graphics, credits, 3, canvasWidth - FontRegistry.GEIST.width(credits, 3) - 16,
@@ -213,6 +251,15 @@ public class FloatTitleScreen extends Screen {
         if (!event.isLeftMouse()) return false;
         focus(-1);
         double x = event.x() / scale, y = event.y() / scale;
+        if (UpdateChecker.status() == UpdateChecker.Status.UPDATE_AVAILABLE
+                && updateRight > updateX
+                && MathUtil.isHovered(updateX, updateY, updateRight, updateBottom, x, y)) {
+            String url = UpdateChecker.releaseUrl();
+            if (url != null && !url.isBlank()) {
+                Blaze3D.openUri(URI.create(url));
+                return true;
+            }
+        }
         account.click(accountRight, ACCOUNT_Y, x, y);
         irc.clickPill(ircRight, ACCOUNT_Y, x, y, Math.max(64f, ircRight - 16f));
         singleplayer.click(menuX + BUTTON_X, top + PLAY_Y, x, y);

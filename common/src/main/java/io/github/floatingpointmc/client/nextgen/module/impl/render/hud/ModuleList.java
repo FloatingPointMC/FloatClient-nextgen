@@ -4,16 +4,19 @@ import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.ModuleRegistry;
+import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.RangeSlider;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.Slider;
+import io.github.floatingpointmc.client.nextgen.module.impl.render.hud.layout.*;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.Colors;
-import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
-import io.github.floatingpointmc.client.nextgen.ui.font.WrappedText;
 import io.github.floatingpointmc.client.nextgen.ui.component.GlassStyle;
 import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
+import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
+import io.github.floatingpointmc.client.nextgen.ui.font.WrappedText;
 import io.github.floatingpointmc.client.nextgen.ui.shader.Shader;
+import io.github.floatingpointmc.client.nextgen.ui.shader.state.OperationRenderState;
 import io.github.floatingpointmc.client.nextgen.ui.shader.state.impl.ShaderRenderState;
 import io.github.floatingpointmc.client.nextgen.util.container.Easing;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
@@ -26,9 +29,10 @@ import java.awt.Color;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 
-public final class ModuleList {
-    private static final int TOP = 6, EDGE = 4, PAD = 8;
+public final class ModuleList implements DraggableComponent {
+    private static final int PAD = 8;
     private static final float GAP = 4.5f;
     private static final float RAIL_RESERVE = 2f;
     private static final float SIZE = 4.8f;
@@ -37,41 +41,139 @@ public final class ModuleList {
     private static final float MIN_PAD_Y = 3f, PAD_Y = 3.2f;
     private static final float MIN_CUSHION = 1f;
     private static final int DURATION_MS = 300;
+    private static final float PREVIEW_WIDTH = 96f;
+    private static final float PREVIEW_HEIGHT = 44f;
     private static final Color TITLE_BASE = new Color(Colors.PRIMARY, true);
     private static final Color TITLE_TINT = new Color(Colors.EXTREME_LIGHT_THEME, true);
     private static final Color RAIL_TOP = new Color(Colors.CLICK_ACTIVE, true);
     private static final Color RAIL_BOTTOM = new Color(Colors.MAIN_THEME, true);
     private static final DecimalFormat FORMAT = new DecimalFormat("#.####");
+
+    private final CheckBox noRenderModule;
+    private final List<Argument<?>> args;
+    private @Nullable HudLayout parent;
+    private final LayoutParams params = new LayoutParams();
+    private boolean enabled = true;
+    private Rect bounds = Rect.EMPTY;
+
     private final ArrayList<Entry> registry = new ArrayList<>();
     private final ArrayList<Entry> active = new ArrayList<>();
     private boolean dirty;
     private int lastWidth, lastAvailable, lastSidebar;
-    private float right, height, scale;
+    private float right, top, height, maxRowWidth, scale;
     private Shader.Row[] rows;
     private int alpha;
+    private boolean previewMode;
 
+    public ModuleList(CheckBox noRenderModule) {
+        this.noRenderModule = noRenderModule;
+        this.args = List.of(noRenderModule);
+    }
+
+    @Override
+    public String id() {
+        return "module_list";
+    }
+
+    @Override
+    public String displayName() {
+        return LanguageManager.get("module.hud.modulelist");
+    }
+
+    @Override
+    public List<Argument<?>> arguments() {
+        return args;
+    }
+
+    @Override
+    public @Nullable HudLayout parent() {
+        return parent;
+    }
+
+    @Override
+    public void setParent(@Nullable HudLayout parent) {
+        this.parent = parent;
+    }
+
+    @Override
+    public LayoutParams layoutParams() {
+        return params;
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    @Override
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+        if (!enabled) reset();
+    }
+
+    @Override
+    public boolean isVisibleNow(HudContext ctx) {
+        if (!enabled) return false;
+        if (ctx.editMode()) return true;
+        if (registry.isEmpty()) {
+            update(noRenderModule.getValue());
+        }
+        if (rows != null || !active.isEmpty()) return true;
+        for (Entry entry : registry) {
+            if (entry.visible || entry.progress > 0f) return true;
+        }
+        return false;
+    }
+
+    @Override
+    public Rect bounds() {
+        return bounds;
+    }
+
+    @Override
     public void reset() {
         registry.clear();
         active.clear();
         rows = null;
         dirty = true;
+        maxRowWidth = 0f;
+        height = 0f;
+        bounds = Rect.EMPTY;
+    }
+
+    @Override
+    public void onPlayerTicked() {
+        if (!enabled) {
+            reset();
+            return;
+        }
+        update(noRenderModule.getValue());
     }
 
     public void update(boolean hideRenderModules) {
-        // The registry is still being built when HUD is constructed.
         if (registry.isEmpty()) {
             for (Module module : ModuleRegistry.all()) registry.add(new Entry(module));
         }
         for (Entry entry : registry) dirty |= entry.update(hideRenderModules);
     }
 
-    public @Nullable ShaderRenderState prepare(GuiGraphicsExtractor graphics, int sidebarHeight) {
-        int width = graphics.guiWidth();
-        int available = graphics.guiHeight() - TOP - (sidebarHeight > 0 ? Sidebar.BOTTOM_MARGIN + Sidebar.GAP : TOP);
+    @Override
+    public void measure(HudContext ctx, float maxWidth, float maxHeight) {
+        if (!enabled) {
+            rows = null;
+            maxRowWidth = 0f;
+            height = 0f;
+            return;
+        }
+        if (registry.isEmpty()) {
+            update(noRenderModule.getValue());
+        }
+        int width = Math.max(40, Math.round(maxWidth));
+        int sidebar = ctx.sidebarHeight();
+        int available = Math.max(20, Math.round(maxHeight) - (sidebar > 0 ? Sidebar.BOTTOM_MARGIN + Sidebar.GAP : 0));
         boolean changed = dirty || width != lastWidth;
         if (changed) {
-            // Leave the center of the viewport free, even for long translations.
-            float limit = Math.clamp(width * .4f - 2 * PAD, 72f, 200f);
+            float limit = Math.clamp(width * .45f - 2 * PAD, 72f, 200f);
             active.clear();
             for (Entry entry : registry) {
                 if (!entry.visible && entry.progress == 0) continue;
@@ -79,7 +181,6 @@ public final class ModuleList {
                 active.add(entry);
             }
             active.sort(Comparator.comparingDouble(entry -> -entry.width));
-            right = width - EDGE;
             lastWidth = width;
             dirty = false;
         }
@@ -91,25 +192,91 @@ public final class ModuleList {
                 changed = true;
             }
         }
-        // A settled list reuses its immutable geometry for both passes. Never
-        // overwrite rows already submitted to the deferred GUI renderer.
-        if (changed || available != lastAvailable || sidebarHeight != lastSidebar) {
-            layout(available, sidebarHeight);
+        if (changed || available != lastAvailable || sidebar != lastSidebar) {
+            layoutRows(available, sidebar);
             lastAvailable = available;
-            lastSidebar = sidebarHeight;
+            lastSidebar = sidebar;
         }
-        return rows == null ? null : surface(graphics, true);
+        previewMode = rows == null && ctx.editMode();
+        if (previewMode) {
+            maxRowWidth = PREVIEW_WIDTH;
+            height = PREVIEW_HEIGHT;
+        } else if (rows == null) {
+            maxRowWidth = 0f;
+            height = 0f;
+        } else {
+            maxRowWidth = rows[0].width();
+        }
+    }
+
+    @Override
+    public float measuredWidth() {
+        return maxRowWidth;
+    }
+
+    @Override
+    public float measuredHeight() {
+        return height;
+    }
+
+    @Override
+    public void layout(HudContext ctx, float x, float y, float width, float height) {
+        if (!enabled || (rows == null && !previewMode)) {
+            bounds = Rect.EMPTY;
+            return;
+        }
+        this.top = y;
+        this.right = x + maxRowWidth;
+        this.bounds = new Rect(x, y, maxRowWidth, this.height);
+        if (bounds.right() > ctx.screenWidth() * 0.55f && bounds.y() < ctx.screenHeight() * 0.45f) {
+            ctx.setTopRightBottom(Math.round(bounds.bottom()));
+        }
+    }
+
+    @Override
+    public void collectMasks(HudContext ctx, List<OperationRenderState> masks) {
+        if (!enabled || bounds.isEmpty()) return;
+        if (previewMode) {
+            var mask = RenderUtil.glassMask(ctx.graphics(), bounds.x(), bounds.y(), bounds.right(), bounds.bottom(), GlassStyle.SMALL, 255);
+            if (mask != null) masks.add(mask);
+            return;
+        }
+        var mask = rows == null ? null : surface(ctx.graphics(), true);
+        if (mask != null) masks.add(mask);
+    }
+
+    @Override
+    public void render(HudContext ctx) {
+        if (!enabled || bounds.isEmpty()) return;
+        if (previewMode) {
+            drawPreview(ctx.graphics());
+            return;
+        }
+        draw(ctx.graphics());
+    }
+
+    private void drawPreview(GuiGraphicsExtractor g) {
+        float x = bounds.x();
+        float y = bounds.y();
+        RenderUtil.glass(g, x, y, bounds.right(), bounds.bottom(), GlassStyle.SMALL, Colors.HUD);
+        RenderUtil.drawRoundedGradientRect(g, bounds.right() - 2f, y + 4f, bounds.right() - 0.5f, bounds.bottom() - 4f,
+                0.75f, Colors.CLICK_ACTIVE, Colors.MAIN_THEME);
+        FontRegistry.GEIST_BOLD.drawString(g, "Kill Aura", SIZE, bounds.right() - 8f - FontRegistry.GEIST_BOLD.width("Kill Aura", SIZE),
+                y + 5f, Colors.PRIMARY, true);
+        FontRegistry.GEIST_BOLD.drawString(g, "Sprint", SIZE, bounds.right() - 8f - FontRegistry.GEIST_BOLD.width("Sprint", SIZE),
+                y + 18f, Colors.SECONDARY, true);
+        FontRegistry.GEIST_BOLD.drawString(g, "Velocity", SIZE, bounds.right() - 8f - FontRegistry.GEIST_BOLD.width("Velocity", SIZE),
+                y + 31f, MathUtil.reAlpha(Colors.SECONDARY, 190), true);
     }
 
     private static float ease(float t) {
         return Easing.bezierProgress(Math.clamp(t, 0f, 1f), 0.16f, 0.64f, 0.25f, 1f);
     }
 
-    private void layout(int available, int sidebarHeight) {
+    private void layoutRows(int available, int sidebarHeight) {
         rows = null;
         if (active.isEmpty() || available <= 0) return;
 
-        // The outer curves need their own space, outside the text rows.
         float textMinimum = 2 * END_INSET, bgMinimum = 2 * END_INSET;
         float textCount = 0, bgCount = 0;
         float lineHeight = 12;
@@ -124,14 +291,12 @@ public final class ModuleList {
             Entry entry = active.get(i);
             float p = entry.progress;
             if (entry.visible) {
-                // Enter: slice normalized time first, then apply cubic-bezier to every track.
                 entry.expand = ease(p / 0.72f);
                 entry.bgExpand = ease((p - 0.16f) / 0.84f);
                 entry.bgStep = ease((p - 0.18f) / 0.82f);
                 entry.reveal = ease(p / 0.68f);
                 if (firstEnter < 0 && p < 1f) firstEnter = i;
             } else {
-                // Exit: exact mirror in normalized time so background retracts first, then text follows.
                 float u = 1f - p;
                 entry.bgExpand = 1f - ease(u / 0.72f);
                 entry.expand = 1f - ease((u - 0.16f) / 0.84f);
@@ -150,7 +315,6 @@ public final class ModuleList {
         float refMinimum = Math.max(textMinimum, bgMinimum);
         if (refCount <= 0) return;
 
-        // Tighten vertical padding before scaling the right column.
         float extra = Math.clamp((available - sidebarHeight - refMinimum) / refCount, 0f, 2 * (PAD_Y - MIN_PAD_Y));
         boolean transitioning = firstEnter >= 0 || firstExit >= 0;
 
@@ -177,8 +341,6 @@ public final class ModuleList {
                 alpha = Math.max(alpha, entry.alpha);
             }
         }
-        // Don't show a blank panel or reserve sidebar space before the first
-        // label fits, or after the last one has faded out.
         if (alpha == 0 || lastVisible < 0) return;
 
         float bgTotal = bgCursor + END_INSET;
@@ -187,8 +349,6 @@ public final class ModuleList {
         float lastTextBottom = lastCenter + lastEntry.textHeight / 2f;
         float deficit = (lastTextBottom + MIN_CUSHION) - bgTotal;
 
-        // Only link the two rigid blocks once bottom cushion d drops to MIN_CUSHION,
-        // so d visibly shrinks first and recovers afterward on both enter and exit.
         if (deficit > 0f) {
             if (firstEnter >= 0) {
                 for (int j = firstEnter; j < n; j++) bgBottom[j] += deficit;
@@ -233,7 +393,7 @@ public final class ModuleList {
 
     private @Nullable ShaderRenderState surface(GuiGraphicsExtractor graphics, boolean mask) {
         int tint = mask ? alpha << 24 : MathUtil.reAlpha(Colors.HUD, (Colors.HUD >>> 24) * alpha / 255);
-        return RenderUtil.steppedGlass(graphics, right, TOP, height, rows, GlassStyle.SMALL * scale, tint, mask);
+        return RenderUtil.steppedGlass(graphics, right, top, height, rows, GlassStyle.SMALL * scale, tint, mask);
     }
 
     public void draw(GuiGraphicsExtractor graphics) {
@@ -244,7 +404,7 @@ public final class ModuleList {
         var pose = graphics.pose();
         pose.pushMatrix();
         try {
-            pose.translate(right, TOP).scale(scale);
+            pose.translate(right, top).scale(scale);
             double phase = Util.getMillis() / 900.0;
             float contentHeight = height / scale;
             float spineTop = END_INSET + 2f;
@@ -294,13 +454,12 @@ public final class ModuleList {
             if (!visible && progress == 0f) ySpring = null;
             return !done || progress != prev || settlingY;
         }
+
         private void stepY(boolean rigid) {
             if (ySpring == null || rigid) {
-                // During enter/exit transitions, move the lower block rigidly so row spacing never drifts.
                 currentY = center;
                 ySpring = new Spring(center);
             } else {
-                // Outside enter/exit (e.g. suffix width reordering), glide smoothly with Spring damping.
                 currentY = ySpring.approach(center);
                 if (Math.abs(currentY - center) < 0.05f) currentY = center;
             }

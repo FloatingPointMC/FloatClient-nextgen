@@ -31,6 +31,7 @@ import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
 import io.github.floatingpointmc.client.nextgen.ui.component.impl.AnimatedButton;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
 import io.github.floatingpointmc.client.nextgen.ui.font.WrappedText;
+import io.github.floatingpointmc.client.nextgen.ui.hud.HudEditorScreen;
 import io.github.floatingpointmc.client.nextgen.util.math.MathUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.BlurUtil;
 import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
@@ -61,7 +62,6 @@ public final class MediaControlScreen extends Screen {
     private boolean lastPlayingState;
     private boolean lastHudToggle;
     private boolean lastCoverToggle;
-    private String lastPosition = "";
 
     private record Control(AnimatedButton button, int x, int y) {}
 
@@ -91,7 +91,6 @@ public final class MediaControlScreen extends Screen {
         lastPlayingState = snap.isPlaying();
         lastHudToggle = hud.isMediaEnabled();
         lastCoverToggle = hud.isMediaCoverEnabled();
-        lastPosition = hud.mediaPositionValue();
 
         int transportY = 148;
         int prevW = 66;
@@ -122,10 +121,8 @@ public final class MediaControlScreen extends Screen {
             rebuildControls(MediaService.snapshot());
         }), fx, footerY));
         fx += covW + 6;
-        controls.add(new Control(new AnimatedButton("media.pos." + lastPosition, posW, 24, false, () -> {
-            hud.cycleMediaPosition();
-            rebuildControls(MediaService.snapshot());
-        }), fx, footerY));
+        controls.add(new Control(new AnimatedButton("hud.editor.entry", posW, 24, false,
+                () -> minecraft.gui.setScreen(new HudEditorScreen(this, hud))), fx, footerY));
 
         int doneW = 64;
         controls.add(new Control(new AnimatedButton("gui.done", doneW, 24, false, this::onClose), PANEL_WIDTH - PAD - doneW, footerY));
@@ -150,8 +147,7 @@ public final class MediaControlScreen extends Screen {
         MediaSnapshot snap = MediaService.snapshot();
         if (snap.isPlaying() != lastPlayingState
                 || hud.isMediaEnabled() != lastHudToggle
-                || hud.isMediaCoverEnabled() != lastCoverToggle
-                || !hud.mediaPositionValue().equals(lastPosition)) {
+                || hud.isMediaCoverEnabled() != lastCoverToggle) {
             rebuildControls(snap);
         }
 

@@ -39,7 +39,7 @@ public final class Sidebar {
     private static final int HEADER = 25;
     private static final int ROW = 13;
 
-    private record Row(Component label, Component score, int scoreWidth) {}
+    record Row(Component label, Component score, int scoreWidth) {}
 
     static final int GAP = 6, BOTTOM_MARGIN = 24;
     private final Component title;
@@ -60,6 +60,14 @@ public final class Sidebar {
                 }).toList();
 
         title = FontRegistry.hudText(objective.getDisplayName());
+    }
+
+    Component title() {
+        return title;
+    }
+
+    List<Row> rows() {
+        return rows;
     }
 
     public int height() {

@@ -34,6 +34,10 @@ public final class ConfigManager {
         dir = new File(Minecraft.getInstance().gameDirectory, "float-nextgen");
     }
 
+    public static File directory() {
+        return dir;
+    }
+
     public static void init() {
         if (!dir.exists() && !dir.mkdir()) {
             throw new RuntimeException("Failed to create float-nextgen directory");
