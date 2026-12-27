@@ -21,23 +21,26 @@ package io.github.floatingpointmc.client.nextgen.module.impl.player;
 import io.github.floatingpointmc.client.nextgen.event.impl.player.PreMotionEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.SelectionList;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.effect.MobEffects;
 
 public class Regen extends Module {
-    private SelectionList mode = new SelectionList("mode", "vanilla", "vanilla", "potion");
+    private final SelectionList mode = new SelectionList("mode", "vanilla", "vanilla", "potion");
+    private final CheckBox keepAbsorption = new CheckBox("keepabsorption", true);
 
     public Regen() {
         super("regen", Category.PLAYER);
-        addArguments(mode);
+        addArguments(mode, keepAbsorption);
     }
 
     @EventHandler
     public void onPre(PreMotionEvent e) {
         assert mc.player != null;
-        if (mc.player.getHealth() < mc.player.getMaxHealth() - 1) {
+        if (keepAbsorption.getValue() && mc.player.hasEffect(MobEffects.ABSORPTION)) return;
+        if (mc.player.getHealth() + 1 < mc.player.getMaxHealth()) {
             if (!mc.player.hasEffect(MobEffects.REGENERATION) && mode.isCurrent("potion")) {
                 return;
             }

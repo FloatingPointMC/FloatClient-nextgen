@@ -59,22 +59,11 @@ public final class LinearLayout extends HudLayout {
         float availW = Math.max(1f, maxWidth - padding * 2f);
         float availH = Math.max(1f, maxHeight - padding * 2f);
         float availMain = vertical ? availH : availW;
-        float usedMain = 0f;
         float maxCross = 0f;
 
-        for (int i = 0; i < vis.size(); i++) {
-            HudNode child = vis.get(i);
-            float remMain = Math.max(20f, availMain - usedMain);
-            if (vertical) {
-                child.measure(ctx, availW, remMain);
-                usedMain += child.measuredHeight();
-                maxCross = Math.max(maxCross, child.measuredWidth());
-            } else {
-                child.measure(ctx, remMain, availH);
-                usedMain += child.measuredWidth();
-                maxCross = Math.max(maxCross, child.measuredHeight());
-            }
-            if (i < vis.size() - 1) usedMain += spacing;
+        for (HudNode child : vis) {
+            child.measure(ctx, availW, availH);
+            maxCross = Math.max(maxCross, vertical ? child.measuredWidth() : child.measuredHeight());
         }
 
         float gap = effectiveSpacing(vis.size(), sumMain(vis), availMain);
@@ -108,19 +97,6 @@ public final class LinearLayout extends HudLayout {
         float rawMain = sumMain(vis);
         float gap = effectiveSpacing(vis.size(), rawMain, availMain);
         float totalGaps = gap * Math.max(0, vis.size() - 1);
-
-        // If still over budget after spacing compression, re-measure proportionally.
-        if (rawMain + totalGaps > availMain + 0.5f && rawMain > 0.5f) {
-            float targetSum = Math.max(20f, availMain - totalGaps);
-            float ratio = targetSum / rawMain;
-            for (HudNode child : vis) {
-                float childMain = vertical ? child.measuredHeight() : child.measuredWidth();
-                float budget = Math.max(16f, childMain * ratio);
-                if (vertical) child.measure(ctx, innerW, budget);
-                else child.measure(ctx, budget, innerH);
-            }
-            rawMain = sumMain(vis);
-        }
 
         float maxCross = maxCross(vis);
         float totalMain = rawMain + totalGaps;

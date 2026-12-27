@@ -59,7 +59,7 @@ public final class ModuleList implements DraggableComponent {
     private final ArrayList<Entry> registry = new ArrayList<>();
     private final ArrayList<Entry> active = new ArrayList<>();
     private boolean dirty;
-    private int lastWidth, lastAvailable, lastSidebar;
+    private int lastLimit, lastAvailable, lastSidebar;
     private float right, top, height, maxRowWidth, scale;
     private Shader.Row[] rows;
     private int alpha;
@@ -168,12 +168,14 @@ public final class ModuleList implements DraggableComponent {
         if (registry.isEmpty()) {
             update(noRenderModule.getValue());
         }
-        int width = Math.max(40, Math.round(maxWidth));
+        float screenLimit = Math.clamp(ctx.screenWidth() * 0.40f - 2f * PAD, 72f, 200f);
+        float containerLimit = Math.max(72f, maxWidth - 2f * PAD - RAIL_RESERVE);
+        int limitInt = Math.round(Math.min(screenLimit, containerLimit));
         int sidebar = ctx.sidebarHeight();
         int available = Math.max(20, Math.round(maxHeight) - (sidebar > 0 ? Sidebar.BOTTOM_MARGIN + Sidebar.GAP : 0));
-        boolean changed = dirty || width != lastWidth;
+        boolean changed = dirty || limitInt != lastLimit;
         if (changed) {
-            float limit = Math.clamp(width * .45f - 2 * PAD, 72f, 200f);
+            float limit = limitInt;
             active.clear();
             for (Entry entry : registry) {
                 if (!entry.visible && entry.progress == 0) continue;
@@ -181,7 +183,7 @@ public final class ModuleList implements DraggableComponent {
                 active.add(entry);
             }
             active.sort(Comparator.comparingDouble(entry -> -entry.width));
-            lastWidth = width;
+            lastLimit = limitInt;
             dirty = false;
         }
         for (int i = active.size() - 1; i >= 0; i--) {

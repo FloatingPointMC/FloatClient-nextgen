@@ -110,6 +110,7 @@ public final class HudLayoutManager {
         addIfPresent(fresh, "player_info");
         addIfPresent(fresh, "module_list");
         addIfPresent(fresh, "scoreboard");
+        addIfPresent(fresh, "potion_info");
         addIfPresent(fresh, "target_info");
 
         root = fresh;

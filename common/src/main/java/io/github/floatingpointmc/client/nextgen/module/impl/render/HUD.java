@@ -65,6 +65,7 @@ public class HUD extends Module {
     private final TargetInfo targetInfo;
     private final ModuleList moduleList;
     private final ScoreboardComponent scoreboard;
+    private final PotionInfoComponent potionInfo;
 
     private final KeyMapping mediaScreenKey;
     private final KeyMapping mediaPlayPauseKey;
@@ -81,6 +82,7 @@ public class HUD extends Module {
         playerInfo = new PlayerInfoComponent();
         targetInfo = new TargetInfo();
         scoreboard = new ScoreboardComponent();
+        potionInfo = new PotionInfoComponent();
 
         // Keep module/media sub-options dependent on the live layout visibility flags.
         noRenderModule = new CheckBox("norendermodule", true, () -> layoutManager.isEnabled("module_list"));
@@ -97,6 +99,7 @@ public class HUD extends Module {
         layoutManager.register(playerInfo, LayoutParams.of(0f, 1f, 6f), true);
         layoutManager.register(moduleList, LayoutParams.of(1f, 0f, 4f, 6f, 4f, 6f), true);
         layoutManager.register(scoreboard, LayoutParams.of(1f, 0.5f, 6f), true);
+        layoutManager.register(potionInfo, LayoutParams.of(1f, 1f, 6f), true);
         layoutManager.register(targetInfo, LayoutParams.of(0.62f, 0.62f, 6f), true);
         layoutManager.loadOrDefault();
 
@@ -120,6 +123,10 @@ public class HUD extends Module {
     public static boolean shouldRaiseChat() {
         if (instance == null || !instance.isEnabled() || mc.getWindow() == null) return false;
         return instance.playerInfo.isNearBottomLeft(mc.getWindow().getGuiScaledHeight());
+    }
+
+    public static boolean shouldHideVanillaPotions() {
+        return instance != null && instance.isEnabled() && instance.potionInfo.isEnabled();
     }
 
     public static boolean handleChatClick(double mouseX, double mouseY) {

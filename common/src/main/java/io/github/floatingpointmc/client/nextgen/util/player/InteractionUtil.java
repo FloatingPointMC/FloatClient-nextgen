@@ -75,7 +75,7 @@ public class InteractionUtil {
         mc.gameMode.startPrediction(mc.level, sequence -> {
             assert mc.gameMode != null && mc.level != null && mc.player != null;
             ServerboundUseItemPacket packet = new ServerboundUseItemPacket(hand, sequence, rotation.yaw(), rotation.pitch());
-            ItemStack itemStack = hand == InteractionHand.OFF_HAND ? mc.player.getItemInHand(hand) : mc.player.getInventory().getItem(actualSlot);
+            ItemStack itemStack = hand == InteractionHand.OFF_HAND ? mc.player.getItemInHand(InteractionHand.OFF_HAND) : mc.player.getInventory().getItem(actualSlot);
             if (mc.player.getCooldowns().isOnCooldown(itemStack)) {
                 interactionResult.setValue(InteractionResult.PASS);
                 return packet;

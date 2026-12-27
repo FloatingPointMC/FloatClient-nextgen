@@ -19,6 +19,7 @@
 package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
 import io.github.floatingpointmc.client.nextgen.event.impl.render.Render2DEvent;
+import io.github.floatingpointmc.client.nextgen.module.impl.render.HUD;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.hud.Sidebar;
 import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -57,5 +58,12 @@ public class HudMixin {
         if (sidebar != null) event.sidebarHeight = sidebar.height();
         StandaloneEventAPI.getApi().call(event);
         if (sidebar != null && !event.sidebarHandled) sidebar.draw(graphics, event.topRightBottom);
+    }
+
+    @Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
+    private void floatclient$hideEffects(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        if (HUD.shouldHideVanillaPotions()) {
+            ci.cancel();
+        }
     }
 }
