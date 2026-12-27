@@ -102,7 +102,8 @@ public class ModuleRegistry {
                 new FastEat(),
                 new InvManager(),
                 new NoFall(),
-                new NoRotate()
+                new NoRotate(),
+                new Regen()
         );
         add(implementations, worldImplementations,
                 new BuildFireRocket(),

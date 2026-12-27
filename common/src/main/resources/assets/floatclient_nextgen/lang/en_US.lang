@@ -304,6 +304,12 @@ module.nofall.rotation=Rotation
 module.nofall.rotation.desc=Rotate to place water in MLG mode.
 module.norotate=No Rotate
 module.norotate.desc=Cancel the rotation set by server.
+module.regen=Regen
+module.regen.desc=Allow you to recover faster.
+module.regen.mode=Mode
+module.regen.mode.desc=The mode of regeneration.
+module.regen.mode.entry.vanilla=Vanilla
+module.regen.mode.entry.potion=Potion
 # World Modules
 module.buildfirerocket=Build Fire Rocket
 module.buildfirerocket.desc=Automatically build a fire rocket model.

@@ -79,7 +79,7 @@ public class Disabler extends Module {
 
     @EventHandler
     public void onPreMotion(PreMotionEvent e) {
-        if (disabled) return;
+        if (disabled || mc.isLocalServer()) return;
         switch (mode.getValue()) {
             case "hypixeltoday" -> {
                 // Remove it if you want to be lagged any time xD - OK I forgot why I wrote this line long ago
@@ -95,7 +95,7 @@ public class Disabler extends Module {
 
     @EventHandler
     public void onPostMotion(PostMotionEvent e) {
-        if (disabled) return;
+        if (disabled || mc.isLocalServer()) return;
         assert mc.player != null;
         switch (mode.getValue()) {
             case "hypixeltoday" -> {
@@ -122,7 +122,7 @@ public class Disabler extends Module {
 
     @EventHandler
     public void onPacketSend(PacketSendEvent e) {
-        if (mc.player == null || disabled) return;
+        if (mc.player == null || disabled || mc.isLocalServer()) return;
         switch (mode.getValue()) {
             case "hypixeltoday" -> {
                 // PingSpoof
@@ -164,7 +164,7 @@ public class Disabler extends Module {
 
     @EventHandler
     public void onPacketReceive(PacketReceiveEvent e) {
-        if (mc.player == null || mc.level == null || disabled) return;
+        if (mc.player == null || mc.level == null || disabled || mc.isLocalServer()) return;
         switch (mode.getValue()) {
             case "hypixeltoday" -> {
                 if (e.packet instanceof ClientboundPlayerPositionPacket packet) {
@@ -189,7 +189,7 @@ public class Disabler extends Module {
 
     @EventHandler
     public void onTick(TickEvent e) {
-        if (mc.player == null || mc.level == null || disabled) return;
+        if (mc.player == null || mc.level == null || disabled || mc.isLocalServer()) return;
         switch (mode.getValue()) {
             case "hypixeltoday" -> {
                 if (lagCount == 0) {
