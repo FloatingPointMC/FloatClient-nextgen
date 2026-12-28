@@ -420,6 +420,7 @@ inventory.food=Food
 inventory.potion=Potion
 inventory.throwable=Throwable
 # Account Manager
+account.title=Account Manager
 account.back=BACK
 account.cancel=CANCEL AND EXIT
 account.notice=Double-click a saved account to sign in.
