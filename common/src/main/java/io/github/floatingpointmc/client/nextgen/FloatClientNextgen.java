@@ -21,6 +21,7 @@ package io.github.floatingpointmc.client.nextgen;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.floatingpointmc.client.nextgen.command.CommandRegistry;
 import io.github.floatingpointmc.client.nextgen.config.ConfigManager;
+import io.github.floatingpointmc.client.nextgen.extension.ExtensionRegistry;
 import io.github.floatingpointmc.client.nextgen.irc.IRCGame;
 import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.media.MediaService;
@@ -41,7 +42,7 @@ import org.jetbrains.annotations.NotNull;
 public final class FloatClientNextgen {
     public static final String NAME = "Float";
     public static final String EDITION = "Nextgen-";
-    public static final String VERSION = "0.1.0-preview.2";
+    public static final String VERSION = "0.1.0-preview.3";
     public static final String MOD_ID = "floatclient_nextgen";
     public static IFloat client;
     private static final KeyMapping.Category KEY_MAPPING_CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "custom_category"));
@@ -60,6 +61,11 @@ public final class FloatClientNextgen {
         log.info("Loading config manager...");
         currentMillis = System.currentTimeMillis();
         ConfigManager.init();
+        log.info("Finished in {}ms.", System.currentTimeMillis() - currentMillis);
+
+        log.info("Loading extensions...");
+        currentMillis = System.currentTimeMillis();
+        ExtensionRegistry.init();
         log.info("Finished in {}ms.", System.currentTimeMillis() - currentMillis);
 
         log.info("Loading modules...");

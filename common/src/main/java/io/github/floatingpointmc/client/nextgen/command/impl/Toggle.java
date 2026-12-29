@@ -45,8 +45,7 @@ public final class Toggle extends Command {
             return;
         }
         module.get().toggle();
-        PlayerUtil.addMessage(Component.translatableWithFallback("floatclient_nextgen.command.toggle.success",
-                LanguageManager.get("command.toggle.success"),
+        PlayerUtil.addMessage(Component.translatable(LanguageManager.get("command.toggle.success"),
                 Component.literal(module.get().getName()).withColor(TextColor.YELLOW)).withColor(TextColor.GREEN));
     }
 }

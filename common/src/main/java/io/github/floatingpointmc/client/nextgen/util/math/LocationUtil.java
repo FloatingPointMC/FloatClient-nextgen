@@ -18,12 +18,19 @@
 
 package io.github.floatingpointmc.client.nextgen.util.math;
 
+import io.github.floatingpointmc.client.nextgen.event.impl.client.PacketReceiveEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.client.PacketSendEvent;
+import io.github.vlouboos.standaloneevent.api.EventHandler;
+import io.github.vlouboos.standaloneevent.api.StandaloneEventAPI;
 import it.unimi.dsi.fastutil.objects.ReferenceArrayList;
 import it.unimi.dsi.fastutil.objects.ReferenceList;
 import lombok.experimental.UtilityClass;
+import lombok.extern.log4j.Log4j2;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -37,8 +44,21 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
 
+@Log4j2
 @UtilityClass
 public class LocationUtil {
+    private final Minecraft mc = Minecraft.getInstance();
+    private boolean teleporting = false;
+    private Vec3 lastDestination = null;
+
+    static {
+        StandaloneEventAPI.getApi().register(LocationUtil.class);
+    }
+
+    public void init() {
+        log.info("Loaded teleport utilities.");
+    }
+
     public @NotNull Vec3 closestVecTo(@NotNull Entity entity, @NotNull Vec3 from) {
         AABB aabb = entity.getBoundingBox();
         double x = Math.clamp(from.x, aabb.minX, aabb.maxX);
@@ -135,5 +155,51 @@ public class LocationUtil {
     private boolean isSafeBelow(Level level, BlockPos pos) {
         Block block = level.getBlockState(pos).getBlock();
         return !(block instanceof FenceBlock) && !(block instanceof WallBlock);
+    }
+
+    public static void tryTeleport(Vec3 destination, TeleportMode mode) {
+        assert mc.player != null;
+        lastDestination = destination;
+        if (mode == TeleportMode.HYPIXEL) {
+            teleporting = true;
+            mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.position().add(0, 0.15, 0), false, false));
+            mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.position().add(0, 0.06, 0), false, false));
+        } else teleport(destination);
+    }
+
+    private static void teleport(Vec3 destination) {
+        assert mc.player != null;
+        ReferenceList<Vec3> flyingPath = findFlyingPath(mc.player.position(), destination, 5);
+        flyingPath.forEach(v -> {
+            assert mc.player != null;
+            mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(v, false, false));
+        });
+        mc.player.setPos(destination);
+    }
+
+    @EventHandler
+    public void onPacketReceive(PacketReceiveEvent event) {
+        if (teleporting) {
+            if (event.packet instanceof ClientboundPlayerPositionPacket) {
+                mc.schedule(() -> {
+                    teleporting = false;
+                    teleport(lastDestination);
+                });
+            }
+        }
+    }
+
+    @EventHandler
+    public void onPacketSend(PacketSendEvent event) {
+        if (teleporting) {
+            if (event.packet instanceof ServerboundMovePlayerPacket) {
+                event.canceled = true;
+            }
+        }
+    }
+
+    public enum TeleportMode {
+        VANILLA,
+        HYPIXEL
     }
 }

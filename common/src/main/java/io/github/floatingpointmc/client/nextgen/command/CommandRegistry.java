@@ -19,6 +19,8 @@
 package io.github.floatingpointmc.client.nextgen.command;
 
 import io.github.floatingpointmc.client.nextgen.command.impl.Bind;
+import io.github.floatingpointmc.client.nextgen.command.impl.Say;
+import io.github.floatingpointmc.client.nextgen.command.impl.Teleport;
 import io.github.floatingpointmc.client.nextgen.command.impl.Toggle;
 import io.github.floatingpointmc.client.nextgen.command.impl.irc.Ban;
 import io.github.floatingpointmc.client.nextgen.command.impl.irc.IRC;
@@ -49,6 +51,8 @@ public final class CommandRegistry {
     static {
         ReferenceSet<Command> cmdSet = new ReferenceOpenHashBigSet<>();
         cmdSet.add(new Bind());
+        cmdSet.add(new Say());
+        cmdSet.add(new Teleport());
         cmdSet.add(new Toggle());
         cmdSet.add(new IRC());
         cmdSet.add(new Ban());
@@ -70,7 +74,7 @@ public final class CommandRegistry {
             e.addToHistory = false;
         }
         String input = IRCInputPolicy.stripLeadingBlank(e.message);
-        if (input.startsWith(".") && !IRCInputPolicy.stripLeadingBlank(input.substring(1)).isEmpty()) {
+        if (input.startsWith(".") && input.length() > 1 && !IRCInputPolicy.stripLeadingBlank(input.substring(1)).isEmpty()) {
             e.canceled = true;
             String[] cmd = IRCInputPolicy.splitFirstToken(input.substring(1));
             String command = cmd[0].toLowerCase(Locale.ROOT);

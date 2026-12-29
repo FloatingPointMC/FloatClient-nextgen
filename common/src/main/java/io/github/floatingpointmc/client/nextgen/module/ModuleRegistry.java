@@ -25,6 +25,7 @@ import com.google.gson.JsonPrimitive;
 import io.github.floatingpointmc.client.nextgen.config.ConfigManager;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.KeyEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
+import io.github.floatingpointmc.client.nextgen.extension.ExtensionRegistry;
 import io.github.floatingpointmc.client.nextgen.module.argument.Argument;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.*;
 import io.github.floatingpointmc.client.nextgen.module.impl.combat.*;
@@ -96,6 +97,7 @@ public class ModuleRegistry {
                 new Notification(),
                 new Rotation(),
                 new Tracer(),
+                new ViewClip(),
                 new XRay()
         );
         add(implementations, playerImplementations,
@@ -121,6 +123,19 @@ public class ModuleRegistry {
                 new Target(),
                 new Team()
         );
+        ExtensionRegistry.all().forEach(e -> {
+            List<Module> moduleList = e.readAndLock();
+            for (Module module : moduleList) {
+                switch (module.getCategory()) {
+                    case COMBAT -> add(implementations, combatImplementations, module);
+                    case MOVEMENT -> add(implementations, movementImplementations, module);
+                    case RENDER -> add(implementations, renderImplementations, module);
+                    case PLAYER -> add(implementations, playerImplementations, module);
+                    case WORLD -> add(implementations, worldImplementations, module);
+                    case MISC -> add(implementations, miscImplementations, module);
+                }
+            }
+        });
         implementationsByCategory.put(Category.COMBAT, ReferenceSets.unmodifiable(combatImplementations));
         implementationsByCategory.put(Category.MOVEMENT, ReferenceSets.unmodifiable(movementImplementations));
         implementationsByCategory.put(Category.RENDER, ReferenceSets.unmodifiable(renderImplementations));
@@ -281,6 +296,9 @@ public class ModuleRegistry {
 
     private static void add(@NotNull Object2ReferenceLinkedOpenHashMap<String, Module> implementations, @NotNull ReferenceLinkedOpenHashSet<Module> implementationsInCategory, @NotNull Module @NotNull ... modules) {
         for (Module module : modules) {
+            if (implementations.containsKey(module.getIdentity())) {
+                throw new IllegalArgumentException("Module with id " + module.getIdentity() + " already exists");
+            }
             implementations.put(module.getIdentity(), module);
             implementationsInCategory.add(module);
         }
