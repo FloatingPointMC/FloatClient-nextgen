@@ -76,6 +76,7 @@ public class ModuleRegistry {
                 new Fly(),
                 new InvMove(),
                 new KeepSprint(),
+//                new LiquidWalk(), TODO: Bypass
                 new NoSlow(),
                 new Phase(),
                 new Speed(),

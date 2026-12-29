@@ -34,6 +34,7 @@
   ],
   "mixins": [
     "AvatarMixin",
+    "BlockCollisionsMixin",
     "ConnectionMixin",
     "EntityMixin",
     "LivingEntityMixin",

@@ -37,7 +37,7 @@ public class FastEat extends Module {
     public void onPreMotion(PreMotionEvent event) {
         assert mc.player != null;
         if (mc.player.isUsingItem() && (mc.player.getUseItem().has(DataComponents.FOOD)) || mc.player.getUseItem().getItem() instanceof PotionItem) {
-            for (int i = 0; i < (PlayerUtil.isMoving() ? 1 : 2); i++) {
+            for (int i = 0; i < (PlayerUtil.isMoving() || mc.player.tickCount % 20 == 0 ? 1 : 2); i++) {
                 //mc.player.connection.send(new ServerboundSetCarriedItemPacket(mc.player.getInventory().getSelectedSlot()));
                 //InteractionUtil.useItem(RotationUtil.getCurrentRotation(), InteractionHand.MAIN_HAND);
                 mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(mc.player.position(), mc.player.onGround(), mc.player.horizontalCollision));

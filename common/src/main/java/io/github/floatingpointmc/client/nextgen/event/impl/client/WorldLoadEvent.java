@@ -20,5 +20,5 @@ package io.github.floatingpointmc.client.nextgen.event.impl.client;
 
 import io.github.vlouboos.standaloneevent.api.Event;
 
-public class WorldLoadEvent extends Event {
+public final class WorldLoadEvent extends Event {
 }

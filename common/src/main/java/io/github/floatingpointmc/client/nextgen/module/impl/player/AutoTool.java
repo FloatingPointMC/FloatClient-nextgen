@@ -35,14 +35,17 @@ public class AutoTool extends Module {
 
     @EventHandler
     public void onAttack(AttackEvent e) {
-        assert mc.player != null;
+        assert mc.player != null && mc.gameMode != null;
         int res = InventoryUtil.findBestSword(-1, true);
-        if (res != -1) mc.player.getInventory().setSelectedSlot(res);
+        if (res != -1) {
+            mc.player.getInventory().setSelectedSlot(res);
+            mc.gameMode.ensureHasSentCarriedItem();
+        }
     }
 
     @EventHandler
     public void onBreak(DestroyBlockEvent e) {
-        assert mc.player != null;
+        assert mc.player != null && mc.gameMode != null;
         BlockState block = BlockUtil.getBlockState(e.pos);
         int slot = -1;
         if (block.is(BlockTags.MINEABLE_WITH_PICKAXE)) {
@@ -54,6 +57,7 @@ public class AutoTool extends Module {
         }
         if (slot != -1) {
             mc.player.getInventory().setSelectedSlot(slot);
+            mc.gameMode.ensureHasSentCarriedItem();
         }
     }
 }

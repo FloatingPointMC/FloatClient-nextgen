@@ -65,7 +65,9 @@ public class BlockUtil {
 
                 Blocks.PLAYER_HEAD, Blocks.PLAYER_WALL_HEAD, Blocks.TORCH, Blocks.REDSTONE_TORCH, Blocks.WALL_TORCH, Blocks.REDSTONE_WALL_TORCH,
 
-                Blocks.WHEAT, Blocks.CARROTS, Blocks.POTATOES
+                Blocks.WHEAT, Blocks.CARROTS, Blocks.POTATOES,
+
+                Blocks.LILY_PAD
         ));
         blocks.addAll(Blocks.BED.asList());
         blocks.addAll(Blocks.DYED_SHULKER_BOX.asList());

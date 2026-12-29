@@ -70,7 +70,7 @@ public class BuildFireRocket extends Module {
             return;
         }
         if (slot >= 9) {
-            int freeSlot = InventoryUtil.findFreeSlot();
+            int freeSlot = InventoryUtil.findFreeHotbarSlot();
             mc.gameMode.handleContainerInput(0, slot, freeSlot, ContainerInput.SWAP, mc.player);
         }
         int oldSlot = mc.player.getInventory().getSelectedSlot();

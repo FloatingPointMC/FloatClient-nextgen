@@ -59,7 +59,7 @@ public class InvFilter extends Module {
 
     public static boolean keepFood(ItemStack stack) {
         if (stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE)) return keepGapple.getValue();
-        return !InventoryUtil.isInvalidFood(stack) && keepFood.getValue();
+        return InventoryUtil.isValidFood(stack) && keepFood.getValue();
     }
 
     public static boolean keepPotion(ItemStack stack) {
@@ -99,7 +99,7 @@ public class InvFilter extends Module {
 
     public static boolean shouldTake(ItemStack stack) {
         if (stack.isEmpty()) return false;
-        if (!InventoryUtil.isInvalidFood(stack)) return keepFood(stack);
+        if (InventoryUtil.isValidFood(stack)) return keepFood(stack);
         if (stack.getItem() instanceof BlockItem item && !InventoryUtil.isInvalidBlock(stack)) {
             // Some placeable items (flowers, seeds) cannot support the player.
             var state = item.getBlock().defaultBlockState();
@@ -125,7 +125,7 @@ public class InvFilter extends Module {
         if (stack.is(Items.ENCHANTED_BOOK)) {
             if (stack.getDisplayName().getString().equals("[Recipe Book (Right Click)]")) return true;
         }
-        if (!InventoryUtil.isInvalidFood(stack)) return keepFood(stack);
+        if (InventoryUtil.isValidFood(stack)) return keepFood(stack);
         if (InventoryUtil.isSword(stack)) return keepSword.getValue()
                 && isBest(stack, slot, InventoryUtil.findBestSword(-1, false), InventoryUtil::getSwordDamage);
         if (InventoryUtil.isBow(stack)) return keepBow.getValue()

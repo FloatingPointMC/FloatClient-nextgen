@@ -20,9 +20,11 @@ package io.github.floatingpointmc.client.nextgen.module.impl.player;
 
 import io.github.floatingpointmc.client.nextgen.event.impl.client.PacketSendEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.TickEvent;
+import io.github.floatingpointmc.client.nextgen.event.impl.player.PlayerTickedEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
 import io.github.floatingpointmc.client.nextgen.module.argument.impl.*;
+import io.github.floatingpointmc.client.nextgen.module.impl.combat.AutoHeal;
 import io.github.floatingpointmc.client.nextgen.module.impl.misc.InvFilter;
 import io.github.floatingpointmc.client.nextgen.util.container.I18nString;
 import io.github.floatingpointmc.client.nextgen.util.container.Timer;
@@ -71,8 +73,9 @@ public class InvManager extends Module {
     }
 
     @EventHandler
-    public void onTick(TickEvent e) {
+    public void onTick(PlayerTickedEvent e) {
         if (mc.player == null || mc.gameMode == null) return;
+        if (AutoHeal.working) return;
         if (mc.gui.screen() != null && !(mc.gui.screen() instanceof InventoryScreen)) {
             return;
         }

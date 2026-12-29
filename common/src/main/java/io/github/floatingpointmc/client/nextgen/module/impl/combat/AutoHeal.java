@@ -27,12 +27,14 @@ import io.github.floatingpointmc.client.nextgen.util.container.Rotation;
 import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
 import io.github.floatingpointmc.client.nextgen.util.player.InteractionUtil;
+import io.github.floatingpointmc.client.nextgen.util.player.InventoryUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.PotionItem;
@@ -48,17 +50,19 @@ public class AutoHeal extends Module {
     private final CheckBox potion = new CheckBox("potion", true);
     private final CheckBox splashOnly = new CheckBox("splashonly", false, potion::getValue);
     private final Timer timer = new Timer();
+    public static boolean working = false;
 
     public AutoHeal() {
         super("autoheal", Category.COMBAT);
         addArguments(delay, threshold, potato, head, potion, splashOnly);
     }
 
-    @EventHandler
+    @EventHandler(1) // Prior than InvManager
     public void onTick(PlayerTickedEvent e) {
         assert mc.player != null;
+        working = false;
         if (timer.isComplete(delay.getValue().longValue())) {
-            for (int i = 0; i < 9; i++) {
+            for (int i = 0; i < 36; i++) {
                 ItemStack stack = mc.player.getInventory().getItem(i);
                 if (stack.is(Items.POTATO) && potato.getValue()) {
                     if (stack.getDisplayName().getString().equals("[Rage Potato]")) {
@@ -93,6 +97,10 @@ public class AutoHeal extends Module {
     private void doFastEatOrThrow(int slot) {
         assert mc.player != null;
         int oldSlot = mc.player.getInventory().getSelectedSlot();
+        if (slot >= 9) {
+            working = true;
+            InventoryUtil.click(0, slot, slot = InventoryUtil.findFreeHotbarSlot(), ContainerInput.SWAP);
+        }
         mc.player.getInventory().setSelectedSlot(slot);
         mc.player.connection.send(new ServerboundSetCarriedItemPacket(slot));
         mc.player.connection.send(new ServerboundMovePlayerPacket.PosRot(mc.player.position(), RotationUtil.getCurrentRotation().yaw(), 90, mc.player.onGround(), mc.player.horizontalCollision));

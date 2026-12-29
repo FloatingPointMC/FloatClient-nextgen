@@ -124,7 +124,7 @@ public class Scaffold extends Module {
             placements.clear();
             return;
         }
-        int slot = InventoryUtil.findBlockSlot();
+        int slot = InventoryUtil.isInvalidBlock(mc.player.getInventory().getSelectedItem()) ? InventoryUtil.findBlockSlot() : mc.player.getInventory().getSelectedSlot();
         if (slot == -1) return;
         switch (picker.getValue()) {
             case "off" -> {
@@ -133,13 +133,13 @@ public class Scaffold extends Module {
             case "spoof", "switch" -> {
                 if (slot >= 9 && slot != 40) {
                     if (pickFromInventory.isCurrent("silent")) {
-                        int freeSlot = InventoryUtil.findFreeSlot();
+                        int freeSlot = InventoryUtil.findFreeHotbarSlot();
                         mc.player.sendOpenInventory();
                         InventoryUtil.click(0, slot, freeSlot, ContainerInput.SWAP);
                         mc.player.connection.send(new ServerboundContainerClosePacket(0));
                         slot = freeSlot;
                     } else if (pickFromInventory.isCurrent("invonly") && mc.gui.screen() instanceof AbstractContainerScreen<?>) {
-                        int freeSlot = InventoryUtil.findFreeSlot();
+                        int freeSlot = InventoryUtil.findFreeHotbarSlot();
                         mc.gameMode.handleContainerInput(0, slot, freeSlot, ContainerInput.SWAP, mc.player);
                         slot = freeSlot;
                     } else return;

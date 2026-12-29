@@ -419,8 +419,8 @@ public class InventoryUtil {
                 || BlockUtil.PROHIBITED.contains(block.getBlock());
     }
 
-    public boolean isInvalidFood(ItemStack stack) {
-        return stack.isEmpty() || !stack.has(DataComponents.FOOD);
+    public boolean isValidFood(ItemStack stack) {
+        return !stack.isEmpty() && stack.has(DataComponents.FOOD);
     }
 
     public boolean isInvalidPotion(ItemStack stack) {
@@ -431,7 +431,7 @@ public class InventoryUtil {
         return stack.isEmpty() || !(stack.getItem() instanceof EnderpearlItem);
     }
 
-    public int findFreeSlot() {
+    public int findFreeHotbarSlot() {
         assert mc.player != null;
         for (int i = 0; i < 9; i++) {
             if (!mc.player.getInventory().getItem(i).isEmpty()) continue;
