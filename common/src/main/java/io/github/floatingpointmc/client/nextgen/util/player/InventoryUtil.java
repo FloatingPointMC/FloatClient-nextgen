@@ -437,7 +437,7 @@ public class InventoryUtil {
             if (!mc.player.getInventory().getItem(i).isEmpty()) continue;
             return i;
         }
-        if (mc.player.getInventory().getItem(40).isEmpty()) return 40;
+        // if (mc.player.getInventory().getItem(40).isEmpty()) return 40;
         for (int i = 0; i < 9; i++) {
             if (i == mc.player.getInventory().getSelectedSlot()) continue;
             return i;
