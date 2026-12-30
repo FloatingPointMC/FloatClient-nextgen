@@ -128,4 +128,9 @@ public class BlockUtil {
         }
         return false;
     }
+
+    public boolean isChest(BlockPos pos) {
+        BlockState state = getBlockState(pos);
+        return state.is(Blocks.CHEST);
+    }
 }

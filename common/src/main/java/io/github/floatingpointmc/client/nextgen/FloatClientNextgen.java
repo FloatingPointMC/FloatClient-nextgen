@@ -27,6 +27,7 @@ import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.media.MediaService;
 import io.github.floatingpointmc.client.nextgen.module.ModuleRegistry;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
+import io.github.floatingpointmc.client.nextgen.util.math.LocationUtil;
 import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
 import io.github.floatingpointmc.client.nextgen.util.player.InteractionUtil;
 import io.github.floatingpointmc.client.nextgen.util.player.SprintUtil;
@@ -80,6 +81,7 @@ public final class FloatClientNextgen {
         TimerUtil.init();
         SprintUtil.init();
         InteractionUtil.init();
+        LocationUtil.init();
         log.info("Finished in {}ms.", System.currentTimeMillis() - currentMillis);
 
         log.info("Loading commands...");

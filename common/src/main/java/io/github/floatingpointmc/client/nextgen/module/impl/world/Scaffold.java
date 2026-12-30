@@ -117,7 +117,7 @@ public class Scaffold extends Module {
     public void onEntityTicked(PlayerTickedEvent e) {
         if (mc.player == null || mc.level == null) return;
         if (keepRotation.getValue() && targetRotation != null) {
-            RotationUtil.setCurrentRotation(targetRotation, 3);
+            RotationUtil.setCurrentRotation(targetRotation, 4);
         }
         if (mc.gameMode == null || mc.player.isSpectator()
                 || mc.player.isHandsBusy()) {
@@ -186,7 +186,7 @@ public class Scaffold extends Module {
                     targetRotation = RotationUtil.wrap(new Rotation(mc.player.getYRot() - 180 - RotationUtil.getCurrentRotation().yaw(), targetRotation.pitch()), 180);
         }
         if (!rotation.isCurrent("off")) {
-            RotationUtil.setCurrentRotation(targetRotation, 2);
+            RotationUtil.setCurrentRotation(targetRotation, 4);
         }
         switch (picker.getValue()) {
             case "spoof" -> {

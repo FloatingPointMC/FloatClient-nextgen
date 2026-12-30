@@ -141,7 +141,7 @@ public class NoFall extends Module {
                         Rotation rotation = new Rotation(RotationUtil.getCurrentRotation().yaw(), 90);
                         if (this.rotation.getValue()) {
                             if (RotationUtil.getActive() > 2) break;
-                            RotationUtil.setCurrentRotation(rotation, 2);
+                            RotationUtil.setCurrentRotation(rotation, 3);
                         }
 
                         KeyboardUtil.tickDown(mc.options.keyShift.key.getValue());

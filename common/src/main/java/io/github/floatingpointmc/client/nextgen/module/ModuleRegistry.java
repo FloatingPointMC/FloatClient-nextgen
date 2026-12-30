@@ -110,6 +110,7 @@ public class ModuleRegistry {
         );
         add(implementations, worldImplementations,
                 new BuildFireRocket(),
+//                new ChestAura(), TODO: Byass
                 new ChestStealer(),
                 new FastBreak(),
                 new Scaffold(),

@@ -46,9 +46,9 @@ public class ChestStealer extends Module {
     @EventHandler
     public void onTick(TickEvent e) {
         if (mc.player == null || mc.gameMode == null) return;
-        if (mc.gui.screen() instanceof ContainerScreen screen && mc.player.containerMenu instanceof ChestMenu menu) {
+        if (mc.player.containerMenu instanceof ChestMenu menu) {
             if (menu.containerId != containerId) slot = 0;
-            if (!screen.getTitle().getString().equals(Component.translatable("block.minecraft.chest").getString())) return;
+            if (mc.gui.screen() instanceof ContainerScreen screen && !screen.getTitle().getString().equals(Component.translatable("block.minecraft.chest").getString())) return;
             containerId = menu.containerId;
             if (clickTimer.isComplete(delay.getValue().longValue())) {
                 int size = menu.getRowCount() * 9;
