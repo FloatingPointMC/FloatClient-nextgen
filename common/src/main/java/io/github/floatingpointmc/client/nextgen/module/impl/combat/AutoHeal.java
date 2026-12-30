@@ -28,6 +28,7 @@ import io.github.floatingpointmc.client.nextgen.util.container.Timer;
 import io.github.floatingpointmc.client.nextgen.util.math.RotationUtil;
 import io.github.floatingpointmc.client.nextgen.util.player.InteractionUtil;
 import io.github.floatingpointmc.client.nextgen.util.player.InventoryUtil;
+import io.github.floatingpointmc.client.nextgen.util.player.PlayerUtil;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
@@ -81,6 +82,7 @@ public class AutoHeal extends Module {
                         }
                     }
                 } else if ((stack.getItem() instanceof PotionItem || stack.getItem() instanceof SplashPotionItem) && potion.getValue()) {
+                    if (!PlayerUtil.touchGround(1e-3)) return;
                     PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
                     if (contents != null && contents.hasEffects() && (contents.is(Potions.REGENERATION) || contents.is(Potions.STRONG_REGENERATION) || contents.is(Potions.STRONG_HEALING) || contents.is(Potions.HEALING)) && mc.player.getHealth() + mc.player.getAbsorptionAmount() <= threshold.getValue()) {
                         if (stack.getItem() instanceof SplashPotionItem || !splashOnly.getValue()) {

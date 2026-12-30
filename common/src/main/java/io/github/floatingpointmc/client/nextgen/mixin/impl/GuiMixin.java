@@ -20,6 +20,7 @@ package io.github.floatingpointmc.client.nextgen.mixin.impl;
 
 import io.github.floatingpointmc.client.nextgen.module.impl.movement.InvMove;
 import io.github.floatingpointmc.client.nextgen.ui.mainmenu.FloatTitleScreen;
+import io.github.floatingpointmc.client.nextgen.ui.multiplayer.FloatDisconnectedScreen;
 import io.github.floatingpointmc.client.nextgen.ui.multiplayer.FloatMultiplayerScreen;
 import io.github.floatingpointmc.client.nextgen.ui.viaversion.FloatViaVersionScreen;
 import io.github.floatingpointmc.client.nextgen.ui.world.FloatSelectWorldScreen;
@@ -28,6 +29,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
@@ -47,6 +49,11 @@ public class GuiMixin {
         }
         if (newScreen != null && newScreen.getClass() == JoinMultiplayerScreen.class) {
             return new FloatMultiplayerScreen(new FloatTitleScreen(false));
+        }
+        if (newScreen != null && newScreen.getClass() == DisconnectedScreen.class) {
+            var accessor = (DisconnectedScreenAccessor) newScreen;
+            return new FloatDisconnectedScreen(accessor.floatclient$getParent(), newScreen.getTitle(),
+                    accessor.floatclient$getDetails(), accessor.floatclient$getButtonText());
         }
         if (newScreen != null && newScreen.getClass().getName().equals("com.viaversion.viafabricplus.screen.impl.ProtocolSelectionScreen")) {
             return new FloatViaVersionScreen(Minecraft.getInstance().gui.screen());

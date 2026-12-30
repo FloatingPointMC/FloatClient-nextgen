@@ -13,6 +13,8 @@
     "ChatScreenMixin",
     "ClientLevelMixin",
     "ClientPacketListenerMixin",
+    "ConnectScreenMixin",
+    "DisconnectedScreenAccessor",
     "EditBoxMixin",
     "FirstPersonHandsAndItemsRendererMixin",
     "GameRendererMixin",
