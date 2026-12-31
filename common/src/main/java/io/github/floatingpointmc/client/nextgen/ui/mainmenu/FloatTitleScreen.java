@@ -183,7 +183,7 @@ public class FloatTitleScreen extends Screen {
         multiplayer.draw(graphics, menuX + BUTTON_X, top + MULTIPLAYER_Y, mouseX, mouseY);
         settings.draw(graphics, menuX + BUTTON_X, top + ACTION_Y, mouseX, mouseY);
         quit.draw(graphics, menuX + QUIT_X, top + ACTION_Y, mouseX, mouseY);
-        String clientVer = "%s%s%s".formatted(FloatClientNextgen.NAME, FloatClientNextgen.EDITION, FloatClientNextgen.VERSION);
+        String clientVer = "%s %s%s".formatted(FloatClientNextgen.NAME, FloatClientNextgen.EDITION, FloatClientNextgen.VERSION);
         String mcSuffix = "  ·  Minecraft " + SharedConstants.getCurrentVersion().name();
         UpdateChecker.Status updateStatus = UpdateChecker.status();
         String statusText = switch (updateStatus) {
