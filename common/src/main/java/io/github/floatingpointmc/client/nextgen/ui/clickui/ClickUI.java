@@ -22,6 +22,7 @@ import io.github.floatingpointmc.client.nextgen.language.LanguageManager;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.impl.render.HUD;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.component.CategoryComponent;
+import io.github.floatingpointmc.client.nextgen.ui.clickui.component.HoverBar;
 import io.github.floatingpointmc.client.nextgen.ui.clickui.component.TopLayer;
 import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
 import io.github.floatingpointmc.client.nextgen.ui.font.FontRegistry;
@@ -55,6 +56,7 @@ public final class ClickUI extends Screen {
     private float scale, offsetX;
     private int layoutWidth, layoutHeight;
     private final Spring editorHover = new Spring(0);
+    private final HoverBar hoverBar = new HoverBar();
     private float editorPillX, editorPillY, editorPillW;
 
     static {
@@ -90,6 +92,7 @@ public final class ClickUI extends Screen {
         for (var category : categories) category.place(margin, stride, top);
         if (topLayer != null) topLayer.finish();
         topLayer = null;
+        hoverBar.reset();
     }
 
     private double localX(double screenX) {
@@ -146,7 +149,7 @@ public final class ClickUI extends Screen {
             int pillBg = MathUtil.interpolate(new java.awt.Color(Colors.PANEL, true),
                     new java.awt.Color(Colors.CONTROL_HOVER, true), emphasis).getRGB();
             RenderUtil.glass(graphics, editorPillX, editorPillY, editorPillX + editorPillW, editorPillY + EDITOR_PILL_H,
-                    13f, MathUtil.reAlpha(pillBg, Math.round((pillBg >>> 24) * progress)));
+                    13f, pillBg, alpha);
             if (emphasis > 0.04f) {
                 RenderUtil.drawRoundedOutline(graphics, editorPillX, editorPillY,
                         editorPillX + editorPillW, editorPillY + EDITOR_PILL_H, 13f, 0.9f,
@@ -164,6 +167,21 @@ public final class ClickUI extends Screen {
             FontRegistry.GEIST_BOLD.drawString(graphics, label, 4.4f, editorPillX + 24f,
                     editorPillY + (EDITOR_PILL_H - lh) * 0.5f, MathUtil.reAlpha(Colors.PRIMARY, alpha), false);
         }
+
+        HoverBar.Target hoverTarget = null;
+        CategoryComponent targetCategory = hovered;
+        if (targetCategory == null) {
+            for (var category : categories.reversed()) {
+                if (category.contains(mouseX, mouseY)) {
+                    targetCategory = category;
+                    break;
+                }
+            }
+        }
+        if (targetCategory != null) {
+            hoverTarget = targetCategory.hoveredTarget(mouseX, mouseY);
+        }
+        hoverBar.draw(graphics, width, hoverTarget, progress, lift);
     }
 
     @Override
@@ -223,6 +241,7 @@ public final class ClickUI extends Screen {
     public void onClose() {
         if (topLayer != null) topLayer.finish();
         topLayer = null;
+        hoverBar.reset();
         categories.forEach(categoryComponent -> categoryComponent.onMouseReleased(1));
         categories.forEach(categoryComponent -> categoryComponent.onMouseReleased(2));
         super.onClose();

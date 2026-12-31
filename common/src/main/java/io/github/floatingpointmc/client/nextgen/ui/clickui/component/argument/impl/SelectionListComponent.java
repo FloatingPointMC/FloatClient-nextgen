@@ -150,7 +150,7 @@ public class SelectionListComponent extends ArgumentComponent<SelectionList> {
             BlurUtil.liquidGlassPanel(graphics,
                     RenderUtil.glassMask(graphics, x, top, x + WIDTH, top + panelH, GlassStyle.CONTROL, alpha));
             RenderUtil.glass(graphics, x, top, x + WIDTH, top + panelH, GlassStyle.CONTROL,
-                    MathUtil.reAlpha(Colors.PANEL, Math.round(alpha * 0.78f)));
+                    MathUtil.reAlpha(Colors.PANEL, Math.round(255 * 0.78f)), alpha);
 
             if (mouseX != lastX || mouseY != lastY) {
                 int hover = indexAt(mouseX, mouseY);

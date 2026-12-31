@@ -10,7 +10,7 @@ layout(std140) uniform Parameters {
     vec2 size;
     float radius;
     uint tint;
-    int flags; // bit 0: mask, bit 1: stepped panel
+    int flags; // bit 0: mask, bit 1: stepped panel, bits 8..15: master alpha
     float sweep;
     vec2 pointer;
 };
@@ -21,6 +21,7 @@ void main() {
     float pixel = max(length(gradient), 0.0001);
     float coverage = roundedCoverage(d);
     float opacity = float(tint >> 24u) / 255.0;
+    float masterAlpha = float((flags >> 8) & 255) / 255.0;
 
     float minDim = min(size.x, size.y);
     float weight = smoothstep(6.0, 18.0, minDim);
@@ -52,10 +53,10 @@ void main() {
     float baseRim = 0.14 + keySpec + bounceSpec + 0.10 * proximity;
 
     vec3 base = vec3((tint >> 16u) & 255u, (tint >> 8u) & 255u, tint & 255u) / 255.0;
-    float bodyAlpha = opacity;
-    float sheen = 0.06 * pow(1.0 - texCoord.y, 2.2) + 0.035 * proximity
-            + 0.075 * bevel * (0.45 + 0.55 * max(0.0, keyLight));
-    float rimAlpha = mix(0.62, 1.0, weight) * rim * clamp(baseRim, 0.0, 0.72);
+    float bodyAlpha = opacity * masterAlpha;
+    float sheen = (0.06 * pow(1.0 - texCoord.y, 2.2) + 0.035 * proximity
+            + 0.075 * bevel * (0.45 + 0.55 * max(0.0, keyLight))) * masterAlpha;
+    float rimAlpha = mix(0.62, 1.0, weight) * rim * clamp(baseRim, 0.0, 0.72) * masterAlpha;
     float outAlpha = clamp(bodyAlpha + sheen + rimAlpha, 0.0, 1.0);
 
     vec3 bodyCol = base * (1.0 - 0.35 * bevel * (1.0 - bevel));

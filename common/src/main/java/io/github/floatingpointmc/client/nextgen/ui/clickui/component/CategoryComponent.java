@@ -34,6 +34,7 @@ import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public final class CategoryComponent {
     public static final int WIDTH = 116;
@@ -95,8 +96,7 @@ public final class CategoryComponent {
     public void draw(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         int alpha = ClickUI.alpha;
         int text = MathUtil.reAlpha(Colors.CLICK_HEADING, alpha);
-        RenderUtil.glass(graphics, x, y, x + WIDTH, bottom, GlassStyle.CARD,
-                MathUtil.reAlpha(Colors.PANEL, alpha * (Colors.PANEL >>> 24) / 255));
+        RenderUtil.glass(graphics, x, y, x + WIDTH, bottom, GlassStyle.CARD, Colors.PANEL, alpha);
         RenderUtil.drawImage(graphics, icon, x + 11, y + 9, 10, 10, MathUtil.reAlpha(Colors.CLICK_ACTIVE, alpha));
         FontRegistry.GEIST_BOLD.drawString(graphics, category.getName(), 4.4f, x + 26, y + 8, text, false);
         int start = y + HEADER, end = bottom - FOOTER;
@@ -121,6 +121,24 @@ public final class CategoryComponent {
             RenderUtil.drawRoundedRect(graphics, x + WIDTH - 4, top, x + WIDTH - 2.5f, top + thumb, .75f,
                     MathUtil.reAlpha(Colors.SECONDARY, alpha / 2));
         }
+    }
+
+    public @Nullable HoverBar.Target hoveredTarget(double mouseX, double mouseY) {
+        if (dragging) return null;
+        int start = y + HEADER, end = bottom - FOOTER;
+        if (end <= start || mouseX < x + 4 || mouseX > x + WIDTH - 4 || mouseY < start || mouseY >= end) {
+            return null;
+        }
+        int currentY = start - displayScroll;
+        for (var module : moduleComponents) {
+            if (currentY >= end) break;
+            if (currentY + module.height() > start) {
+                HoverBar.Target target = module.hoveredTarget(category.getName(), x, currentY, mouseX, mouseY, start, end);
+                if (target != null) return target;
+            }
+            currentY += module.height();
+        }
+        return null;
     }
 
     public boolean contains(double mouseX, double mouseY) {

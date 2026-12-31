@@ -41,6 +41,7 @@ import io.github.floatingpointmc.client.nextgen.util.render.RenderUtil;
 import io.github.floatingpointmc.client.nextgen.ui.component.Spring;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 
@@ -143,6 +144,36 @@ public class ModuleComponent {
         } finally {
             graphics.disableScissor();
         }
+    }
+
+    public @Nullable HoverBar.Target hoveredTarget(String categoryName, int x, int y, double mouseX, double mouseY,
+                                                   int viewportTop, int viewportBottom) {
+        if (mouseX < x + 4 || mouseX > x + CategoryComponent.WIDTH - 4 || mouseY < viewportTop || mouseY >= viewportBottom) {
+            return null;
+        }
+        if (mouseY >= y && mouseY < y + header) {
+            String desc = module.getDescription();
+            if (desc.isBlank() || desc.equals("module.%s.desc".formatted(module.getIdentity()))) return null;
+            return new HoverBar.Target(categoryName, module.getName(), desc);
+        }
+        int bodyTop = y + header + BODY_GAP;
+        int bottom = y + height - FOOTER;
+        int clipTop = Math.max(viewportTop, bodyTop + PAD);
+        int clipBottom = Math.min(viewportBottom, bottom - PAD);
+        if (!expanded || clipBottom <= clipTop || mouseY < clipTop || mouseY >= clipBottom
+                || mouseX < x + INSET || mouseX > x + CategoryComponent.WIDTH - INSET) {
+            return null;
+        }
+        int currentY = bodyTop + PAD;
+        for (var component : visible) {
+            if (mouseY >= currentY && mouseY < currentY + component.getHeight()) {
+                String desc = component.getArgumentDescription();
+                if (desc.isBlank() || desc.equals(component.getArgumentDescriptionKey())) return null;
+                return new HoverBar.Target(module.getName(), component.getArgumentName(), desc);
+            }
+            currentY += component.getHeight();
+        }
+        return null;
     }
 
     public boolean onMouseClicked(int x, int y, double mouseX, double mouseY, int mouseButton) {

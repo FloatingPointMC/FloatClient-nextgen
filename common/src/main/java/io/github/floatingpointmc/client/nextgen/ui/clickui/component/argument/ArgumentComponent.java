@@ -46,12 +46,16 @@ public abstract class ArgumentComponent<T extends Argument<?>> {
 
     public void onPointerMove(int localX) {}
 
-    protected final String getArgumentName() {
+    public final String getArgumentName() {
         return LanguageManager.get("module.%s.%s".formatted(parent.getIdentity(), argument.identity));
     }
 
-    protected final String getArgumentDescription() {
-        return LanguageManager.get("module.%s.%s.desc".formatted(parent.getIdentity(), argument.identity));
+    public final String getArgumentDescriptionKey() {
+        return "module.%s.%s.desc".formatted(parent.getIdentity(), argument.identity);
+    }
+
+    public final String getArgumentDescription() {
+        return LanguageManager.get(getArgumentDescriptionKey());
     }
 
     public void onMouseReleased(int mouseButton) {
