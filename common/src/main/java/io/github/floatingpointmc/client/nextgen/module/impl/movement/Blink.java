@@ -18,20 +18,33 @@
 
 package io.github.floatingpointmc.client.nextgen.module.impl.movement;
 
+import io.github.floatingpointmc.client.nextgen.event.impl.client.PacketReceiveEvent;
 import io.github.floatingpointmc.client.nextgen.event.impl.client.PacketSendEvent;
 import io.github.floatingpointmc.client.nextgen.module.Category;
 import io.github.floatingpointmc.client.nextgen.module.Module;
+import io.github.floatingpointmc.client.nextgen.module.argument.impl.CheckBox;
 import io.github.vlouboos.standaloneevent.api.EventHandler;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.*;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
 
 public class Blink extends Module {
+    private final CheckBox syncSound = new CheckBox("syncsound", true);
     private final ArrayDeque<Packet<?>> packets = new ArrayDeque<>();
+    private Vec3 enablingPosition;
 
     public Blink() {
         super("blink", Category.MOVEMENT);
+        addArguments(syncSound);
+    }
+
+    @Override
+    protected void onEnable() {
+        if (mc.player != null) {
+            enablingPosition = mc.player.position();
+        }
     }
 
     @Override
@@ -50,6 +63,15 @@ public class Blink extends Module {
                 || e.packet instanceof ServerboundPlayerCommandPacket) {
             packets.add(e.packet);
             e.canceled = true;
+        }
+    }
+
+    @EventHandler
+    public void onPacketReceive(PacketReceiveEvent e) {
+        if (mc.player == null || !syncSound.getValue()) return;
+        if (e.packet instanceof ClientboundSoundPacket packet) {
+            Vec3 original = new Vec3(packet.getX(), packet.getY(), packet.getZ()).add(mc.player.position().subtract(enablingPosition));
+            e.packet = new ClientboundSoundPacket(packet.getSound(), packet.getSource(), original.x, original.y, original.z, packet.getVolume(), packet.getPitch(), packet.getSeed());
         }
     }
 
